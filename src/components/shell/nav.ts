@@ -1,0 +1,21 @@
+export interface NavItem {
+  href: string;
+  label: string;
+  phase: number;
+}
+
+/** Spec §32 sol navigasyon. phase: modülün tam işlevli olacağı geliştirme fazı. */
+export const NAV: NavItem[] = [
+  { href: "/", label: "Genel Bakış", phase: 1 },
+  { href: "/intelligence", label: "İstihbarat", phase: 2 },
+  { href: "/opportunities", label: "Fırsatlar", phase: 2 },
+  { href: "/products", label: "Ürünler", phase: 1 },
+  { href: "/design-studio", label: "Design Studio", phase: 3 },
+  { href: "/mockup-studio", label: "Mockup Studio", phase: 4 },
+  { href: "/listings", label: "İlanlar", phase: 5 },
+  { href: "/pricing", label: "Fiyatlandırma", phase: 1 },
+  { href: "/pinterest", label: "Pinterest", phase: 6 },
+  { href: "/analytics", label: "Analitik", phase: 1 },
+  { href: "/automations", label: "Otomasyonlar", phase: 8 },
+  { href: "/settings", label: "Ayarlar", phase: 1 },
+];

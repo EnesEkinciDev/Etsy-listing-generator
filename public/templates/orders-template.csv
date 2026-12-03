@@ -1,0 +1,3 @@
+order_id,ordered_at,is_sample,gross_revenue,contribution_profit,currency
+1234567890,2026-12-01,false,189.00,,USD
+1234567891,2026-12-01,true,8.00,,USD
