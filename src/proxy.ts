@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * Server Action'da requireUser() ile yapılır; burası yalnızca yönlendirme ve
  * Supabase oturum çerezini yenileme içindir.
  */
-const PUBLIC_PATHS = ["/login", "/api/health"];
+const PUBLIC_PATHS = ["/login", "/api/health", "/auth/confirm"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

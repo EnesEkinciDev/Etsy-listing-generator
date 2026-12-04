@@ -2,18 +2,28 @@ import { redirect } from "next/navigation";
 import { Notice } from "@/components/ui";
 import { getSessionUser, localAuthConfigured } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
+import { EmailLinkHandler } from "./email-link-handler";
 import { LoginForm } from "./login-form";
 
 export const metadata = { title: "Giriş" };
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   if (await getSessionUser()) redirect("/");
+  const linkError = (await searchParams).hata === "baglanti";
   const mode = backendMode();
   return (
     <main className="flex min-h-screen items-center justify-center bg-charcoal px-4">
       <div className="w-full max-w-sm rounded-lg bg-ivory p-8 shadow-xl">
         <p className="font-serif text-3xl">Vesper Fern</p>
         <p className="mb-6 text-[11px] uppercase tracking-[0.2em] text-gold">Studio OS</p>
+        {mode === "supabase" && <EmailLinkHandler />}
+        {linkError && (
+          <div className="mb-4">
+            <Notice title="Bağlantı geçersiz">
+              E-postadaki bağlantının süresi dolmuş ya da daha önce kullanılmış. Yeni bir davet veya şifre sıfırlama e-postası isteyin.
+            </Notice>
+          </div>
+        )}
         {mode === "local" && !localAuthConfigured() ? (
           <Notice title="Kurulum gerekli">
             Supabase yapılandırılmadı ve yerel giriş bilgileri tanımlı değil. <code>.env.local</code> dosyasına{" "}

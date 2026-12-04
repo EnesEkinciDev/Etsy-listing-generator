@@ -29,8 +29,13 @@ Fiyatlar 2026-12-04'te supabase.com/pricing ve vercel.com/docs/plans/pro sayfala
    (Supabase CLI kullanıyorsanız: `supabase link --project-ref <ref>` ve `supabase db push` aynı işi yapar.)
 3. **Authentication → Sign In / Providers → Email**: e-posta/şifre açık kalsın; **“Allow new users to sign up” kapatın**
    (panel herkese açık kayda kapalı olmalı).
-4. **Authentication → Users → Add user → Create new user**: kendi e-postanız ve güçlü bir şifre, **Auto Confirm User** işaretli.
+4. Davet ve şifre sıfırlama: Supabase'in varsayılan e-postaları yeterlidir. Bağlantı Site URL'ye (adım 3.3) döner,
+   giriş ekranı oturumu yakalar ve **Şifre belirle** ekranını açar. Özel SMTP kurulursa şablonlardaki bağlantı
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite` (sıfırlamada `type=recovery`) yapılabilir; bu yol da desteklenir.
+   Ardından **Authentication → Users → Add user → Send invitation** ile kendi e-postanızı davet edin.
+   E-postadaki bağlantı sizi **Şifre belirle** ekranına götürür; şifrenizi orada kendiniz seçersiniz.
    İlk girişte workspace ve varsayılan ayarlar (ABD Etsy ücretleri, ölçüler, malzemeler) otomatik oluşturulur ve bu kullanıcı **OWNER** olur.
+   (Alternatif: **Create new user** ile şifreyi panelde girip **Auto Confirm User** işaretleyin.)
 5. **Project Settings → API Keys**'ten üç değeri alın:
    - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon` / **publishable** key → `NEXT_PUBLIC_SUPABASE_ANON_KEY` (tarayıcıya gitmesi güvenlidir; RLS korur)
