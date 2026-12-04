@@ -1,0 +1,325 @@
+/**
+ * Yerel JSON deposu. Supabase yapılandırılmadığında kullanılır.
+ * Tek süreçli geliştirme içindir; yazmalar atomik (tmp + rename) ve sıralıdır.
+ * Üretim ortamında SupabaseRepository kullanılmalıdır.
+ */
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { DEFAULT_BRAND_SETTINGS, DEFAULT_FEE_SCHEDULE, DEFAULT_MATERIALS, DEFAULT_SIZES, normalizeFeeSchedule } from "@/lib/domain/defaults";
+import type {
+  ActivityLog,
+  ArtworkAsset,
+  BrandSettings,
+  Collection,
+  DailyShopMetric,
+  FeeSchedule,
+  Material,
+  Order,
+  Product,
+  ProductSize,
+  ProductVariant,
+} from "@/lib/domain/types";
+import type { ProductCreate, ProductFilter, ProductUpdate, Repository } from "./repository";
+
+interface LocalDb {
+  version: 1;
+  skuCounter: number;
+  brand: BrandSettings;
+  collections: Collection[];
+  products: Product[];
+  materials: Material[];
+  sizes: ProductSize[];
+  variants: ProductVariant[];
+  feeSchedule: FeeSchedule;
+  artwork: ArtworkAsset[];
+  orders: Order[];
+  dailyMetrics: DailyShopMetric[];
+  activity: ActivityLog[];
+}
+
+function freshDb(): LocalDb {
+  return {
+    version: 1,
+    skuCounter: 0,
+    brand: { ...DEFAULT_BRAND_SETTINGS, updatedAt: new Date().toISOString() },
+    collections: ["Botanical Collection", "Stripe Collection", "Heritage Collection", "Mural Collection"].map((name) => ({
+      id: randomUUID(),
+      name,
+      family: name.split(" ")[0],
+      description: null,
+      createdAt: new Date().toISOString(),
+    })),
+    products: [],
+    materials: DEFAULT_MATERIALS.map((m) => ({ ...m, id: randomUUID() })),
+    sizes: DEFAULT_SIZES.map((s) => ({ ...s, id: randomUUID() })),
+    variants: [],
+    feeSchedule: { ...DEFAULT_FEE_SCHEDULE },
+    artwork: [],
+    orders: [],
+    dailyMetrics: [],
+    activity: [],
+  };
+}
+
+export const formatSku = (n: number) => `VF-${String(n).padStart(4, "0")}`;
+
+export class LocalRepository implements Repository {
+  readonly mode = "local" as const;
+  private file: string;
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(dataDir: string) {
+    this.file = path.resolve(dataDir, "local-db.json");
+  }
+
+  private init: Promise<void> | null = null;
+
+  /** Dosya yoksa bir kez oluşturur (eşzamanlı ilk isteklerde yarış olmaz). */
+  private ensureFile() {
+    this.init ??= readFile(this.file, "utf8").then(
+      () => undefined,
+      async (err: NodeJS.ErrnoException) => {
+        if (err.code !== "ENOENT") throw err;
+        await this.save(freshDb());
+      },
+    );
+    return this.init;
+  }
+
+  private async load(): Promise<LocalDb> {
+    await this.ensureFile();
+    return JSON.parse(await readFile(this.file, "utf8")) as LocalDb;
+  }
+
+  private async save(db: LocalDb) {
+    await mkdir(path.dirname(this.file), { recursive: true });
+    const tmp = `${this.file}.${randomUUID()}.tmp`;
+    await writeFile(tmp, JSON.stringify(db, null, 2));
+    await rename(tmp, this.file);
+  }
+
+  /** Okuma-değiştirme-yazma işlemlerini sıraya koyar. */
+  private mutate<T>(fn: (db: LocalDb) => T | Promise<T>): Promise<T> {
+    const run = this.queue.then(async () => {
+      const db = await this.load();
+      const result = await fn(db);
+      await this.save(db);
+      return result;
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private read<T>(fn: (db: LocalDb) => T): Promise<T> {
+    return this.queue.then(async () => fn(await this.load()));
+  }
+
+  getBrandSettings() {
+    return this.read((db) => db.brand);
+  }
+  updateBrandSettings(s: BrandSettings) {
+    return this.mutate((db) => (db.brand = { ...s, updatedAt: new Date().toISOString() }));
+  }
+
+  listCollections() {
+    return this.read((db) => [...db.collections].sort((a, b) => a.name.localeCompare(b.name)));
+  }
+  createCollection(c: Pick<Collection, "name" | "family" | "description">) {
+    return this.mutate((db) => {
+      if (db.collections.some((x) => x.name.toLowerCase() === c.name.toLowerCase())) throw new Error("Bu koleksiyon zaten var.");
+      const row: Collection = { ...c, id: randomUUID(), createdAt: new Date().toISOString() };
+      db.collections.push(row);
+      return row;
+    });
+  }
+
+  listProducts(filter: ProductFilter = {}) {
+    return this.read((db) => {
+      let rows = db.products.filter((p) => filter.includeDemo || p.origin !== "DEMO");
+      if (filter.status) rows = rows.filter((p) => p.status === filter.status);
+      if (filter.productType) rows = rows.filter((p) => p.productType === filter.productType);
+      if (filter.collectionId) rows = rows.filter((p) => p.collectionId === filter.collectionId);
+      if (filter.search) {
+        const q = filter.search.toLowerCase();
+        rows = rows.filter((p) => [p.name, p.sku, p.primaryKeyword ?? "", p.designStyle ?? ""].some((x) => x.toLowerCase().includes(q)));
+      }
+      const sort = filter.sort ?? "updated";
+      rows.sort((a, b) =>
+        sort === "name"
+          ? a.name.localeCompare(b.name)
+          : sort === "sku"
+            ? a.sku.localeCompare(b.sku)
+            : sort === "score"
+              ? (b.opportunityScore ?? -1) - (a.opportunityScore ?? -1)
+              : b.updatedAt.localeCompare(a.updatedAt),
+      );
+      return rows;
+    });
+  }
+  getProduct(id: string) {
+    return this.read((db) => db.products.find((p) => p.id === id) ?? null);
+  }
+  createProduct(p: ProductCreate) {
+    return this.mutate((db) => {
+      db.skuCounter += 1;
+      const now = new Date().toISOString();
+      const row: Product = {
+        ...p,
+        id: randomUUID(),
+        sku: formatSku(db.skuCounter),
+        designVersion: 1,
+        qcStatus: "NOT_STARTED",
+        origin: p.origin ?? "REAL",
+        createdAt: now,
+        updatedAt: now,
+      };
+      db.products.push(row);
+      return row;
+    });
+  }
+  updateProduct(id: string, patch: ProductUpdate) {
+    return this.mutate((db) => {
+      const i = db.products.findIndex((p) => p.id === id);
+      if (i < 0) throw new Error("Ürün bulunamadı.");
+      db.products[i] = { ...db.products[i], ...patch, updatedAt: new Date().toISOString() };
+      return db.products[i];
+    });
+  }
+
+  listMaterials() {
+    return this.read((db) => db.materials);
+  }
+  saveMaterial(m: Omit<Material, "id"> & { id?: string }) {
+    return this.mutate((db) => {
+      const row: Material = { ...m, id: m.id ?? randomUUID() };
+      const i = db.materials.findIndex((x) => x.id === row.id);
+      if (i >= 0) db.materials[i] = row;
+      else db.materials.push(row);
+      return row;
+    });
+  }
+  listSizes() {
+    return this.read((db) => db.sizes);
+  }
+  saveSize(s: Omit<ProductSize, "id"> & { id?: string }) {
+    return this.mutate((db) => {
+      const row: ProductSize = { ...s, id: s.id ?? randomUUID() };
+      const i = db.sizes.findIndex((x) => x.id === row.id);
+      if (i >= 0) db.sizes[i] = row;
+      else db.sizes.push(row);
+      return row;
+    });
+  }
+
+  listVariants(productId: string) {
+    return this.read((db) => db.variants.filter((v) => v.productId === productId));
+  }
+  saveVariant(v: Omit<ProductVariant, "id"> & { id?: string }) {
+    return this.mutate((db) => {
+      const dup = db.variants.find(
+        (x) => x.productId === v.productId && x.materialId === v.materialId && x.sizeId === v.sizeId && x.id !== v.id,
+      );
+      if (dup) throw new Error("Bu malzeme × ölçü varyasyonu zaten var.");
+      const row: ProductVariant = { ...v, id: v.id ?? randomUUID() };
+      const i = db.variants.findIndex((x) => x.id === row.id);
+      if (i >= 0) db.variants[i] = row;
+      else db.variants.push(row);
+      return row;
+    });
+  }
+  deleteVariant(id: string) {
+    return this.mutate((db) => {
+      db.variants = db.variants.filter((v) => v.id !== id);
+    });
+  }
+
+  getActiveFeeSchedule() {
+    return this.read((db) => normalizeFeeSchedule(db.feeSchedule));
+  }
+  saveFeeSchedule(f: FeeSchedule) {
+    return this.mutate((db) => (db.feeSchedule = f));
+  }
+
+  listArtwork(productId: string) {
+    return this.read((db) => db.artwork.filter((a) => a.productId === productId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+  }
+  getArtwork(id: string) {
+    return this.read((db) => db.artwork.find((a) => a.id === id) ?? null);
+  }
+  createArtwork(a: Omit<ArtworkAsset, "id" | "createdAt">) {
+    return this.mutate((db) => {
+      if (db.artwork.some((x) => x.storagePath === a.storagePath)) throw new Error("Bu depolama yolu zaten kullanılıyor (overwrite yasak).");
+      const row: ArtworkAsset = { ...a, id: randomUUID(), createdAt: new Date().toISOString() };
+      db.artwork.push(row);
+      return row;
+    });
+  }
+
+  listOrders({ sinceIso, includeDemo }: { sinceIso: string; includeDemo: boolean }) {
+    return this.read((db) => db.orders.filter((o) => o.orderedAt >= sinceIso && (includeDemo || o.origin !== "DEMO")));
+  }
+  insertOrders(orders: Omit<Order, "id">[]) {
+    return this.mutate((db) => {
+      let inserted = 0;
+      let skipped = 0;
+      for (const o of orders) {
+        if (o.externalOrderId && db.orders.some((x) => x.externalOrderId === o.externalOrderId && x.origin === o.origin)) {
+          skipped++;
+          continue;
+        }
+        db.orders.push({ ...o, id: randomUUID() });
+        inserted++;
+      }
+      return { inserted, skipped };
+    });
+  }
+  listDailyMetrics({ sinceDate, includeDemo }: { sinceDate: string; includeDemo: boolean }) {
+    return this.read((db) => db.dailyMetrics.filter((m) => m.date >= sinceDate && (includeDemo || m.origin !== "DEMO")));
+  }
+  upsertDailyMetrics(rows: DailyShopMetric[]) {
+    return this.mutate((db) => {
+      for (const r of rows) {
+        const i = db.dailyMetrics.findIndex((x) => x.date === r.date && x.origin === r.origin);
+        if (i >= 0) db.dailyMetrics[i] = r;
+        else db.dailyMetrics.push(r);
+      }
+      return rows.length;
+    });
+  }
+
+  logActivity(e: Omit<ActivityLog, "id" | "createdAt">) {
+    return this.mutate((db) => {
+      db.activity.push({ ...e, id: randomUUID(), createdAt: new Date().toISOString() });
+      if (db.activity.length > 5000) db.activity = db.activity.slice(-5000);
+    });
+  }
+  listActivity(opts: { entityId?: string; limit?: number } = {}) {
+    return this.read((db) =>
+      db.activity
+        .filter((a) => !opts.entityId || a.entityId === opts.entityId)
+        .slice(-(opts.limit ?? 50))
+        .reverse(),
+    );
+  }
+
+  clearDemoData() {
+    return this.mutate((db) => {
+      const before = db.orders.length + db.dailyMetrics.length + db.products.length;
+      const demoProductIds = new Set(db.products.filter((p) => p.origin === "DEMO").map((p) => p.id));
+      db.orders = db.orders.filter((o) => o.origin !== "DEMO");
+      db.dailyMetrics = db.dailyMetrics.filter((m) => m.origin !== "DEMO");
+      db.products = db.products.filter((p) => p.origin !== "DEMO");
+      db.variants = db.variants.filter((v) => !demoProductIds.has(v.productId));
+      return before - (db.orders.length + db.dailyMetrics.length + db.products.length);
+    });
+  }
+  countDemoRecords() {
+    return this.read(
+      (db) =>
+        db.orders.filter((o) => o.origin === "DEMO").length +
+        db.dailyMetrics.filter((m) => m.origin === "DEMO").length +
+        db.products.filter((p) => p.origin === "DEMO").length,
+    );
+  }
+}

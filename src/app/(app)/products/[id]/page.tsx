@@ -1,0 +1,370 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { changeStatusAction, deleteVariantAction, saveVariantAction, updateProductAction, uploadArtworkAction } from "@/app/actions/products";
+import { OriginBadge, QcBadge, StatusBadge, VerificationBadge } from "@/components/badges";
+import { ArtworkUploadForm, StatusForm, VariantForm } from "@/components/products/detail-forms";
+import { ProductForm } from "@/components/products/product-form";
+import { Badge, Button, Card, CardHeader, EmptyState, Notice, PageHeader } from "@/components/ui";
+import { getRepository } from "@/lib/data";
+import { priceVariants } from "@/lib/domain/pricing";
+import { checkResolution } from "@/lib/domain/print-resolution";
+import { PRODUCT_TYPE_LABELS, REPEAT_TYPE_LABELS, SIZE_KIND_LABELS } from "@/lib/domain/types";
+import { cn } from "@/lib/cn";
+
+const TABS = [
+  ["overview", "Genel", 1],
+  ["research", "Araştırma", 2],
+  ["design", "Tasarım", 1],
+  ["mockups", "Mockup", 4],
+  ["listing", "İlan", 5],
+  ["variants", "Varyasyonlar", 1],
+  ["pricing", "Fiyat", 1],
+  ["pinterest", "Pinterest", 6],
+  ["analytics", "Analitik", 7],
+  ["qc", "Kalite kontrol", 3],
+  ["activity", "Aktivite", 1],
+] as const;
+
+const usd = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD" }));
+
+export default async function ProductDetailPage({ params, searchParams }: PageProps<"/products/[id]">) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const tab = (TABS.find(([k]) => k === sp.tab)?.[0] ?? "overview") as (typeof TABS)[number][0];
+  const repo = await getRepository();
+  const product = await repo.getProduct(id);
+  if (!product) notFound();
+
+  const [collections, variants, materials, sizes, artwork, activity, fees, brand] = await Promise.all([
+    repo.listCollections(),
+    repo.listVariants(id),
+    repo.listMaterials(),
+    repo.listSizes(),
+    repo.listArtwork(id),
+    repo.listActivity({ entityId: id, limit: 30 }),
+    repo.getActiveFeeSchedule(),
+    repo.getBrandSettings(),
+  ]);
+  const matName = new Map(materials.map((m) => [m.id, m]));
+  const sizeName = new Map(sizes.map((s) => [s.id, s]));
+  const phase = TABS.find(([k]) => k === tab)![2];
+
+  return (
+    <div>
+      <PageHeader
+        title={product.name}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-mono">{product.sku}</span>· {PRODUCT_TYPE_LABELS[product.productType]} · Design v{product.designVersion}
+            <StatusBadge status={product.status} />
+            <QcBadge status={product.qcStatus} />
+            <OriginBadge origin={product.origin} />
+          </span>
+        }
+        action={
+          <Link href="/products" className="text-sm text-teal hover:underline">
+            ← Ürünler
+          </Link>
+        }
+      />
+      <nav className="mb-5 flex flex-wrap gap-1 border-b border-line" aria-label="Ürün sekmeleri">
+        {TABS.map(([key, label, p]) => (
+          <Link
+            key={key}
+            href={`/products/${id}?tab=${key}`}
+            className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === key ? "border-gold font-medium" : "border-transparent text-muted hover:text-charcoal")}
+          >
+            {label}
+            {p > 1 && <span className="ml-1 text-[10px] text-muted">F{p}</span>}
+          </Link>
+        ))}
+      </nav>
+
+      {phase > 1 && (
+        <Card>
+          <EmptyState title={`Bu sekme Faz ${phase}'te geliştirilecek`}>
+            Bu ürünün {TABS.find(([k]) => k === tab)![1].toLowerCase()} verileri, ilgili modül tamamlandığında aynı Product ID ({product.sku}) ve Design
+            Version (v{product.designVersion}) üzerinden burada görünecek. Yol haritası: docs/DEVELOPMENT_ROADMAP.md
+          </EmptyState>
+        </Card>
+      )}
+
+      {tab === "overview" && (
+        <div className="grid gap-6 xl:grid-cols-3">
+          <Card className="p-6 xl:col-span-2">
+            <ProductForm action={updateProductAction.bind(null, id)} collections={collections} product={product} submitLabel="Değişiklikleri kaydet" />
+          </Card>
+          <div className="space-y-6">
+            <Card className="p-5">
+              <StatusForm action={changeStatusAction.bind(null, id)} current={product.status} etsyListingId={product.etsyListingId} />
+            </Card>
+            <Card className="p-5 text-sm">
+              <dl className="grid grid-cols-2 gap-2">
+                <dt className="text-muted">Tekrar</dt>
+                <dd>
+                  {product.repeatType ? REPEAT_TYPE_LABELS[product.repeatType] : "—"}
+                  {product.repeatWidthIn && ` · ${product.repeatWidthIn} × ${product.repeatHeightIn} in`}
+                </dd>
+                <dt className="text-muted">Etsy listing</dt>
+                <dd>{product.etsyListingId ?? "—"}</dd>
+                <dt className="text-muted">Fırsat skoru</dt>
+                <dd>{product.opportunityScore ?? "Skorlanmadı (Faz 2)"}</dd>
+                <dt className="text-muted">Veri güveni</dt>
+                <dd>{product.dataConfidence ?? "—"}</dd>
+              </dl>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {tab === "design" && (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Artwork dosyaları" description="ORIGINAL dosyalar kilitlidir: üzerine yazılamaz, silinemez. Her dosyanın SHA-256 hash'i saklanır." />
+            <div className="border-b border-line p-5">
+              <ArtworkUploadForm action={uploadArtworkAction.bind(null, id)} />
+            </div>
+            {artwork.length === 0 ? (
+              <EmptyState title="Henüz artwork yok" />
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+                  <tr>
+                    <th className="px-4 py-2">Önizleme</th>
+                    <th className="px-4 py-2">Dosya</th>
+                    <th className="px-4 py-2">Aşama</th>
+                    <th className="px-4 py-2">Boyut</th>
+                    <th className="px-4 py-2">Çalışma hedefinde etkin DPI</th>
+                    <th className="px-4 py-2">SHA-256</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {artwork.map((a) => {
+                    const target = product.repeatWidthIn && product.repeatHeightIn
+                      ? { w: product.repeatWidthIn, h: product.repeatHeightIn, src: "ürün tekrar ölçüsü" }
+                      : product.productType === "WALLPAPER_MURAL"
+                        ? null
+                        : { w: brand.workingTargets.masterRepeatWidthIn, h: brand.workingTargets.masterRepeatHeightIn, src: "marka çalışma hedefi" };
+                    const res = target && a.widthPx && a.heightPx ? checkResolution(a.widthPx, a.heightPx, target.w, target.h, 150) : null;
+                    return (
+                      <tr key={a.id}>
+                        <td className="px-4 py-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- yetkili API rotasından gelen orijinal dosya */}
+                          <img src={`/api/artwork/${a.id}`} alt={`${product.sku} artwork`} className="h-16 w-16 rounded border border-line object-cover" />
+                        </td>
+                        <td className="px-4 py-2">
+                          {a.fileName}
+                          <span className="block text-xs text-muted">{(a.bytes / 1024 / 1024).toFixed(2)} MB · v{a.designVersion}</span>
+                        </td>
+                        <td className="px-4 py-2">
+                          <Badge tone={a.stage === "ORIGINAL" ? "gold" : "neutral"}>{a.stage}</Badge>
+                        </td>
+                        <td className="px-4 py-2">
+                          {a.widthPx} × {a.heightPx} px
+                        </td>
+                        <td className="px-4 py-2 text-xs">
+                          {res ? (
+                            <>
+                              <span className={res.meetsMinimum && res.aspectOk ? "text-[#2e5b2b]" : "text-burgundy"}>{res.effectiveDpi} DPI</span>
+                              <span className="block text-muted">
+                                {target!.w}×{target!.h} in ({target!.src}); 150 DPI için {res.requiredAtMinimum.widthPx}×{res.requiredAtMinimum.heightPx} px
+                              </span>
+                              {res.notes.map((n) => (
+                                <span key={n} className="block text-burgundy">
+                                  {n}
+                                </span>
+                              ))}
+                            </>
+                          ) : (
+                            <span className="text-muted">Mural: ölçü bazlı kontrol Faz 3</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2 font-mono text-xs" title={a.sha256}>
+                          {a.sha256.slice(0, 16)}…
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </Card>
+          <Notice tone="teal" title="Baskı uygunluğu henüz onaylanmadı">
+            Seam analizi, 2×2/3×3 tekrar önizlemesi, artifact ve renk profili kontrolleri Faz 3&apos;te (Print Quality Control) gelir. 150 DPI eşiği
+            matematiksel bir örnektir; gerçek gereksinim Printseekers tarafından doğrulanmalıdır.
+          </Notice>
+        </div>
+      )}
+
+      {tab === "variants" && (
+        <Card>
+          <CardHeader title="Varyasyonlar (Ölçü × Malzeme)" description="Renk varyasyonu kullanılmaz; farklı paletler ayrı ürün olarak yönetilir. Eksik maliyet tahmin edilmez." />
+          <div className="border-b border-line p-5">
+            <VariantForm action={saveVariantAction.bind(null, id)} materials={materials} sizes={sizes} />
+          </div>
+          {variants.length === 0 ? (
+            <EmptyState title="Henüz varyasyon yok" />
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+                <tr>
+                  <th className="px-4 py-2">Malzeme</th>
+                  <th className="px-4 py-2">Ölçü</th>
+                  <th className="px-4 py-2">Üretim</th>
+                  <th className="px-4 py-2">Kargo</th>
+                  <th className="px-4 py-2">Fiyat</th>
+                  <th className="px-4 py-2">Maliyet kaynağı</th>
+                  <th className="px-4 py-2" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {variants.map((v) => {
+                  const m = matName.get(v.materialId);
+                  const s = sizeName.get(v.sizeId);
+                  return (
+                    <tr key={v.id}>
+                      <td className="px-4 py-2">
+                        {m?.name ?? "?"} {m && <VerificationBadge status={m.verification} />}
+                      </td>
+                      <td className="px-4 py-2">
+                        {s ? `${SIZE_KIND_LABELS[s.kind]} · ${s.label}` : "?"} {s && <VerificationBadge status={s.verification} />}
+                      </td>
+                      <td className="px-4 py-2">{usd(v.productionCost)}</td>
+                      <td className="px-4 py-2">{usd(v.shippingCost)}</td>
+                      <td className="px-4 py-2">{usd(v.price)}</td>
+                      <td className="px-4 py-2 text-xs text-muted">{v.costSource ?? "—"}</td>
+                      <td className="px-4 py-2 text-right">
+                        <form action={deleteVariantAction.bind(null, id, v.id)}>
+                          <Button variant="ghost" className="text-xs text-burgundy">
+                            Sil
+                          </Button>
+                        </form>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </Card>
+      )}
+
+      {tab === "pricing" && (
+        <PricingTab
+          rows={priceVariants(
+            variants.map((v) => ({
+              variantId: v.id,
+              label: `${matName.get(v.materialId)?.name ?? "?"} · ${sizeName.get(v.sizeId)?.label ?? "?"}`,
+              price: v.price,
+              productionCost: v.productionCost,
+              shippingCost: v.shippingCost,
+            })),
+            fees,
+            { minMarginPct: brand.minMarginPct, targetMarginPct: brand.targetMarginPct },
+          )}
+          feeVerified={fees.verification === "VERIFIED"}
+          minMargin={brand.minMarginPct}
+          targetMargin={brand.targetMarginPct}
+        />
+      )}
+
+      {tab === "activity" && (
+        <Card>
+          <CardHeader title="Aktivite" description="Değiştirilemez denetim kaydı." />
+          {activity.length === 0 ? (
+            <EmptyState title="Kayıt yok" />
+          ) : (
+            <ul className="divide-y divide-line text-sm">
+              {activity.map((a) => (
+                <li key={a.id} className="flex justify-between gap-4 px-5 py-2.5">
+                  <span>
+                    <span className="font-mono text-xs">{a.action}</span> <span className="text-muted">· {a.actor}</span>
+                    <span className="block text-xs text-muted">{JSON.stringify(a.details)}</span>
+                  </span>
+                  <time className="shrink-0 text-xs text-muted">{new Date(a.createdAt).toLocaleString("tr-TR")}</time>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function PricingTab({
+  rows,
+  feeVerified,
+  minMargin,
+  targetMargin,
+}: {
+  rows: ReturnType<typeof priceVariants>;
+  feeVerified: boolean;
+  minMargin: number;
+  targetMargin: number;
+}) {
+  const statusLabel = {
+    OK: ["green", "Uygun"],
+    MISSING_COST: ["amber", "Maliyet eksik"],
+    NEGATIVE: ["burgundy", "Negatif kâr"],
+    BELOW_MIN_MARGIN: ["burgundy", "Min. marj altı"],
+    NO_PRICE: ["amber", "Fiyat yok"],
+  } as const;
+  return (
+    <div className="space-y-4">
+      {!feeVerified && (
+        <Notice title="Ücret tablosu doğrulanmadı">
+          Hesaplar varsayılan Etsy oranlarıyla yapılıyor. <Link href="/settings/production" className="underline">Ayarlar → Üretim & ücretler</Link> üzerinden doğrulayın.
+        </Notice>
+      )}
+      <Card>
+        <CardHeader title="Varyasyon bazında kârlılık" description={`Minimum marj %${minMargin} · Hedef marj %${targetMargin}. Rakip verisi olmadığı için rekabetçi fiyat hesaplanmaz.`} />
+        {rows.length === 0 ? (
+          <EmptyState title="Önce varyasyon ekleyin" />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+                <tr>
+                  <th className="px-4 py-2">Varyasyon</th>
+                  <th className="px-4 py-2">Durum</th>
+                  <th className="px-4 py-2">Mevcut fiyat</th>
+                  <th className="px-4 py-2">Katkı kârı</th>
+                  <th className="px-4 py-2">Marj</th>
+                  <th className="px-4 py-2">Başabaş</th>
+                  <th className="px-4 py-2">Min. kabul</th>
+                  <th className="px-4 py-2">Önerilen normal</th>
+                  <th className="px-4 py-2">Promosyon (maks. indirim)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((r) => {
+                  const rec = r.recommendation;
+                  const b = rec?.breakdownAtCurrentPrice;
+                  const [tone, label] = statusLabel[r.status];
+                  return (
+                    <tr key={r.variantId}>
+                      <td className="px-4 py-2">{r.label}</td>
+                      <td className="px-4 py-2">
+                        <Badge tone={tone}>{label}</Badge>
+                      </td>
+                      <td className="px-4 py-2">{usd(rec?.customerFacingPrice)}</td>
+                      <td className={cn("px-4 py-2", b && b.contributionProfit < 0 && "text-burgundy")}>{usd(b?.contributionProfit)}</td>
+                      <td className="px-4 py-2">{b?.contributionMarginPct === null || b === undefined || b === null ? "—" : `%${b.contributionMarginPct}`}</td>
+                      <td className="px-4 py-2">{usd(rec?.breakEvenPrice)}</td>
+                      <td className="px-4 py-2">{usd(rec?.minimumAcceptablePrice)}</td>
+                      <td className="px-4 py-2 font-medium">{usd(rec?.recommendedRegularPrice)}</td>
+                      <td className="px-4 py-2">
+                        {rec?.recommendedPromotionalPrice ? `${usd(rec.recommendedPromotionalPrice)} (%${rec.maxSafeDiscountPct})` : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+/* Vesper Fern marka token'ları — docs/BRAND_GUIDELINES.md */
+:root {
+  --vf-charcoal: #2b2a28;
+  --vf-charcoal-2: #3a3835;
+  --vf-ivory: #f6f1e7;
+  --vf-ivory-2: #fbf8f2;
+  --vf-gold: #b08d57;
+  --vf-burgundy: #6e2f3a;
+  --vf-teal: #2f5d62;
+  --vf-line: #e4dccb;
+  --vf-muted: #6f6a61;
+}
+
+@theme inline {
+  --color-charcoal: var(--vf-charcoal);
+  --color-charcoal-2: var(--vf-charcoal-2);
+  --color-ivory: var(--vf-ivory);
+  --color-ivory-2: var(--vf-ivory-2);
+  --color-gold: var(--vf-gold);
+  --color-burgundy: var(--vf-burgundy);
+  --color-teal: var(--vf-teal);
+  --color-line: var(--vf-line);
+  --color-muted: var(--vf-muted);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), ui-serif, Georgia, serif;
+}
+
+body {
+  background: var(--vf-ivory);
+  color: var(--vf-charcoal);
+}
+
+h1, h2, h3 {
+  font-family: var(--font-serif);
+  letter-spacing: 0.01em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--vf-teal);
+  outline-offset: 2px;
+}
