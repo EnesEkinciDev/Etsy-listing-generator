@@ -160,13 +160,17 @@ export async function changeStatusAction(id: string, _: ActionState, formData: F
         details: result.checks.filter((c) => !c.passed).map((c) => (c.detail ? `${c.label}: ${c.detail}` : c.label)),
       };
   } else if (status === "READY_TO_PUBLISH") {
-    const [variants, materials, sizes, artwork, mockups] = await Promise.all([
+    const [variants, materials, sizes, artwork, mockups, listings] = await Promise.all([
       repo.listVariants(id),
       repo.listMaterials(),
       repo.listSizes(),
       repo.listArtwork(id),
       repo.list("mockupAssets", { where: { productId: id, status: "APPROVED" }, limit: 100 }),
+      repo.list("etsyListings", { where: { productId: id }, limit: 1 }),
     ]);
+    const approvedListing = listings[0]
+      ? (await repo.list("listingVersions", { where: { listingId: listings[0].id, status: "APPROVED" }, limit: 50 })).find((v) => v.designVersion === product.designVersion)
+      : undefined;
     const usedMaterials = materials.filter((m) => variants.some((v) => v.materialId === m.id));
     const usedSizes = sizes.filter((s) => variants.some((v) => v.sizeId === s.id));
     const result = checkReadyToPublish({
@@ -176,8 +180,8 @@ export async function changeStatusAction(id: string, _: ActionState, formData: F
       materials: usedMaterials,
       // Güncel tasarım versiyonu için görsel kontrolden geçmiş 4:3 hero mockup şart
       requiredMockupsChecked: mockups.some((m) => m.role === "HERO" && m.format === "LANDSCAPE_4_3" && m.designVersion === product.designVersion),
-      // Aşağıdaki modüller sonraki fazlarda gelir; o zamana kadar kontrol geçemez.
-      seoValidated: false,
+      // Güncel tasarım versiyonu için Listing Studio'da onaylanmış (doğrulamadan geçmiş) ilan sürümü şart
+      seoValidated: Boolean(approvedListing),
       variantsValidated: variants.length > 0 && variants.every((v) => v.price !== null && v.productionCost !== null),
       pricingChecked: product.status === "PRICING_VALIDATED",
       unverifiedClaims: [],

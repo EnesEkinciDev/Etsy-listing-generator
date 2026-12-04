@@ -36,7 +36,7 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 | 17 | İzinsiz ilan yayımlanmıyor | ✓ | e2e onay kontrolü; API yayın yolu yok |
 | 18 | İzinsiz reklam harcaması değişmiyor | ✓ şema | `budget_approved_by`; reklam entegrasyonu yok |
 | 19 | API secrets frontend'de görünmüyor | ✓ | e2e HTML/JS taraması |
-| 20 | Onaysız üretim iddiası listing'e girmiyor | ✓ motor | `findUnverifiedClaims` testi; listing Faz 5 |
+| 20 | Onaysız üretim iddiası listing'e girmiyor | ✓ | `findUnverifiedClaims`, `listing.test.ts`, e2e (iddia → doğrulama hatası, export engelli) |
 
 ---
 
@@ -166,3 +166,33 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 1. Migration `20261206000001_multi_shop_figures.sql` canlı Supabase'e (PR #3 migration'ından sonra) uygulanmalı.
 2. Figür atölyesi oranları (reçine $/ml, PLA $/g, makine $/saat, işçilik, fire payı) ve her varyasyonun baskı verileri.
 3. Her figür için karakter ve seri bilgisi.
+
+---
+
+## Faz 5 (Listing & SEO Studio, galeri, ürün export) raporu — 2026-12-04
+
+### Tamamlanan özellikler
+- **İlan motoru** (`src/lib/domain/listing-engine.ts`): brief, doğrulanmış malzeme/ölçü, fırsat keyword'leri ve araştırma keyword'lerinden (yalnızca ürünle kelime paylaşanlar) ABD İngilizcesi başlık (≤140, ~15 kelime altı), 13 tag (≤20 karakter, aynı kelime en fazla 2 tag'de), 12 bölümlü açıklama, attribute'lar, kategori/varyasyon önerisi, Pinterest pin metinleri, SEO stratejisi ve alt text'ler. Deterministik (aynı girdi → aynı çıktı); rakip adları temizlenir.
+- **Doğrulama raporu**: başlık/tag kuralları, keyword stuffing, doğrulanmamış iddia, rakip adı, marka/telifli terim, seamless başlıkta “mural”, mural/numune ifadesi, mockup bildirimi, doğrulanmış malzeme/ölçü yokluğu. Hata varken sürüm taslak kalır, onaylanamaz ve export edilemez.
+- **Sürümleme**: her üretim/düzenleme yeni `listing_versions` satırı; onay anında güncel veriyle yeniden doğrulama ve Design Version eşleşmesi. Onay ürünü `LISTING_GENERATED` durumuna taşır.
+- **Galeri planı** (8 slot, spec §21): hero/geniş/ikinci oda onaylı mockup'lardan; düz desen önizlemesi orijinalden; ölçü, malzeme ve numune/kurulum kartları gerçek metin katmanıyla (paketlenmiş DejaVu fontu) ve yalnızca doğrulanmış veriyle. Gerçek baskı detayı yapay görselle doldurulmaz, eksik gösterilir.
+- **Export paketi (ZIP)**: listing.txt, listing.json, sıralı görseller + alt text dosyaları, eksik slotları ve mockup bildirimini listeleyen README. Onaysız sürüm `_DRAFT` adlıdır. Etsy'ye yükleme kullanıcı tarafından elle yapılır.
+- **Ekranlar**: `/listings` (ürün tablosu, sürüm/durum/hata sayısı), `/listings/[productId]` (düzenleme, tag uzunlukları, rapor, onay, export, attribute/SEO/Pinterest, sürümler, galeri). Ürün sayfasında İlan sekmesi.
+- **Yayına hazır kapısı**: güncel Design Version için onaylı ilan sürümü şartı (`seoValidated`).
+- Çoklu mağaza: figür ürünleri bu motoru kullanmaz; figür ilan sekmesine yönlendirilir.
+
+### Test edilenler
+- 151 birim + DB testi (yeni: `tests/unit/listing.test.ts` 18 test; migration kısıt testi).
+- Uçtan uca 100/100 (yeni 22 adım: üretim, galeri, 20+ karakterli tag reddi, doğrulanmamış iddia → taslak + export engeli, katalog doğrulaması sonrası 13 tag, kartlar, DRAFT export, onay, onaylı ZIP içeriği, ürün İlan sekmesi).
+
+### Bilinen sınırlamalar
+- Metin motoru kural tabanlıdır; Claude anahtarı girildiğinde iyileştirme katmanı eklenmedi (sonraki iş).
+- Keyword hacim verisi yoksa tag'ler “tahmini” kabul edilir; kategori önerisi sabit Etsy yolu önerir, taksonomi ID'si Etsy API ile doğrulanmalı.
+- Ölçü kataloğunda mevcut satırı düzenleme formu yok (yalnızca ekleme); bir ölçüyü doğrulandı yapmak için yeni satır eklenmeli.
+- Etsy API bağlı olmadığı için ilan Etsy'ye gönderilmez.
+
+### Gereken kullanıcı girdileri
+1. `20261208000001_listing_studio.sql` migration'ının canlı Supabase'de çalıştırılması (merge'den önce).
+2. Printseekers'tan malzeme ve ölçülerin doğrulanması (doğrulanmamışken ilan onaylanamaz).
+3. Gerçek baskı detay fotoğrafı (galeri slotu 4).
+

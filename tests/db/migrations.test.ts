@@ -277,4 +277,26 @@ describe("Supabase migration'ları", () => {
     expect(ws.rows[0].n).toBe(1);
     expect(owner.rows[0].n).toBe(1);
   });
+
+  it("Faz 5: ilan sürümü tag/başlık/durum kuralları, onay geçerli rapor ister, yayın kullanıcı ister", async () => {
+    const pid = await product();
+    const l = (await db.query<{ id: string }>(`insert into etsy_listings (workspace_id, product_id) values ($1,$2) returning id`, [WS, pid])).rows[0].id;
+    await expect(db.query(`insert into etsy_listings (workspace_id, product_id) values ($1,$2)`, [WS, pid])).rejects.toThrow();
+    const ins = (version: number, extra: string, vals: unknown[] = []) =>
+      db.query(
+        `insert into listing_versions (workspace_id, listing_id, version, design_version, title, description${extra ? ", " + extra.split("=")[0] : ""}) values ($1,$2,$3,1,'Moody Peony Wallpaper','d'${extra ? ", " + extra.split("=")[1] : ""}) returning id`,
+        [WS, l, version, ...vals],
+      );
+    await expect(ins(1, "tags=$4", [["x".repeat(21)]])).rejects.toThrow();
+    await expect(ins(1, "tags=$4", [Array.from({ length: 14 }, (_, i) => `tag ${i}`)])).rejects.toThrow();
+    await expect(ins(1, "status=$4", ["PUBLISHED"])).rejects.toThrow();
+    await expect(ins(1, "status=$4", ["APPROVED"])).rejects.toThrow();
+    const ok = await ins(1, "tags=$4", [["dark floral", "peony wallpaper"]]);
+    const vid = (ok.rows[0] as { id: string }).id;
+    await expect(db.query(`update listing_versions set title = $2 where id = $1`, [vid, "t".repeat(141)])).rejects.toThrow();
+    await expect(db.query(`update listing_versions set status = 'APPROVED', approved_at = now(), validation_report = '{"valid": false}' where id = $1`, [vid])).rejects.toThrow();
+    await db.query(`update listing_versions set status = 'APPROVED', approved_at = now(), validation_report = '{"valid": true}' where id = $1`, [vid]);
+    await expect(db.query(`update etsy_listings set state = 'ACTIVE' where id = $1`, [l])).rejects.toThrow();
+    await expect(db.query(`update etsy_listings set state = 'LIVE' where id = $1`, [l])).rejects.toThrow();
+  });
 });

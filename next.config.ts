@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["sharp"],
+  // Galeri teknik kartları gerçek metin katmanıyla render edilir; font dosyası sunucu paketine dahil edilmeli
+  outputFileTracingIncludes: { "/**": ["./assets/fonts/**"] },
   experimental: {
     // Baskı dosyaları büyük olabilir (ör. 8400×12600 px). Vercel'de istek gövdesi
     // sınırı daha düşüktür; büyük dosyalar için Supabase doğrudan yükleme (Faz 3) kullanılacak.

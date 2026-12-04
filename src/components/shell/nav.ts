@@ -13,7 +13,7 @@ export const NAV: NavItem[] = [
   { href: "/design-studio", label: "Design Studio", phase: 1 },
   { href: "/production", label: "Üretim kataloğu", phase: 1 },
   { href: "/mockup-studio", label: "Mockup Studio", phase: 1 },
-  { href: "/listings", label: "İlanlar", phase: 5 },
+  { href: "/listings", label: "İlanlar", phase: 1 },
   { href: "/pricing", label: "Fiyatlandırma", phase: 1 },
   { href: "/pinterest", label: "Pinterest", phase: 6 },
   { href: "/analytics", label: "Analitik", phase: 1 },
