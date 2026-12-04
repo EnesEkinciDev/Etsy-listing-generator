@@ -20,10 +20,17 @@ export default async function IntegrationsPage() {
         Boş bırakılan alanlar değiştirilmez. Panelden girilen değer, aynı adlı ortam değişkeninin önüne geçer. “Kaydedildi” canlı erişimin doğrulandığı
         anlamına gelmez; bağlantı testleri ilgili fazlarda eklenecek. Anahtar girilmeyen özellikler hata vermez, “anahtar girilmedi” durumunda bekler.
       </Notice>
-      {ctx.disabledReason && (
+      <div className="mt-4">
+        <Notice tone="neutral" title={`Etkin mağaza: ${ctx.shopName}`}>
+          “Bu mağazaya özel” alanlar (ör. Etsy mağaza ID) yalnızca bu mağazada geçerlidir. “Tüm mağazalarda ortak” alanlar (Claude, Etsy keystring ve shared
+          secret gibi) bir kez girilir ve bütün mağazalarda kullanılır; “{ctx.accountShopName}” altında saklanır. Tek bir Etsy geliştirici uygulaması
+          birden çok mağazaya bağlanabilir: her mağaza için yalnızca mağaza ID&apos;sini girin.
+        </Notice>
+      </div>
+      {(ctx.disabledReason || ctx.accountDisabledReason) && (
         <div className="mt-4">
-          <Notice tone="amber" title="Panelden kaydetme kapalı">
-            {ctx.disabledReason}
+          <Notice tone="amber" title="Panelden kaydetme kısıtlı">
+            {[ctx.disabledReason, ctx.accountDisabledReason !== ctx.disabledReason ? ctx.accountDisabledReason : null].filter(Boolean).join(" ")}
           </Notice>
         </div>
       )}
@@ -45,7 +52,7 @@ export default async function IntegrationsPage() {
               }
             />
             {r.note && <p className="px-5 pt-3 text-xs text-muted">{r.note}</p>}
-            <IntegrationForm integration={r.key} integrationName={r.name} fields={r.fields} disabled={Boolean(ctx.disabledReason)} />
+            <IntegrationForm integration={r.key} integrationName={r.name} fields={r.fields} disabled={Boolean(ctx.disabledReason && ctx.accountDisabledReason)} />
           </Card>
         ))}
 

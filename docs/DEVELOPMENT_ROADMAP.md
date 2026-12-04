@@ -116,3 +116,29 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 1. `20261205000001_research_production.sql` migration'ının canlı Supabase'de çalıştırılması (merge'den önce).
 2. Printseekers teklif/dokümanından ürün tipi bazında minimum DPI, renk profili, maliyet ve süreler.
 3. Kullanılan araştırma araçlarının (eRank/Alura/EverBee) CSV dışa aktarımları.
+
+---
+
+## Çoklu mağaza + 3D figür hattı — 2026-12-04
+
+İkinci Etsy mağazası **MinorDeitiesUS** (fiziksel 3D baskı figür, New Mexico atölyesi; reçine ≤40 cm, PLA >40 cm; boyalı/boyasız; 4–21 in) aynı panelden yönetilir.
+
+### Tamamlanan
+- **Mağaza = workspace.** Sol menüde mağaza seçici (`vf_shop` çerezi, üyelikle doğrulanır). Ürünler, araştırma, fırsatlar, ücretler, koleksiyonlar mağazalar arasında karışmaz (RLS + yerel modda mağaza başına JSON dosyası).
+- Ayarlar → **Mağazalar**: yeni mağaza (ad, iş modeli, SKU ön eki). Yeni mağaza iş modeline uygun varsayılanlarla açılır (figür: 10 boy, reçine/PLA/akrilik boya, figür koleksiyonları).
+- **Entegrasyon kapsamı:** Etsy keystring + shared secret, Claude, OpenAI, Pinterest app, görsel worker “tüm mağazalarda ortak” (en eski mağazada saklanır); Etsy shop_id, Make webhook, Printseekers “mağazaya özel”. Printseekers figür mağazasında gizli.
+- İş modeline göre ürün tipleri (FIGURE / FIGURE_SET / CUSTOM_FIGURE) ve menü (figürde Design Studio, Printseekers kataloğu, duvar mockup'ı gizli).
+- **Figür kimliği & Etsy uygunluğu:** tasarım kaynağı, tasarımcı, ticari lisans (doğrulama tarih + bağlantı ister), fikri mülkiyet, görsel türü. Kontroller Etsy Creativity Standards (3D baskı = satıcının orijinal tasarımı; bitmiş ürünün gerçek fotoğrafı) ve IP politikasına dayanır. Engelleyici sorun READY_TO_PUBLISH'i durdurur; kullanıcı gerekçeli risk kabulü kaydedebilir (denetim kaydına girer, riskli alan değişince sıfırlanır).
+- **Boy × bitiş varyasyonları ve maliyet motoru:** malzeme (ml/g), baskı/hazırlık/boyama saatleri, ek malzeme, ambalaj, kargo. Ayarlar → **Figür atölyesi** oranları (boş = bilinmiyor, 0 sayılmaz). Mağaza kuralına aykırı malzeme işaretlenir.
+- **Fiyat:** mevcut Etsy ABD ücret motoru; aktif mağaza indirimi varsa kâr alıcının ödediği fiyattan hesaplanır. 30 günü aşan indirimde Etsy “truthful discount” rehberine dayalı uyarı.
+- **İlan taslağı (US English):** başlık, 13 etiket, açıklama, materials; Etsy limitleriyle doğrulanır, doğrulanmamış iddia eklemez, lisanssız markayı başlık/etikete koymaz.
+- Fırsat → ürün dönüşümü figürlerde Design Studio yerine figür kimliğine yönlenir.
+
+### Test edilenler
+- 125 birim + DB testi (yeni: `tests/unit/figures.test.ts`, yerel çoklu mağaza, PGlite'ta `create_shop`, SKU ön eki, figür tabloları, RLS ayrımı).
+- 65 adımlı uçtan uca test (13 yeni figür/mağaza adımı). `typecheck`, `lint`, `build` temiz.
+
+### Gereken kullanıcı girdileri
+1. Migration `20261206000001_multi_shop_figures.sql` canlı Supabase'e (PR #3 migration'ından sonra) uygulanmalı.
+2. Figür atölyesi oranları (reçine $/ml, PLA $/g, makine $/saat, işçilik, fire payı) ve her varyasyonun baskı verileri.
+3. Her figür için tasarım kaynağı / lisans / IP bilgisi.

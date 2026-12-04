@@ -1,12 +1,24 @@
 import { Sidebar } from "@/components/shell/sidebar";
 import { logoutAction } from "@/app/actions/auth";
+import { switchShopAction } from "@/app/actions/shops";
 import { requireUser } from "@/lib/auth/session";
+import { getActiveShop, listShops } from "@/lib/data/shops";
+import { hiddenNavFor } from "@/lib/domain/shops";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
+  const [shops, active] = await Promise.all([listShops(), getActiveShop()]);
   return (
     <div className="flex min-h-screen">
-      <Sidebar userLabel={user.label} mode={user.mode} logout={logoutAction} />
+      <Sidebar
+        userLabel={user.label}
+        mode={user.mode}
+        logout={logoutAction}
+        shops={shops.map((s) => ({ id: s.id, name: s.name, businessType: s.businessType }))}
+        activeShopId={active.id}
+        hiddenNav={hiddenNavFor(active.businessType)}
+        switchShop={switchShopAction}
+      />
       <main className="min-w-0 flex-1 px-8 py-8">{children}</main>
     </div>
   );

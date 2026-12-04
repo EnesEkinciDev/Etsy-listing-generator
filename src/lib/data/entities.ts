@@ -18,6 +18,7 @@ import type {
   QcResult,
   SupplierCatalogItem,
 } from "@/lib/domain/research";
+import type { FigureSpec, FigureVariant } from "@/lib/domain/figures";
 
 export interface EntityMap {
   dataSources: DataSource;
@@ -33,6 +34,8 @@ export interface EntityMap {
   designVersions: DesignVersion;
   supplierCatalog: SupplierCatalogItem;
   qcResults: QcResult;
+  figureSpecs: FigureSpec;
+  figureVariants: FigureVariant;
 }
 export type EntityName = keyof EntityMap;
 
@@ -200,6 +203,26 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     numeric: ["score"],
     arrays: [],
     unique: [],
+    children: [],
+  },
+  figureSpecs: {
+    table: "figure_specs",
+    sortField: "updatedAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["partCount"],
+    arrays: ["finishes"],
+    unique: [["productId"]],
+    children: [],
+  },
+  figureVariants: {
+    table: "figure_variants",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["materialQty", "printHours", "prepHours", "paintHours", "extraCost", "packagingCost", "shippingCost", "shippingCharged", "price"],
+    arrays: [],
+    unique: [["productId", "sizeId", "finish"]],
     children: [],
   },
 };

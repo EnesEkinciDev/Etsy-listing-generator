@@ -6,7 +6,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_BRAND_SETTINGS, DEFAULT_FEE_SCHEDULE, DEFAULT_MATERIALS, DEFAULT_SIZES, normalizeFeeSchedule } from "@/lib/domain/defaults";
+import { DEFAULT_FEE_SCHEDULE, normalizeFeeSchedule } from "@/lib/domain/defaults";
+import { defaultBrandFor, defaultCatalogFor, type BusinessType } from "@/lib/domain/shops";
 import type {
   ActivityLog,
   ArtworkAsset,
@@ -46,12 +47,13 @@ function table(db: LocalDb, entity: EntityName) {
   return (db.entities[entity] ??= []);
 }
 
-function freshDb(): LocalDb {
+function freshDb(businessType: BusinessType, shopName?: string): LocalDb {
+  const catalog = defaultCatalogFor(businessType);
   return {
     version: 1,
     skuCounter: 0,
-    brand: { ...DEFAULT_BRAND_SETTINGS, updatedAt: new Date().toISOString() },
-    collections: ["Botanical Collection", "Stripe Collection", "Heritage Collection", "Mural Collection"].map((name) => ({
+    brand: { ...defaultBrandFor(businessType, shopName), updatedAt: new Date().toISOString() },
+    collections: catalog.collections.map((name) => ({
       id: randomUUID(),
       name,
       family: name.split(" ")[0],
@@ -59,8 +61,8 @@ function freshDb(): LocalDb {
       createdAt: new Date().toISOString(),
     })),
     products: [],
-    materials: DEFAULT_MATERIALS.map((m) => ({ ...m, id: randomUUID() })),
-    sizes: DEFAULT_SIZES.map((s) => ({ ...s, id: randomUUID() })),
+    materials: catalog.materials.map((m) => ({ ...m, id: randomUUID() })),
+    sizes: catalog.sizes.map((s) => ({ ...s, id: randomUUID() })),
     variants: [],
     feeSchedule: { ...DEFAULT_FEE_SCHEDULE },
     artwork: [],
@@ -70,15 +72,29 @@ function freshDb(): LocalDb {
   };
 }
 
-export const formatSku = (n: number) => `VF-${String(n).padStart(4, "0")}`;
+export const formatSku = (n: number, prefix = "VF") => `${prefix}-${String(n).padStart(4, "0")}`;
+
+export interface LocalShopOptions {
+  /** Veri dosyası adı; varsayılan mağaza için "local-db.json". */
+  fileName?: string;
+  businessType?: BusinessType;
+  skuPrefix?: string;
+  shopName?: string;
+}
 
 export class LocalRepository implements Repository {
   readonly mode = "local" as const;
   private file: string;
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly businessType: BusinessType;
+  private readonly skuPrefix: string;
+  private readonly shopName?: string;
 
-  constructor(dataDir: string) {
-    this.file = path.resolve(dataDir, "local-db.json");
+  constructor(dataDir: string, opts: LocalShopOptions = {}) {
+    this.file = path.resolve(dataDir, opts.fileName ?? "local-db.json");
+    this.businessType = opts.businessType ?? "WALLPAPER_POD";
+    this.skuPrefix = opts.skuPrefix ?? "VF";
+    this.shopName = opts.shopName;
   }
 
   private init: Promise<void> | null = null;
@@ -89,7 +105,7 @@ export class LocalRepository implements Repository {
       () => undefined,
       async (err: NodeJS.ErrnoException) => {
         if (err.code !== "ENOENT") throw err;
-        await this.save(freshDb());
+        await this.save(freshDb(this.businessType, this.shopName));
       },
     );
     return this.init;
@@ -175,7 +191,7 @@ export class LocalRepository implements Repository {
       const row: Product = {
         ...p,
         id: randomUUID(),
-        sku: formatSku(db.skuCounter),
+        sku: formatSku(db.skuCounter, this.skuPrefix),
         designVersion: 1,
         qcStatus: "NOT_STARTED",
         origin: p.origin ?? "REAL",

@@ -7,7 +7,8 @@ import "server-only";
  * projesine karşı henüz test edilmedi (proje bilgileri sağlanmadı).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DEFAULT_BRAND_SETTINGS, DEFAULT_FEE_SCHEDULE, DEFAULT_MATERIALS, DEFAULT_SIZES } from "@/lib/domain/defaults";
+import { DEFAULT_BRAND_SETTINGS, DEFAULT_FEE_SCHEDULE } from "@/lib/domain/defaults";
+import { defaultBrandFor, defaultCatalogFor, type BusinessType } from "@/lib/domain/shops";
 import type {
   ActivityLog,
   ArtworkAsset,
@@ -184,14 +185,20 @@ export class SupabaseRepository implements Repository {
   }
 
   /** Workspace'in varsayılan ayarlarını ilk kullanımda oluşturur (idempotent). */
-  async ensureDefaults() {
+  async ensureDefaults(businessType: BusinessType = "WALLPAPER_POD", shopName?: string) {
     const existing = check(await this.sb.from("brand_settings").select("workspace_id").eq("workspace_id", this.ws).maybeSingle());
     if (existing) return;
-    check(await this.sb.from("brand_settings").insert({ workspace_id: this.ws, settings: { ...DEFAULT_BRAND_SETTINGS, updatedAt: new Date().toISOString() } }));
-    check(await this.sb.from("materials").insert(DEFAULT_MATERIALS.map((m) => ({ workspace_id: this.ws, name: m.name, verification: m.verification, claims: m.claims }))));
+    const catalog = defaultCatalogFor(businessType);
+    check(await this.sb.from("brand_settings").insert({ workspace_id: this.ws, settings: { ...defaultBrandFor(businessType, shopName), updatedAt: new Date().toISOString() } }));
+    check(
+      await this.sb
+        .from("materials")
+        .insert(catalog.materials.map((m) => ({ workspace_id: this.ws, name: m.name, description: m.description, verification: m.verification, claims: m.claims }))),
+    );
+    check(await this.sb.from("collections").insert(catalog.collections.map((name) => ({ workspace_id: this.ws, name, family: name.split(" ")[0] }))));
     check(
       await this.sb.from("product_sizes").insert(
-        DEFAULT_SIZES.map((s) => ({ workspace_id: this.ws, kind: s.kind, label: s.label, width_in: s.widthIn, height_in: s.heightIn, verification: s.verification, source: s.source })),
+        catalog.sizes.map((s) => ({ workspace_id: this.ws, kind: s.kind, label: s.label, width_in: s.widthIn, height_in: s.heightIn, verification: s.verification, source: s.source })),
       ),
     );
     const f = DEFAULT_FEE_SCHEDULE;
