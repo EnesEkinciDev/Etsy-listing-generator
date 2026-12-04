@@ -3,6 +3,10 @@
 Bu depo, **Vesper Fern Art Co.** (Etsy: VesperFernArtCo, üretim partneri Printseekers, ana pazar ABD) için
 duvar kâğıdı işletme yönetim sistemidir. Ayrıntılı spesifikasyon: `docs/` klasörü.
 
+Çoklu mağaza: her Etsy mağazası ayrı bir workspace'tir (`src/lib/data/shops.ts`, iş modeli `WALLPAPER_POD | FIGURE_3D`).
+İkinci mağaza **MinorDeitiesUS** fiziksel 3D baskı figür satar; figür mantığı `src/lib/domain/figures.ts`.
+Depoya her zaman `getRepository()` ile erişin: etkin mağazaya bağlıdır. Ürün tipi mağazanın iş modeline uymalıdır.
+
 @AGENTS.md
 
 ## Dil

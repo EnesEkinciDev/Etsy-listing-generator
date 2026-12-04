@@ -8,6 +8,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit, getRepository } from "@/lib/data";
+import { getActiveShop } from "@/lib/data/shops";
+import { isFigureType, productTypesFor } from "@/lib/domain/shops";
 import { briefFromProduct } from "@/lib/domain/prompt-engine";
 import type { EvidenceRef, StoredFactorInput } from "@/lib/domain/research";
 import { computeOpportunity, FACTOR_LABELS, OPPORTUNITY_FACTORS, resolveScoring, validateWeights, type OpportunityFactor, type ScoreWeights } from "@/lib/domain/scoring";
@@ -43,9 +45,18 @@ function toRecord(v: z.infer<typeof opportunitySchema>) {
   };
 }
 
+/** Fırsatın ürün tipi etkin mağazanın iş modeline uymalı. */
+async function typeError(t: string | null): Promise<string | null> {
+  if (!t) return null;
+  const shop = await getActiveShop();
+  return productTypesFor(shop.businessType).includes(t as never) ? null : "Bu ürün tipi bu mağazanın iş modeline uymuyor.";
+}
+
 export async function createOpportunityAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const p = opportunitySchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
+  const te = await typeError(p.data.productType);
+  if (te) return { error: te };
   const repo = await getRepository();
   const [row] = await repo.insert("opportunities", [{ ...toRecord(p.data), status: "OPEN", productId: null, origin: "REAL" }]);
   await audit("opportunity.create", "opportunity", row.id, { concept: row.concept, evidence: row.marketEvidence.length });
@@ -56,6 +67,8 @@ export async function createOpportunityAction(_: ActionState, fd: FormData): Pro
 export async function updateOpportunityAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const p = opportunitySchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
+  const te = await typeError(p.data.productType);
+  if (te) return { error: te };
   const repo = await getRepository();
   const existing = await repo.get("opportunities", id);
   if (!existing) return { error: "Fırsat bulunamadı." };
@@ -138,7 +151,10 @@ export async function convertOpportunityAction(id: string, _: ActionState, fd: F
   const opp = await repo.get("opportunities", id);
   if (!opp) return { error: "Fırsat bulunamadı." };
   if (opp.status === "CONVERTED" && opp.productId) return { error: "Bu fırsat zaten ürüne dönüştürüldü." };
-  if (!opp.productType) return { error: "Önce fırsatın ürün tipini seçip kaydedin (seamless / mural …)." };
+  if (!opp.productType) return { error: "Önce fırsatın ürün tipini seçip kaydedin (seamless / mural / figür …)." };
+  const te = await typeError(opp.productType);
+  if (te) return { error: te };
+  const figure = isFigureType(opp.productType);
   const [score] = await repo.list("opportunityScores", { where: { opportunityId: id }, limit: 1 });
   const validated = score && !score.provisional && (score.classification === "PRIORITY_CANDIDATE" || score.classification === "HIGH_POTENTIAL");
   const mural = opp.productType === "WALLPAPER_MURAL";
@@ -155,12 +171,45 @@ export async function convertOpportunityAction(id: string, _: ActionState, fd: F
     targetMarket: "US",
     processingTimeDays: null,
     productionLocation: null,
-    notes: `Fırsattan oluşturuldu: ${opp.concept}`,
+    notes: `Fırsattan oluşturuldu: ${opp.concept}${figure && opp.riskFactors.length ? `\nRiskler: ${opp.riskFactors.join("; ")}` : ""}`,
     status: validated ? "VALIDATED" : "RESEARCHED",
     etsyListingId: null,
     opportunityScore: score?.opportunityScore ?? null,
     dataConfidence: score?.dataConfidence ?? null,
   });
+  if (figure) {
+    // Figürlerde desen brief'i yok: tasarım kaynağı / lisans / IP kimliği "belirtilmedi" ile başlar.
+    await repo.insert("figureSpecs", [
+      {
+        productId: product.id,
+        characterName: null,
+        franchise: null,
+        shopSection: null,
+        designOrigin: "UNKNOWN",
+        designerName: null,
+        licenseName: null,
+        licenseUrl: null,
+        licenseVerification: "UNVERIFIED",
+        licenseVerifiedAt: null,
+        ipCategory: "UNKNOWN",
+        ipHolder: null,
+        photoKind: "NONE",
+        matureContent: false,
+        requiresAssembly: null,
+        partCount: null,
+        finishes: ["UNPAINTED", "PAINTED"],
+        riskAcknowledgedAt: null,
+        riskAcknowledgedBy: null,
+        riskNote: null,
+      },
+    ]);
+    await repo.update("opportunities", id, { status: "CONVERTED", productId: product.id });
+    await audit("opportunity.convert", "opportunity", id, { productId: product.id, sku: product.sku, status: product.status });
+    await audit("product.create", "product", product.id, { sku: product.sku, fromOpportunity: id });
+    revalidatePath("/opportunities");
+    revalidatePath("/products");
+    redirect(`/products/${product.id}?tab=figure`);
+  }
   const { palette } = parsePalette(opp.recommendedPalette.join(", "));
   await repo.insert("designVersions", [
     {

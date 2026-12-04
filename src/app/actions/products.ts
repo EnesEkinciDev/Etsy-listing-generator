@@ -5,7 +5,10 @@ import sharp, { type Metadata } from "sharp";
 import { z } from "zod";
 import { audit, getRepository, getStorage } from "@/lib/data";
 import { checkReadyToPublish, requiresUserApproval } from "@/lib/domain/readiness";
-import { LIFECYCLE_STATUSES, PRODUCT_TYPES, REPEAT_TYPES } from "@/lib/domain/types";
+import { LIFECYCLE_STATUSES, PRODUCT_TYPE_LABELS, PRODUCT_TYPES, REPEAT_TYPES } from "@/lib/domain/types";
+import { getActiveShop } from "@/lib/data/shops";
+import { BUSINESS_TYPE_LABELS, isFigureType, productTypesFor } from "@/lib/domain/shops";
+import { figureReadiness } from "@/lib/services/figures";
 
 export interface ActionState {
   error?: string;
@@ -70,6 +73,13 @@ function parseProduct(formData: FormData) {
   return productSchema.safeParse(raw);
 }
 
+/** Ürün tipi etkin mağazanın iş modeline uymalı (duvar kâğıdı ve figür karışmaz). */
+async function typeAllowed(productType: (typeof PRODUCT_TYPES)[number]): Promise<string | null> {
+  const shop = await getActiveShop();
+  if (productTypesFor(shop.businessType).includes(productType)) return null;
+  return `“${PRODUCT_TYPE_LABELS[productType]}” bu mağazanın iş modeline (${BUSINESS_TYPE_LABELS[shop.businessType]}) uymuyor.`;
+}
+
 function fieldErrors(err: z.ZodError) {
   const out: Record<string, string> = {};
   for (const i of err.issues) out[String(i.path[0] ?? "form")] ??= i.message;
@@ -79,6 +89,8 @@ function fieldErrors(err: z.ZodError) {
 export async function createProductAction(_: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = parseProduct(formData);
   if (!parsed.success) return { error: "Formu kontrol edin.", fieldErrors: fieldErrors(parsed.error) };
+  const typeError = await typeAllowed(parsed.data.productType);
+  if (typeError) return { error: typeError, fieldErrors: { productType: typeError } };
   const repo = await getRepository();
   const v = parsed.data;
   const product = await repo.createProduct({
@@ -108,6 +120,8 @@ export async function createProductAction(_: ActionState, formData: FormData): P
 export async function updateProductAction(id: string, _: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = parseProduct(formData);
   if (!parsed.success) return { error: "Formu kontrol edin.", fieldErrors: fieldErrors(parsed.error) };
+  const typeError = await typeAllowed(parsed.data.productType);
+  if (typeError) return { error: typeError, fieldErrors: { productType: typeError } };
   const repo = await getRepository();
   const v = parsed.data;
   await repo.updateProduct(id, {
@@ -138,7 +152,14 @@ export async function changeStatusAction(id: string, _: ActionState, formData: F
   const product = await repo.getProduct(id);
   if (!product) return { error: "Ürün bulunamadı." };
 
-  if (status === "READY_TO_PUBLISH") {
+  if (status === "READY_TO_PUBLISH" && isFigureType(product.productType)) {
+    const result = (await figureReadiness(repo, product)).readiness;
+    if (!result.ready)
+      return {
+        error: "Yayına hazır koşulları karşılanmıyor.",
+        details: result.checks.filter((c) => !c.passed).map((c) => (c.detail ? `${c.label}: ${c.detail}` : c.label)),
+      };
+  } else if (status === "READY_TO_PUBLISH") {
     const [variants, materials, sizes, artwork] = await Promise.all([repo.listVariants(id), repo.listMaterials(), repo.listSizes(), repo.listArtwork(id)]);
     const usedMaterials = materials.filter((m) => variants.some((v) => v.materialId === m.id));
     const usedSizes = sizes.filter((s) => variants.some((v) => v.sizeId === s.id));

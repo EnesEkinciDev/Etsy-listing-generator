@@ -391,6 +391,88 @@ try {
   check("Ürün QC durumu 'QC geçti'", (await page.getByText("QC geçti").count()) >= 1);
   await page.goto(oppUrl);
   check("Dönüştürülen fırsat ürüne bağlanır", (await page.getByText("Bu fırsat ürüne dönüştürüldü").count()) === 1);
+
+  // ───────────── Çoklu mağaza + 3D figür hattı ─────────────
+  await page.goto(`${BASE}/settings/shops`);
+  await page.fill("#shop-name", "MinorDeitiesUS");
+  await page.selectOption("#shop-type", "FIGURE_3D");
+  await page.fill("#shop-sku", "MD");
+  await submit("Mağazayı oluştur");
+  await page.waitForURL(`${BASE}/settings`);
+  check("Yeni figür mağazası oluşturulur ve etkin olur", (await page.locator("#shopId").inputValue()) !== "default" && (await page.locator("#shopId option:checked").textContent()) === "MinorDeitiesUS");
+  const navText = (await page.locator("nav[aria-label='Ana menü']").textContent()) ?? "";
+  check("Figür mağazasında duvar kâğıdına özgü modüller gizlenir", !navText.includes("Design Studio") && !navText.includes("Üretim kataloğu"));
+  await page.goto(`${BASE}/products`);
+  check("Mağazalar arası veri ayrımı: duvar kâğıdı ürünleri görünmez", ((await page.locator("main").textContent()) ?? "").includes("VF-") === false);
+
+  await page.goto(`${BASE}/settings/figures`);
+  for (const [id, v] of [["resinCostPerMl", "0.03"], ["plaCostPerGram", "0.02"], ["machineCostPerHour", "0.5"], ["prepLaborPerHour", "15"], ["paintLaborPerHour", "20"], ["failureAllowancePct", "10"], ["activeSalePct", "45"], ["saleStartedOn", "2026-09-01"]])
+    await page.fill(`#${id}`, v);
+  await submit("Kaydet");
+  await okText("Atölye oranları kaydedildi.");
+  await page.reload();
+  check("Uzun süren indirim için Etsy rehberine dayalı uyarı", (await page.getByText("gündür sürüyor").count()) >= 1);
+
+  await page.goto(`${BASE}/products/new`);
+  const typeOptions = await page.locator("#productType option").allTextContents();
+  check("Figür mağazasında yalnızca figür ürün tipleri", typeOptions.length === 3 && typeOptions.every((t) => t.includes("figür")));
+  await page.fill("#name", "Apollo");
+  await page.fill("#primaryKeyword", "greek god statue");
+  await page.fill("#designStyle", "Greek Mythology God");
+  await page.fill("#processingTimeDays", "5");
+  await submit("Ürünü oluştur");
+  await page.waitForURL(/\/products\/[0-9a-f-]{36}$/);
+  const figUrl = page.url();
+  check("Figür ürünü MD- SKU ile oluşur", (await page.getByText(/MD-\d{4}/).count()) >= 1);
+
+  await page.goto(`${figUrl}?tab=figure`);
+  await page.fill("#characterName", "Apollo");
+  await page.fill("#shopSection", "Mythology & History");
+  await page.fill("#franchise", "Greek Mythology");
+  await submit("Kaydet");
+  await okText("Kaydedildi.");
+  await page.reload();
+  check(
+    "Figür bilgisi lisans alanı istemeden kaydedilir",
+    (await page.locator("#designOrigin, #licenseUrl, #ipCategory").count()) === 0 && (await page.inputValue("#characterName")) === "Apollo",
+  );
+  await shot("15-figure-info");
+
+  await page.goto(`${figUrl}?tab=variants`);
+  await page.selectOption("#printMaterial-new", "RESIN");
+  for (const [id, v] of [["materialQty-new", "200"], ["printHours-new", "8"], ["prepHours-new", "1"], ["packagingCost-new", "4"], ["shippingCost-new", "12"], ["shippingCharged-new", "0"], ["price-new", "160"]])
+    await page.fill(`#${id}`, v);
+  await submit("Varyasyon ekle");
+  await okText("Varyasyon kaydedildi.");
+  await page.reload();
+  check("Birim maliyet atölye oranlarıyla hesaplanır ($30.00)", (await page.getByText("$30.00").count()) >= 1);
+  await shot("16-figure-variants");
+
+  await page.goto(`${figUrl}?tab=pricing`);
+  check("Kârlılık indirimli fiyattan hesaplanır ($160 → $88)", (await page.getByText("$88.00").count()) >= 1 && (await page.getByText("%45 indirim").count()) >= 1);
+  await shot("17-figure-pricing");
+
+  await page.goto(`${figUrl}?tab=listing`);
+  const title = (await page.getByTestId("listing-title").textContent()) ?? "";
+  check("US English ilan başlığı üretilir", title.startsWith("Apollo Figure, Greek Mythology God, 3D Printed Collectible Statue"));
+  await shot("18-figure-listing");
+
+  await page.goto(figUrl);
+  await page.selectOption("#status", "READY_TO_PUBLISH");
+  await submit("Durumu güncelle");
+  await okText("Durum güncellendi.");
+  check("Lisans bilgisi olmadan, maliyet + ilan hazırsa READY_TO_PUBLISH geçer", true);
+
+  await page.goto(`${BASE}/settings/integrations`);
+  const etsyCard = (await page.locator("[data-integration=etsy]").textContent()) ?? "";
+  check("Etsy mağaza ID mağazaya özel, keystring ortak", etsyCard.includes("Bu mağazaya özel") && etsyCard.includes("Tüm mağazalarda ortak"));
+  check("Figür mağazasında Printseekers entegrasyonu gizli", (await page.locator("[data-integration=printseekers]").count()) === 0);
+
+  await page.selectOption("#shopId", "default");
+  await page.waitForURL(`${BASE}/`);
+  await page.goto(`${BASE}/products`);
+  const vfRows = (await page.locator("tbody").textContent()) ?? "";
+  check("Vesper Fern'e geri dönülür; figür ürünü görünmez", vfRows.includes("VF-") && !vfRows.includes("Apollo"));
 } catch (e) {
   check("Beklenmeyen hata", false, String(e));
   await shot("zz-failure");

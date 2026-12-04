@@ -4,16 +4,62 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { NAV } from "./nav";
 
-export function Sidebar({ userLabel, mode, logout }: { userLabel: string; mode: "local" | "supabase"; logout: () => Promise<void> }) {
+export interface SidebarShop {
+  id: string;
+  name: string;
+  businessType: "WALLPAPER_POD" | "FIGURE_3D";
+}
+
+export function Sidebar({
+  userLabel,
+  mode,
+  logout,
+  shops,
+  activeShopId,
+  hiddenNav,
+  switchShop,
+}: {
+  userLabel: string;
+  mode: "local" | "supabase";
+  logout: () => Promise<void>;
+  shops: SidebarShop[];
+  activeShopId: string;
+  hiddenNav: string[];
+  switchShop: (f: FormData) => Promise<void>;
+}) {
   const pathname = usePathname();
+  const active = shops.find((s) => s.id === activeShopId);
   return (
     <aside className="flex w-60 shrink-0 flex-col bg-charcoal text-ivory">
       <div className="px-5 pb-4 pt-6">
         <p className="font-serif text-2xl leading-tight">Vesper Fern</p>
         <p className="text-[11px] uppercase tracking-[0.2em] text-gold">Studio OS</p>
       </div>
+      <form action={switchShop} className="mx-3 mb-4 rounded-md bg-charcoal-2 px-2 py-2" data-testid="shop-switcher">
+        <label htmlFor="shopId" className="block px-1 text-[10px] uppercase tracking-[0.15em] text-[#8d867a]">
+          Mağaza
+        </label>
+        <select
+          key={activeShopId}
+          id="shopId"
+          name="shopId"
+          defaultValue={activeShopId}
+          onChange={(e) => e.currentTarget.form?.requestSubmit()}
+          className="mt-1 w-full rounded bg-charcoal px-1 py-1 text-sm text-ivory focus:outline-none"
+        >
+          {shops.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 px-1 text-[10px] text-gold">{active?.businessType === "FIGURE_3D" ? "3D baskı figür" : "Duvar kâğıdı POD"}</p>
+        <noscript>
+          <button className="mt-1 text-xs text-gold underline">Geç</button>
+        </noscript>
+      </form>
       <nav className="flex-1 space-y-0.5 px-2" aria-label="Ana menü">
-        {NAV.map((item) => {
+        {NAV.filter((item) => !hiddenNav.includes(item.href)).map((item) => {
           const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
           return (
             <Link

@@ -12,6 +12,9 @@ export const PRODUCT_TYPES = [
   "ENGINEERED_VERTICAL",
   "STRIPE",
   "SAMPLE",
+  "FIGURE",
+  "FIGURE_SET",
+  "CUSTOM_FIGURE",
 ] as const;
 export type ProductType = (typeof PRODUCT_TYPES)[number];
 
@@ -24,6 +27,9 @@ export const PRODUCT_TYPE_LABELS: Record<ProductType, string> = {
   ENGINEERED_VERTICAL: "Dikey engineered desen",
   STRIPE: "Çizgili (stripe)",
   SAMPLE: "Numune",
+  FIGURE: "3D figür",
+  FIGURE_SET: "3D figür seti",
+  CUSTOM_FIGURE: "Kişiye özel 3D figür",
 };
 
 export const REPEAT_TYPES = ["STRAIGHT", "HALF_DROP", "BRICK", "ENGINEERED", "NONE"] as const;
@@ -76,7 +82,7 @@ export type QcStatus = (typeof QC_STATUSES)[number];
 export const VERIFICATION_STATUSES = ["UNVERIFIED", "PENDING_PARTNER", "VERIFIED"] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
-export const SIZE_KINDS = ["PANEL", "ROLL", "SAMPLE", "MURAL"] as const;
+export const SIZE_KINDS = ["PANEL", "ROLL", "SAMPLE", "MURAL", "FIGURE_HEIGHT"] as const;
 export type SizeKind = (typeof SIZE_KINDS)[number];
 
 export const SIZE_KIND_LABELS: Record<SizeKind, string> = {
@@ -84,6 +90,7 @@ export const SIZE_KIND_LABELS: Record<SizeKind, string> = {
   ROLL: "Rulo",
   SAMPLE: "Numune",
   MURAL: "Mural",
+  FIGURE_HEIGHT: "Figür yüksekliği",
 };
 
 export type DataOrigin = "REAL" | "DEMO" | "IMPORTED";
@@ -113,6 +120,8 @@ export interface BrandSettings {
   scoreWeights?: Record<string, number>;
   /** Otomatik üretim kuyruğu eşikleri. */
   scoreThresholds?: { minConfidenceForAutoQueue: number; minCoverageForAutoQueue: number };
+  /** Yalnızca 3D figür mağazaları: atölye maliyet oranları ve satış ayarları (bkz. domain/figures.ts). */
+  figureSettings?: import("./figures").FigureShopSettings;
   updatedAt: string;
 }
 

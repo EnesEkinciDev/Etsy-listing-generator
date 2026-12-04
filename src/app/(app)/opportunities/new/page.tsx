@@ -4,6 +4,8 @@ import { OpportunityFields } from "@/components/opportunities/opportunity-fields
 import { ActionForm } from "@/components/settings-forms";
 import { Card, PageHeader } from "@/components/ui";
 import { getRepository } from "@/lib/data";
+import { getActiveShop } from "@/lib/data/shops";
+import { productTypesFor } from "@/lib/domain/shops";
 import { loadEvidenceOptions } from "@/lib/services/evidence-options";
 
 export const metadata = { title: "Yeni fırsat" };
@@ -23,7 +25,7 @@ export default async function NewOpportunityPage() {
       />
       <Card className="p-6">
         <ActionForm action={createOpportunityAction} submitLabel="Fırsatı oluştur" resetOnSuccess={false}>
-          <OpportunityFields options={options} />
+          <OpportunityFields options={options} productTypes={productTypesFor((await getActiveShop()).businessType)} />
         </ActionForm>
       </Card>
     </div>

@@ -72,3 +72,86 @@ describe("LocalRepository", () => {
     expect(sizes.every((s) => s.verification !== "VERIFIED")).toBe(true);
   });
 });
+
+describe("Çoklu mağaza (yerel)", () => {
+  it("her mağaza kendi dosyasında, kendi SKU ön eki ve varsayılanlarıyla çalışır", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "vf-shops-"));
+    const vf = new LocalRepository(dir);
+    const md = new LocalRepository(dir, { fileName: "local-db.11111111-1111-1111-1111-111111111111.json", businessType: "FIGURE_3D", skuPrefix: "MD", shopName: "MinorDeitiesUS" });
+    const base = {
+      collectionId: null,
+      repeatType: null,
+      repeatWidthIn: null,
+      repeatHeightIn: null,
+      primaryKeyword: null,
+      targetRoom: null,
+      designStyle: null,
+      targetMarket: "US",
+      processingTimeDays: null,
+      productionLocation: null,
+      notes: null,
+      status: "DISCOVERED" as const,
+      etsyListingId: null,
+      opportunityScore: null,
+      dataConfidence: null,
+    };
+    const a = await vf.createProduct({ ...base, name: "Peony", productType: "SEAMLESS_WALLPAPER" });
+    const b = await md.createProduct({ ...base, name: "Apollo", productType: "FIGURE" });
+    expect(a.sku).toBe("VF-0001");
+    expect(b.sku).toBe("MD-0001");
+    expect((await vf.listProducts()).map((p) => p.name)).toEqual(["Peony"]);
+    expect((await md.listProducts()).map((p) => p.name)).toEqual(["Apollo"]);
+    expect((await md.getBrandSettings()).etsyShopName).toBe("MinorDeitiesUS");
+    const sizes = await md.listSizes();
+    expect(sizes.every((s) => s.kind === "FIGURE_HEIGHT")).toBe(true);
+    expect((await vf.listSizes()).some((s) => s.kind === "FIGURE_HEIGHT")).toBe(false);
+
+    const [spec] = await md.insert("figureSpecs", [
+      {
+        productId: b.id,
+        characterName: "Apollo",
+        franchise: null,
+        shopSection: null,
+        designOrigin: "LICENSED_STL",
+        designerName: "CarlosE",
+        licenseName: null,
+        licenseUrl: null,
+        licenseVerification: "UNVERIFIED",
+        licenseVerifiedAt: null,
+        ipCategory: "PUBLIC_DOMAIN",
+        ipHolder: null,
+        photoKind: "RENDER_ONLY",
+        matureContent: false,
+        requiresAssembly: null,
+        partCount: null,
+        finishes: ["UNPAINTED", "PAINTED"],
+        riskAcknowledgedAt: null,
+        riskAcknowledgedBy: null,
+        riskNote: null,
+      },
+    ]);
+    expect(spec.finishes).toEqual(["UNPAINTED", "PAINTED"]);
+    const row = {
+      productId: b.id,
+      sizeId: sizes[0].id,
+      finish: "UNPAINTED" as const,
+      printMaterial: "RESIN" as const,
+      materialQty: 100,
+      printHours: null,
+      prepHours: null,
+      paintHours: null,
+      extraCost: null,
+      packagingCost: null,
+      shippingCost: null,
+      shippingCharged: null,
+      price: 160,
+      currency: "USD",
+      costSource: null,
+      costVerifiedAt: null,
+      active: true,
+    };
+    await md.insert("figureVariants", [row]);
+    await expect(md.insert("figureVariants", [row])).rejects.toThrow(/benzersiz/);
+    expect(await vf.list("figureVariants")).toEqual([]);
+  });
+});

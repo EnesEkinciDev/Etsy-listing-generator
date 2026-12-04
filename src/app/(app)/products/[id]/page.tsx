@@ -10,6 +10,22 @@ import { priceVariants } from "@/lib/domain/pricing";
 import { checkResolution } from "@/lib/domain/print-resolution";
 import { PRODUCT_TYPE_LABELS, REPEAT_TYPE_LABELS, SIZE_KIND_LABELS } from "@/lib/domain/types";
 import { cn } from "@/lib/cn";
+import { FigureIdentityTab, FigureListingTab, FigurePricingTab, FigureReadinessCard, FigureVariantsTab } from "@/components/figures/figure-product";
+import { getActiveShop } from "@/lib/data/shops";
+import { isFigureType, productTypesFor } from "@/lib/domain/shops";
+import { figureReadiness } from "@/lib/services/figures";
+
+/** 3D figür ürünleri: desen/mockup/baskı QC yerine figür bilgisi, boy × bitiş maliyeti ve ilan taslağı. */
+const FIGURE_TABS = [
+  ["overview", "Genel", 1],
+  ["figure", "Figür bilgisi", 1],
+  ["variants", "Varyasyonlar", 1],
+  ["pricing", "Fiyat", 1],
+  ["listing", "İlan", 1],
+  ["research", "Araştırma", 1],
+  ["analytics", "Analitik", 7],
+  ["activity", "Aktivite", 1],
+] as const;
 
 const TABS = [
   ["overview", "Genel", 1],
@@ -30,10 +46,14 @@ const usd = (n: number | null | undefined) => (n === null || n === undefined ? "
 export default async function ProductDetailPage({ params, searchParams }: PageProps<"/products/[id]">) {
   const { id } = await params;
   const sp = await searchParams;
-  const tab = (TABS.find(([k]) => k === sp.tab)?.[0] ?? "overview") as (typeof TABS)[number][0];
   const repo = await getRepository();
   const product = await repo.getProduct(id);
   if (!product) notFound();
+  const figure = isFigureType(product.productType);
+  const tabs: readonly (readonly [string, string, number])[] = figure ? FIGURE_TABS : TABS;
+  const tab = (tabs.find(([k]) => k === sp.tab)?.[0] ?? "overview") as (typeof TABS)[number][0] | (typeof FIGURE_TABS)[number][0];
+  const shop = await getActiveShop();
+  const fig = figure ? await figureReadiness(repo, product) : null;
 
   const [collections, variants, materials, sizes, artwork, activity, fees, brand, opportunities, qcResults] = await Promise.all([
     repo.listCollections(),
@@ -49,7 +69,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
   ]);
   const matName = new Map(materials.map((m) => [m.id, m]));
   const sizeName = new Map(sizes.map((s) => [s.id, s]));
-  const phase = TABS.find(([k]) => k === tab)![2];
+  const phase = tabs.find(([k]) => k === tab)![2];
 
   return (
     <div>
@@ -57,7 +77,8 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
         title={product.name}
         description={
           <span className="flex flex-wrap items-center gap-2">
-            <span className="font-mono">{product.sku}</span>· {PRODUCT_TYPE_LABELS[product.productType]} · Design v{product.designVersion}
+            <span className="font-mono">{product.sku}</span>· {PRODUCT_TYPE_LABELS[product.productType]}
+            {!figure && ` · Design v${product.designVersion}`}
             <StatusBadge status={product.status} />
             <QcBadge status={product.qcStatus} />
             <OriginBadge origin={product.origin} />
@@ -70,7 +91,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
         }
       />
       <nav className="mb-5 flex flex-wrap gap-1 border-b border-line" aria-label="Ürün sekmeleri">
-        {TABS.map(([key, label, p]) => (
+        {tabs.map(([key, label, p]) => (
           <Link
             key={key}
             href={`/products/${id}?tab=${key}`}
@@ -85,7 +106,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
       {phase > 1 && (
         <Card>
           <EmptyState title={`Bu sekme Faz ${phase}'te geliştirilecek`}>
-            Bu ürünün {TABS.find(([k]) => k === tab)![1].toLowerCase()} verileri, ilgili modül tamamlandığında aynı Product ID ({product.sku}) ve Design
+            Bu ürünün {tabs.find(([k]) => k === tab)![1].toLowerCase()} verileri, ilgili modül tamamlandığında aynı Product ID ({product.sku}) ve Design
             Version (v{product.designVersion}) üzerinden burada görünecek. Yol haritası: docs/DEVELOPMENT_ROADMAP.md
           </EmptyState>
         </Card>
@@ -94,12 +115,20 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
       {tab === "overview" && (
         <div className="grid gap-6 xl:grid-cols-3">
           <Card className="p-6 xl:col-span-2">
-            <ProductForm action={updateProductAction.bind(null, id)} collections={collections} product={product} submitLabel="Değişiklikleri kaydet" />
+            <ProductForm
+              action={updateProductAction.bind(null, id)}
+              collections={collections}
+              product={product}
+              productTypes={productTypesFor(shop.businessType)}
+              submitLabel="Değişiklikleri kaydet"
+            />
           </Card>
           <div className="space-y-6">
             <Card className="p-5">
               <StatusForm action={changeStatusAction.bind(null, id)} current={product.status} etsyListingId={product.etsyListingId} />
             </Card>
+            {fig && <FigureReadinessCard data={fig} />}
+            {!figure && (
             <Card className="p-5 text-sm">
               <dl className="grid grid-cols-2 gap-2">
                 <dt className="text-muted">Tekrar</dt>
@@ -115,6 +144,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
                 <dd>{product.dataConfidence ?? "—"}</dd>
               </dl>
             </Card>
+            )}
           </div>
         </div>
       )}
@@ -249,7 +279,12 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
         </div>
       )}
 
-      {tab === "variants" && (
+      {fig && tab === "figure" && <FigureIdentityTab productId={id} data={fig} />}
+      {fig && tab === "variants" && <FigureVariantsTab productId={id} data={fig} />}
+      {fig && tab === "pricing" && <FigurePricingTab data={fig} />}
+      {fig && tab === "listing" && <FigureListingTab data={fig} />}
+
+      {!figure && tab === "variants" && (
         <Card>
           <CardHeader title="Varyasyonlar (Ölçü × Malzeme)" description="Renk varyasyonu kullanılmaz; farklı paletler ayrı ürün olarak yönetilir. Eksik maliyet tahmin edilmez." />
           <div className="border-b border-line p-5">
@@ -302,7 +337,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
         </Card>
       )}
 
-      {tab === "pricing" && (
+      {!figure && tab === "pricing" && (
         <PricingTab
           rows={priceVariants(
             variants.map((v) => ({

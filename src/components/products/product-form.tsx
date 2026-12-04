@@ -3,31 +3,35 @@ import { useActionState, useState } from "react";
 import type { ActionState } from "@/app/actions/products";
 import { FieldError, FormStatus } from "@/components/form-status";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
-import { PRODUCT_TYPE_LABELS, PRODUCT_TYPES, REPEAT_TYPE_LABELS, REPEAT_TYPES, type Collection, type Product } from "@/lib/domain/types";
+import { PRODUCT_TYPE_LABELS, REPEAT_TYPE_LABELS, REPEAT_TYPES, type Collection, type Product, type ProductType } from "@/lib/domain/types";
 
 export function ProductForm({
   action,
   collections,
   product,
   submitLabel,
+  productTypes,
 }: {
   action: (s: ActionState, f: FormData) => Promise<ActionState>;
   collections: Collection[];
   product?: Product;
   submitLabel: string;
+  /** Etkin mağazanın iş modeline uygun ürün tipleri. */
+  productTypes: ProductType[];
 }) {
   const [state, formAction, pending] = useActionState(action, {});
-  const [type, setType] = useState(product?.productType ?? "SEAMLESS_WALLPAPER");
+  const [type, setType] = useState<ProductType>(product?.productType ?? productTypes[0]);
   const isMural = type === "WALLPAPER_MURAL";
+  const isFigure = type === "FIGURE" || type === "FIGURE_SET" || type === "CUSTOM_FIGURE";
   return (
     <form action={formAction} className="grid gap-4 md:grid-cols-2">
       <Field label="Ürün adı" htmlFor="name">
-        <Input id="name" name="name" defaultValue={product?.name} required maxLength={120} placeholder="ör. Midnight Hellebore" />
+        <Input id="name" name="name" defaultValue={product?.name} required maxLength={120} placeholder={isFigure ? "ör. Apollo Figure" : "ör. Midnight Hellebore"} />
         <FieldError state={state} name="name" />
       </Field>
-      <Field label="Ürün tipi" htmlFor="productType" hint="Seamless ve mural ürünler ayrı iş akışlarına sahiptir.">
-        <Select id="productType" name="productType" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
-          {PRODUCT_TYPES.map((t) => (
+      <Field label="Ürün tipi" htmlFor="productType" hint={isFigure ? "Bu mağaza 3D figür mağazası." : "Seamless ve mural ürünler ayrı iş akışlarına sahiptir."}>
+        <Select id="productType" name="productType" value={type} onChange={(e) => setType(e.target.value as ProductType)}>
+          {productTypes.map((t) => (
             <option key={t} value={t}>
               {PRODUCT_TYPE_LABELS[t]}
             </option>
@@ -44,6 +48,7 @@ export function ProductForm({
           ))}
         </Select>
       </Field>
+      {!isFigure && (
       <Field label="Tekrar tipi" htmlFor="repeatType" hint={isMural ? "Mural ürünler tekrarsızdır." : "Ürüne özel; üretim partneriyle doğrulanmalı."}>
         <Select id="repeatType" name="repeatType" defaultValue={product?.repeatType ?? ""} disabled={isMural}>
           <option value="">— Belirlenmedi —</option>
@@ -55,7 +60,8 @@ export function ProductForm({
         </Select>
         <FieldError state={state} name="repeatType" />
       </Field>
-      {!isMural && (
+      )}
+      {!isMural && !isFigure && (
         <>
           <Field label="Tekrar genişliği (inç)" htmlFor="repeatWidthIn" hint="Panel genişliğiyle aynı olmak zorunda değil.">
             <Input id="repeatWidthIn" name="repeatWidthIn" type="number" step="0.001" min="0" defaultValue={product?.repeatWidthIn ?? ""} />
@@ -67,13 +73,25 @@ export function ProductForm({
         </>
       )}
       <Field label="Birincil keyword (EN)" htmlFor="primaryKeyword">
-        <Input id="primaryKeyword" name="primaryKeyword" defaultValue={product?.primaryKeyword ?? ""} placeholder="dark botanical wallpaper" />
+        <Input
+          id="primaryKeyword"
+          name="primaryKeyword"
+          defaultValue={product?.primaryKeyword ?? ""}
+          placeholder={isFigure ? "greek god statue" : "dark botanical wallpaper"}
+        />
       </Field>
-      <Field label="Hedef oda" htmlFor="targetRoom">
-        <Input id="targetRoom" name="targetRoom" defaultValue={product?.targetRoom ?? ""} placeholder="powder room, bedroom…" />
-      </Field>
-      <Field label="Tasarım stili" htmlFor="designStyle">
-        <Input id="designStyle" name="designStyle" defaultValue={product?.designStyle ?? ""} placeholder="Arts and Crafts, Chinoiserie…" />
+      {!isFigure && (
+        <Field label="Hedef oda" htmlFor="targetRoom">
+          <Input id="targetRoom" name="targetRoom" defaultValue={product?.targetRoom ?? ""} placeholder="powder room, bedroom…" />
+        </Field>
+      )}
+      <Field label={isFigure ? "Kısa tanım (EN, başlıkta kullanılır)" : "Tasarım stili"} htmlFor="designStyle">
+        <Input
+          id="designStyle"
+          name="designStyle"
+          defaultValue={product?.designStyle ?? ""}
+          placeholder={isFigure ? "Greek Mythology God, Gothic Vampire…" : "Arts and Crafts, Chinoiserie…"}
+        />
       </Field>
       <Field label="Hedef pazar" htmlFor="targetMarket">
         <Input id="targetMarket" name="targetMarket" defaultValue={product?.targetMarket ?? "US"} maxLength={10} />
@@ -81,7 +99,11 @@ export function ProductForm({
       <Field label="Hazırlık süresi (gün)" htmlFor="processingTimeDays">
         <Input id="processingTimeDays" name="processingTimeDays" type="number" min="0" max="60" defaultValue={product?.processingTimeDays ?? ""} />
       </Field>
-      <Field label="Üretim lokasyonu" htmlFor="productionLocation" hint="Printseekers tarafından doğrulanmadan müşteriye gösterilmez.">
+      <Field
+        label="Üretim lokasyonu"
+        htmlFor="productionLocation"
+        hint={isFigure ? "Atölye konumu (ör. New Mexico, US)." : "Printseekers tarafından doğrulanmadan müşteriye gösterilmez."}
+      >
         <Input id="productionLocation" name="productionLocation" defaultValue={product?.productionLocation ?? ""} />
       </Field>
       <div className="md:col-span-2">
