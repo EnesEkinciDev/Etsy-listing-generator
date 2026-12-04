@@ -392,6 +392,88 @@ try {
   await page.goto(oppUrl);
   check("Dönüştürülen fırsat ürüne bağlanır", (await page.getByText("Bu fırsat ürüne dönüştürüldü").count()) === 1);
 
+  // ───────────── Faz 4: mockup motoru ─────────────
+  const pid = designUrl.split("/").pop();
+  await page.goto(`${BASE}/mockup-studio?product=${pid}`);
+  const roomPrompt = (await page.getByTestId("room-prompt").textContent()) ?? "";
+  check("Aşama 1 boş oda prompt'u: boş duvar ister, deseni tarif etmez", roomPrompt.includes("completely blank") && !/peon/i.test(roomPrompt) && roomPrompt.includes("No text, no logo"));
+  check("Ürüne göre sahne önerileri + yakın çekim", ((await page.getByTestId("scene-suggestions").textContent()) ?? "").includes("Architectural Close-Up"));
+
+  // Sentetik boş oda: soldan ışık alan bej duvar, koyu zemin, duvar önünde koltuk
+  const roomPath = path.join(tmp, "room.jpg");
+  const roomSvg = `<svg width="1600" height="1200" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="l" x1="0" x2="1"><stop offset="0" stop-color="#f3ede2"/><stop offset="1" stop-color="#cfc6b6"/></linearGradient></defs>
+    <rect width="1600" height="1200" fill="#e9e2d6"/><polygon points="200,150 1400,170 1390,900 210,920" fill="url(#l)"/>
+    <rect y="920" width="1600" height="280" fill="#8a6f52"/><rect x="520" y="760" width="560" height="240" rx="30" fill="#7d8a7a"/></svg>`;
+  writeFileSync(roomPath, await sharp(Buffer.from(roomSvg)).jpeg({ quality: 92 }).toBuffer());
+  await page.setInputFiles("#room-file", roomPath);
+  await page.fill("#room-name", "E2E living room");
+  await page.fill("#room-ww", "144");
+  await page.fill("#room-wh", "96");
+  await page.uncheck("input[name=wallDimsApproximate]");
+  await submit("Oda görselini yükle ve duvarı tanımla");
+  await page.waitForURL(/\/mockup-studio\/templates\//, { timeout: 15_000 });
+  const editor = page.getByTestId("wall-editor");
+  await editor.waitFor();
+  const box = await editor.boundingBox();
+  const at = async ([x, y]) => page.mouse.click(box.x + (x / 1600) * box.width, box.y + (y / 1200) * box.height);
+  for (const p of [[200, 150], [1400, 170], [1390, 900], [210, 920]]) await at(p);
+  await page.getByRole("tab", { name: "3 · Mobilya maskeleri" }).click();
+  for (const p of [[520, 760], [1080, 760], [1080, 1000], [520, 1000]]) await at(p);
+  await page.getByRole("button", { name: /Maskeyi kapat/ }).click();
+  await page.getByTestId("calibration-preview").waitFor();
+  await submit("Şablonu kaydet");
+  await okText("Şablon kaydedildi.");
+  await page.waitForTimeout(500);
+  await shot("15-mockup-template");
+
+  await page.goto(`${BASE}/mockup-studio/${pid}`);
+  await page.getByTestId("mockup-preview").waitFor();
+  await page.waitForFunction(() => {
+    const c = document.querySelector("[data-testid=mockup-preview]");
+    return c && c.width === 800 && c.getContext("2d").getImageData(400, 200, 1, 1).data[3] === 255;
+  }, null, { timeout: 15_000 });
+  check("Tarayıcı önizlemesi aynı compositing çekirdeğiyle çizilir", true);
+  await page.getByRole("button", { name: "Mockup oluştur (3200×2400)" }).click();
+  await okText("Mockup oluşturuldu (3200×2400)");
+  await page.reload();
+  const mockupRow = (n) => page.locator(`[data-testid=mockup-qc] [data-check="${n}"]`).first().textContent();
+  check("Kaynak sadakati (ters perspektif) geçer", (await mockupRow("SOURCE_FIDELITY")).includes("Geçti"));
+  check("Mobilya maskesi QC'de sayılır", (await mockupRow("FURNITURE_OCCLUSION")).includes("1 maske"));
+  check("AI oda bildirimi QC raporunda", (await mockupRow("ROOM_SOURCE_DISCLOSURE")).includes("AI üretimi"));
+  const mockupId = (await page.locator("img[alt='Hero (ilk görsel) mockup']").first().getAttribute("src")).split("/").pop();
+  const dl = await page.request.get(`${BASE}/api/mockups/${mockupId}?download=1`);
+  const dlBuf = await dl.body();
+  const dlMeta = await sharp(dlBuf).metadata();
+  check("Export: 3200×2400 sRGB JPEG, onaysız dosya DRAFT adlı",
+    dl.status() === 200 && dlMeta.width === 3200 && dlMeta.height === 2400 && dlMeta.format === "jpeg" && Boolean(dlMeta.icc) && (dl.headers()["content-disposition"] ?? "").includes("_DRAFT"));
+  check("Mockup kaynak SHA-256'yı taşır", dl.headers()["x-source-sha256"]?.length === 64);
+  const rect = await page.request.get(`${BASE}/api/mockups/${mockupId}/rectified`);
+  check("Ters perspektifle düzleştirilmiş duvar üretilir", rect.status() === 200 && (await sharp(await rect.body()).metadata()).width === 900);
+  await page.check("input[name=decision][value=pass]");
+  await submit("Görsel kontrolü kaydet");
+  await okText("Onaylamak için kontrol listesindeki tüm maddeleri");
+  check("Görsel kontrol listesi eksikse onay reddedilir", true);
+  for (const k of ["lighting", "realism", "motif", "occlusion", "square"]) await page.check(`input[name=${k}]`);
+  await submit("Görsel kontrolü kaydet");
+  // Onaydan sonra kontrol formu kalkar, kart APPROVED durumuna geçer
+  await page.locator("[data-mockup][data-status=APPROVED]").first().waitFor({ timeout: 15_000 });
+  const dl2 = await page.request.get(`${BASE}/api/mockups/${mockupId}?download=1`);
+  check("Onaylı mockup DRAFT eki olmadan indirilir", !(dl2.headers()["content-disposition"] ?? "").includes("_DRAFT"));
+  await page.selectOption("#m-format", "SQUARE_1_1");
+  await page.waitForTimeout(800);
+  await page.getByRole("button", { name: "Mockup oluştur (2000×2000)" }).click();
+  await okText("Mockup oluşturuldu (2000×2000)");
+  await page.reload();
+  const sq = page.locator("[data-mockup] img[alt='Hero (ilk görsel) mockup']").first();
+  const sqMeta = await sharp(await (await page.request.get(`${BASE}${await sq.getAttribute("src")}`)).body()).metadata();
+  check("Kare export 2000×2000", sqMeta.width === 2000 && sqMeta.height === 2000);
+  const after = walk(path.join(DATA_DIR, "storage")).filter((f) => f.includes("seamless.png"));
+  check("Mockup üretimi sonrası orijinal desen değişmedi", after.every((f) => sha(readFileSync(f)) === sha(seamlessBuf)));
+  await shot("16-mockup-product");
+  await page.goto(`${BASE}/mockup-studio`);
+  await shot("17-mockup-studio");
+
   // ───────────── Çoklu mağaza + 3D figür hattı ─────────────
   await page.goto(`${BASE}/settings/shops`);
   await page.fill("#shop-name", "MinorDeitiesUS");

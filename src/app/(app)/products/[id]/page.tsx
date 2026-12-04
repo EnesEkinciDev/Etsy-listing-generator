@@ -10,6 +10,7 @@ import { priceVariants } from "@/lib/domain/pricing";
 import { checkResolution } from "@/lib/domain/print-resolution";
 import { PRODUCT_TYPE_LABELS, REPEAT_TYPE_LABELS, SIZE_KIND_LABELS } from "@/lib/domain/types";
 import { cn } from "@/lib/cn";
+import { MOCKUP_STATUS_LABELS } from "@/lib/domain/mockup-records";
 import { FigureIdentityTab, FigureListingTab, FigurePricingTab, FigureReadinessCard, FigureVariantsTab } from "@/components/figures/figure-product";
 import { getActiveShop } from "@/lib/data/shops";
 import { isFigureType, productTypesFor } from "@/lib/domain/shops";
@@ -31,7 +32,7 @@ const TABS = [
   ["overview", "Genel", 1],
   ["research", "Araştırma", 1],
   ["design", "Tasarım", 1],
-  ["mockups", "Mockup", 4],
+  ["mockups", "Mockup", 1],
   ["listing", "İlan", 5],
   ["variants", "Varyasyonlar", 1],
   ["pricing", "Fiyat", 1],
@@ -55,7 +56,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
   const shop = await getActiveShop();
   const fig = figure ? await figureReadiness(repo, product) : null;
 
-  const [collections, variants, materials, sizes, artwork, activity, fees, brand, opportunities, qcResults] = await Promise.all([
+  const [collections, variants, materials, sizes, artwork, activity, fees, brand, opportunities, qcResults, mockups] = await Promise.all([
     repo.listCollections(),
     repo.listVariants(id),
     repo.listMaterials(),
@@ -66,6 +67,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
     repo.getBrandSettings(),
     tab === "research" ? repo.list("opportunities", { where: { productId: id } }) : Promise.resolve([]),
     tab === "qc" ? repo.list("qcResults", { where: { productId: id }, limit: 100 }) : Promise.resolve([]),
+    tab === "mockups" ? repo.list("mockupAssets", { where: { productId: id }, limit: 100 }) : Promise.resolve([]),
   ]);
   const matName = new Map(materials.map((m) => [m.id, m]));
   const sizeName = new Map(sizes.map((s) => [s.id, s]));
@@ -193,6 +195,40 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
                 ))}
               </tbody>
             </table>
+          )}
+        </Card>
+      )}
+
+      {tab === "mockups" && (
+        <Card>
+          <CardHeader
+            title="Mockup'lar"
+            description="Orijinal desenin oda görseline deterministik yerleştirilmesi. Üretim, görsel kontrol ve export Mockup Studio'dadır."
+            action={
+              <Link href={`/mockup-studio/${id}`} className="text-sm text-teal hover:underline">
+                Mockup Studio&apos;da aç →
+              </Link>
+            }
+          />
+          {mockups.filter((m) => m.status !== "ARCHIVED").length === 0 ? (
+            <EmptyState title="Henüz mockup yok" />
+          ) : (
+            <ul className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+              {mockups
+                .filter((m) => m.status !== "ARCHIVED")
+                .map((m) => (
+                  <li key={m.id} className="space-y-1 text-xs">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- yetkili API rotasından mockup */}
+                    <img src={`/api/mockups/${m.id}`} alt={`${m.role} mockup`} className="w-full rounded border border-line" loading="lazy" />
+                    <div className="flex flex-wrap gap-1">
+                      <Badge tone={m.status === "APPROVED" ? "green" : m.status === "QC_FAILED" ? "burgundy" : "amber"}>{MOCKUP_STATUS_LABELS[m.status]}</Badge>
+                      <Badge>{m.role}</Badge>
+                      {m.approximateScale && <Badge tone="amber">Yaklaşık ölçek</Badge>}
+                      {m.aiRoom && <Badge>AI oda</Badge>}
+                    </div>
+                  </li>
+                ))}
+            </ul>
           )}
         </Card>
       )}

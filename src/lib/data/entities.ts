@@ -18,6 +18,7 @@ import type {
   QcResult,
   SupplierCatalogItem,
 } from "@/lib/domain/research";
+import type { MockupAsset, MockupJob, MockupTemplate } from "@/lib/domain/mockup-records";
 import type { FigureSpec, FigureVariant } from "@/lib/domain/figures";
 
 export interface EntityMap {
@@ -34,6 +35,9 @@ export interface EntityMap {
   designVersions: DesignVersion;
   supplierCatalog: SupplierCatalogItem;
   qcResults: QcResult;
+  mockupTemplates: MockupTemplate;
+  mockupJobs: MockupJob;
+  mockupAssets: MockupAsset;
   figureSpecs: FigureSpec;
   figureVariants: FigureVariant;
 }
@@ -204,6 +208,39 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     arrays: [],
     unique: [],
     children: [],
+  },
+  mockupTemplates: {
+    table: "mockup_templates",
+    sortField: "updatedAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["wallWidthIn", "wallHeightIn"],
+    arrays: ["stylingTags", "occlusionPolygons"],
+    unique: [],
+    children: [
+      { entity: "mockupJobs", fk: "templateId", mode: "setNull" },
+      { entity: "mockupAssets", fk: "templateId", mode: "setNull" },
+    ],
+  },
+  mockupJobs: {
+    table: "mockup_jobs",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: [],
+    arrays: [],
+    unique: [],
+    children: [{ entity: "mockupAssets", fk: "mockupJobId", mode: "cascade" }],
+  },
+  mockupAssets: {
+    table: "mockup_assets",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: [],
+    arrays: [],
+    unique: [],
+    children: [{ entity: "qcResults", fk: "mockupAssetId", mode: "cascade" }],
   },
   figureSpecs: {
     table: "figure_specs",

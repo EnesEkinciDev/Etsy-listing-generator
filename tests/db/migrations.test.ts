@@ -172,6 +172,47 @@ describe("Supabase migration'ları", () => {
     await db.query(`insert into design_versions (workspace_id, product_id, version, status, brief) values ($1, $2, 1, 'PROMPT_READY', '{"motifs":["peony"]}')`, [WS, pid]);
     await expect(db.query(`insert into design_versions (workspace_id, product_id, version) values ($1, $2, 1)`, [WS, pid])).rejects.toThrow();
   });
+  it("Faz 4: AI oda bayrağı kaynakla tutarlı, onaylı mockup kaynak hash'i ister, şablon silinince geçmiş korunur", async () => {
+    await expect(
+      db.query(`insert into mockup_templates (workspace_id, scene, room_source, room_image_is_ai_generated) values ($1, 'NURSERY', 'REAL_PHOTO', true)`, [WS]),
+    ).rejects.toThrow();
+    const tpl = (
+      await db.query<{ id: string }>(
+        `insert into mockup_templates (workspace_id, scene, room_source, room_image_is_ai_generated, wall_quad, occlusion_polygons, wall_width_in, wall_height_in)
+         values ($1, 'AMERICAN_LIVING_ROOM', 'AI_GENERATED', true, '[[0,0],[10,0],[10,10],[0,10]]', '[]', 120, 96) returning id`,
+        [WS],
+      )
+    ).rows[0].id;
+    const pid = await product();
+    const art = (
+      await db.query<{ id: string }>(
+        `insert into artwork_assets (workspace_id, product_id, design_version, stage, file_name, storage_path, mime_type, bytes, sha256)
+         values ($1, $2, 1, 'ORIGINAL', 'a.png', 'p/a.png', 'image/png', 10, 'abc') returning id`,
+        [WS, pid],
+      )
+    ).rows[0].id;
+    const job = (
+      await db.query<{ id: string }>(
+        `insert into mockup_jobs (workspace_id, product_id, template_id, source_asset_id, source_sha256, status) values ($1, $2, $3, $4, 'abc', 'SUCCEEDED') returning id`,
+        [WS, pid, tpl, art],
+      )
+    ).rows[0].id;
+    const insertAsset = (status: string, src: string | null, role = "HERO", format = "LANDSCAPE_4_3") =>
+      db.query<{ id: string }>(
+        `insert into mockup_assets (workspace_id, mockup_job_id, product_id, template_id, design_version, role, format, storage_path, width_px, height_px, status, source_sha256, sha256)
+         values ($1, $2, $3, $4, 1, $5, $6, 'm.jpg', 3200, 2400, $7, $8, 'def') returning id`,
+        [WS, job, pid, tpl, role, format, status, src],
+      );
+    await expect(insertAsset("APPROVED", null)).rejects.toThrow();
+    await expect(insertAsset("COMPOSITED", "abc", "BANNER")).rejects.toThrow();
+    await expect(insertAsset("COMPOSITED", "abc", "HERO", "PORTRAIT")).rejects.toThrow();
+    const m = (await insertAsset("APPROVED", "abc")).rows[0].id;
+    await db.query(`delete from mockup_templates where id = $1`, [tpl]);
+    const j = await db.query<{ template_id: string | null }>(`select template_id from mockup_jobs where id = $1`, [job]);
+    expect(j.rows[0].template_id).toBeNull();
+    const a = await db.query<{ template_id: string | null; status: string }>(`select template_id, status from mockup_assets where id = $1`, [m]);
+    expect(a.rows[0]).toEqual({ template_id: null, status: "APPROVED" });
+  });
 
   it("Çoklu mağaza: SKU ön eki mağazaya göre, yeni mağazayı yalnızca sahip açar, veri mağazalar arası görünmez", async () => {
     await db.exec(`select set_config('test.uid', '${USER}', false)`);
