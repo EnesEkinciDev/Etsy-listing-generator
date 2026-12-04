@@ -11,6 +11,7 @@ export default async function Page() {
       phase={8}
       summary={"Günlük, haftalık ve aylık otomasyonlar; agent orkestrasyonu ve maliyet izleme."}
       scope={["Job log, retry, maliyet limitleri ve manuel tetikleme", "Otomasyonlar bütçeyi kendiliğinden artırmaz; yayın ve harcama kullanıcı onayı ister", "Freshness policy ve cache ile tekrar eden araştırmadan kaçınma"]}
+      requires={["anthropic", "make"]}
       availableNow={[]}
     />
   );

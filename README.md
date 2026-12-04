@@ -22,11 +22,17 @@ npm run dev
 
 `http://localhost:3000` → yönetici şifresiyle giriş. Veriler `.data/` klasöründe tutulur (git'e girmez).
 
+### API anahtarları (Claude, Etsy, Pinterest, ...)
+Anahtarları `.env.local`'e yazmak zorunda değilsiniz: **Ayarlar → Entegrasyonlar** ekranından girilebilir.
+Değerler sunucuda AES-256-GCM ile şifrelenir (`SECRETS_ENCRYPTION_KEY`, yoksa `AUTH_SECRET`), tarayıcıya geri
+gönderilmez ve ekranda yalnızca son 4 karakter görünür. Anahtarı girilmemiş modüller hata vermez,
+“Anahtar girilmedi” durumunu gösterir. “Kaydedildi” canlı bağlantının test edildiği anlamına gelmez.
+
 ## Supabase modu (üretim)
 
 1. Supabase projesi oluşturun.
 2. Migration'ları uygulayın: `supabase db push` (veya SQL Editor'de `supabase/migrations/*.sql` dosyalarını sırayla çalıştırın).
-3. `.env.local` / Vercel ortam değişkenleri: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, sunucu işleri için `SUPABASE_SERVICE_ROLE_KEY`.
+3. `.env.local` / Vercel ortam değişkenleri: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, sunucu işleri için `SUPABASE_SERVICE_ROLE_KEY`, panelden anahtar saklamak için `SECRETS_ENCRYPTION_KEY`.
 4. Supabase Auth'ta kullanıcı oluşturun. İlk girişte kullanıcı için workspace ve varsayılan ayarlar otomatik oluşturulur.
 
 Supabase değişkenleri tanımlıysa uygulama otomatik olarak Supabase moduna geçer.

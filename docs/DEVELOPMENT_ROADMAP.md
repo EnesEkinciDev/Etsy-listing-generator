@@ -55,9 +55,11 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 - Ayarlar: marka & hedefler, çalışma hedefleri doğrulaması, Etsy ücret tablosu, malzemeler + belgeli iddialar, ölçüler, entegrasyon durumu.
 - Açıkça etiketli DEMO veri üretimi/silme.
 
+- Entegrasyon anahtarları için panel alanları (2026-12-04): Claude, Etsy (keystring, shared secret, shop ID), OpenAI, görsel sağlayıcı, Pinterest, Make, Printseekers, görsel worker. Şifreli saklama, maskeleme, silme; eksik anahtarda modüller “Anahtar girilmedi” gösterir.
+
 ### Test edilenler
-- 53 birim + veritabanı testi (vitest): skor, fiyat, tag/başlık, DPI, metrikler, hazırlık, iddialar, CSV, yerel depo, depolama, migration + RLS (PGlite).
-- 20 adımlı uçtan uca test (Playwright, üretim build'i).
+- 62 birim + veritabanı testi (vitest): skor, fiyat, tag/başlık, DPI, metrikler, hazırlık, iddialar, CSV, yerel depo, depolama, migration + RLS (PGlite), anahtar şifreleme/maskeleme ve `integration_secrets` erişim kısıtı.
+- 25 adımlı uçtan uca test (Playwright, üretim build'i).
 - `typecheck`, `lint`, `build` temiz.
 
 ### Bekleyenler
@@ -76,8 +78,8 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 1. Supabase projesi (URL + anon key + service role key) veya yerel modda devam kararı.
 2. Etsy ücretlerinin mağaza ülkesine göre doğrulanması.
 3. Printseekers: malzeme teknik belgeleri, ölçü tablosu (12 mural ölçüsünün tamamı), maliyet/kargo teklifleri, minimum DPI ve renk profili, 28 × 42 in tekrar hedefinin onayı.
-4. Etsy geliştirici uygulaması (API key + shared secret) — Faz 2.
-5. Claude API anahtarı ve görsel üretim sağlayıcısı tercihi — Faz 2–3.
+4. Etsy geliştirici uygulaması (keystring + shared secret + shop ID) — Faz 2; hazır olunca Ayarlar → Entegrasyonlar'dan girilir.
+5. Claude API anahtarı (Ayarlar → Entegrasyonlar) ve görsel üretim sağlayıcısı tercihi — Faz 2–3.
 6. Mevcut Etsy sipariş/istatistik CSV'leri (gerçek dashboard için).
 
 ### Sonraki geliştirme görevleri (Faz 2)

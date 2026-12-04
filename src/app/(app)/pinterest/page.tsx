@@ -11,6 +11,7 @@ export default async function Page() {
       phase={6}
       summary={"Pinterest Marketing Studio: içerik paketleri, takvim, Make.com ve yayın akışı."}
       scope={["2:3 (1000×1500) kompozisyonlar; artwork lock kuralı geçerli", "UTM takibi, pano önerileri, spam önleyici tekrar kontrolü", "Product Approved → Content Approved → Scheduled → Published → Tracked"]}
+      requires={["pinterest", "make"]}
       availableNow={[]}
     />
   );

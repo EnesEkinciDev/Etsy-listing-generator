@@ -165,9 +165,39 @@ try {
     }
   }
   check("API anahtarı HTML/JS paketlerinde görünmez", !leaked);
+  // Entegrasyon anahtarları (panelden giriş, maskeleme, silme)
   await page.goto(`${BASE}/settings/integrations`);
-  check("Entegrasyon ekranı yapılandırılmış ama test edilmemiş gösterir", (await page.getByText("Yapılandırıldı (test edilmedi)").count()) === 1);
+  const claudeCard = page.locator('[data-integration="anthropic"]');
+  check("Ortam değişkenindeki Claude anahtarı maskeli ve test edilmemiş gösterilir",
+    (await claudeCard.getByText("Ortam değişkeni", { exact: true }).count()) === 1 && (await claudeCard.getByText("Kaydedildi (test edilmedi)").count()) === 1);
+
+  await page.getByLabel("Claude API API anahtarı", { exact: true }).fill("abc");
+  await page.getByRole("button", { name: "Claude API kaydet" }).click();
+  await page.getByText("“sk-ant-” ile başlamalı").first().waitFor({ timeout: 10_000 });
+  check("Geçersiz Claude anahtarı biçimi reddedilir", true);
+
+  const ETSY_KEY = "etsykeystring-e2e-PANEL-SECRET-9876";
+  await page.getByLabel("Etsy Open API v3 Keystring", { exact: true }).fill(ETSY_KEY);
+  await page.getByLabel("Etsy Open API v3 Mağaza ID", { exact: true }).fill("12345678");
+  await page.getByRole("button", { name: "Etsy Open API v3 kaydet" }).click();
+  await page.getByText("Etsy Open API v3: 2 alan kaydedildi").waitFor({ timeout: 10_000 });
+  await page.reload();
+  const html = await (await page.request.get(`${BASE}/settings/integrations`)).text();
+  const storedSecrets = readFileSync(path.join(DATA_DIR, "secrets.json"), "utf8");
+  check("Panelden girilen Etsy anahtarı maskelenir, düz metin HTML'de ve diskte yok",
+    (await page.getByText("••••9876").count()) === 1 && !html.includes(ETSY_KEY) && !storedSecrets.includes(ETSY_KEY) && storedSecrets.includes("v1."));
+  check("Eksik Etsy alanı (shared secret) durumu gösterilir", (await page.locator('[data-integration="etsy"]').getByText("Eksik alan var").count()) === 1);
   await shot("08-integrations");
+
+  await page.goto(`${BASE}/intelligence`);
+  const reqText = (await page.locator("main").textContent()) ?? "";
+  check("Anahtarı eksik modül hata vermeden 'Anahtar girilmedi' gösterir",
+    reqText.includes("Gerekli entegrasyonlar") && reqText.includes("Anahtar girilmedi") && reqText.includes("Kaydedildi (test edilmedi)"));
+
+  await page.goto(`${BASE}/settings/integrations`);
+  await page.getByRole("button", { name: "Etsy Open API v3 Keystring değerini sil" }).click();
+  await page.getByText("••••9876").waitFor({ state: "detached", timeout: 10_000 });
+  check("Panelden girilen anahtar silinebilir", !readFileSync(path.join(DATA_DIR, "secrets.json"), "utf8").includes('"ETSY_API_KEY"'));
   await page.goto(`${BASE}/settings/production`);
   await shot("09-production-settings");
 } catch (e) {

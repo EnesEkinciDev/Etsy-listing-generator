@@ -111,4 +111,23 @@ describe("Supabase migration'ları", () => {
     expect(outsider.rows[0].n).toBe(0);
     expect(member.rows[0].n).toBeGreaterThan(0);
   });
+  it("integration_secrets: üye bile okuyamaz (RLS politikası yok), düz metin reddedilir", async () => {
+    await db.query(`insert into integration_secrets (workspace_id, name, ciphertext, hint) values ($1, 'ANTHROPIC_API_KEY', 'v1.a.b.c', '••••abcd')`, [WS]);
+    await expect(
+      db.query(`insert into integration_secrets (workspace_id, name, ciphertext, hint) values ($1, 'ETSY_API_KEY', 'duz-metin', 'x')`, [WS]),
+    ).rejects.toThrow();
+    await expect(
+      db.query(`insert into integration_secrets (workspace_id, name, ciphertext, hint) values ($1, 'kucuk harf', 'v1.a.b.c', 'x')`, [WS]),
+    ).rejects.toThrow();
+    await db.exec(`create role secret_probe; grant usage on schema public to secret_probe; grant select, insert, update, delete on integration_secrets to secret_probe;`);
+    await db.exec(`set role secret_probe`);
+    await db.exec(`select set_config('test.uid', '${USER}', false)`);
+    const seen = await db.query<{ n: number }>(`select count(*)::int n from integration_secrets`);
+    const del = await db.query(`delete from integration_secrets`);
+    await db.exec(`reset role`);
+    expect(seen.rows[0].n).toBe(0);
+    expect(del.affectedRows ?? 0).toBe(0);
+    const still = await db.query<{ n: number }>(`select count(*)::int n from integration_secrets`);
+    expect(still.rows[0].n).toBe(1);
+  });
 });

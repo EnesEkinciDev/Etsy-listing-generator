@@ -73,14 +73,14 @@ RLS modeli: `is_workspace_member(ws)` okur, `can_write_workspace(ws)` (OWNER/EDI
 
 | Kaynak / servis | Erişim yöntemi | Faz | Bugünkü durum | Erişim yoksa |
 | --- | --- | --- | --- | --- |
-| Etsy Open API v3 | OAuth 2.0 (PKCE), `listings_r/w`, `shops_r`, `transactions_r` | 2, 5 | Anahtar yok, bağlı değil | CSV import + manuel export paketi |
+| Etsy Open API v3 | OAuth 2.0 (PKCE), `listings_r/w`, `shops_r`, `transactions_r` | 2, 5 | Anahtar yok; Ayarlar → Entegrasyonlar'dan girilebilir | CSV import + manuel export paketi |
 | Etsy Shop Stats / Ads | Seller panelinden CSV (API kapsamı sınırlı) | 7 | Analitik ekranında sipariş & günlük metrik CSV'si çalışıyor | — |
 | Etsy public search | Yalnızca ToS'a uygun yöntemler; scraping yok | 2 | — | Manuel kayıt / üçüncü taraf CSV |
 | eRank / Alura / EverBee / Marmalead | Kullanıcı CSV/XLSX export'u | 2 | — | Sağlayıcı metriği ayrı saklanır, tahmin olarak işaretlenir |
 | Pinterest API v5 / Trends | OAuth; Trends herkese açık sayfa veya izinli API | 2, 6 | Bağlı değil | Manuel trend kaydı |
 | Google Trends / Keyword Planner | Resmi araçlar / export | 2 | — | CSV |
 | Printseekers | Shopify/Etsy uygulaması mevcut; herkese açık API doğrulanamadı | 5 | Bağlı değil | Teklif/CSV/manuel maliyet kataloğu |
-| Claude API | Sunucu tarafı SDK, structured JSON | 2+ | Anahtar yok | Agent'lar çalışmaz, UI bunu belirtir |
+| Claude API | Sunucu tarafı SDK, structured JSON | 2+ | Anahtar yok; panelden girilebilir | Agent'lar çalışmaz, UI bunu belirtir |
 | Görsel üretim sağlayıcısı | Provider adapter (yapılandırılabilir) | 3, 4 | Seçilmedi | Kullanıcı kendi desenini yükler |
 | Make.com | Webhook | 6, 8 | Bağlı değil | Dahili cron/kuyruk |
 | Python worker | HTTPS + paylaşılan token | 3, 4 | Henüz yok | QC/mockup çalışmaz, DRAFT |
@@ -119,6 +119,7 @@ RLS modeli: `is_workspace_member(ws)` okur, `can_write_workspace(ws)` (OWNER/EDI
 
 - Tüm Server Action'lar ve route handler'lar oturumu sunucuda doğrular (`requireUser` / `getSessionUser`); proxy yalnızca iyimser yönlendirmedir.
 - Gizli anahtarlar `server-only` modülünde; e2e testi HTML ve JS paketlerinde anahtar sızıntısını kontrol eder.
+- **Panelden girilen entegrasyon anahtarları** (`src/lib/integrations`, `src/lib/secrets`): AES-256-GCM, anahtar `SECRETS_ENCRYPTION_KEY`'den (yoksa `AUTH_SECRET`) HKDF ile türetilir, alan adı AAD olarak bağlanır. Yerel modda `DATA_DIR/secrets.json` (0600), Supabase modunda `integration_secrets` tablosu (RLS açık, politika yok → yalnızca sunucudaki service_role erişir; yazma/silme yalnızca workspace OWNER). Arayüze yalnızca maske (`••••abcd`) gider; aktivite kaydına yalnızca alan adları yazılır. Çözümleme sırası: panel → ortam değişkeni → yok. `requireIntegration()` anahtar yoksa hata fırlatmaz, “anahtar girilmedi” mesajı döner.
 - Yerel mod: HMAC imzalı httpOnly çerez, sabit zamanlı şifre karşılaştırması, basit deneme sınırlayıcı.
 - CSV export formül enjeksiyonuna karşı korunur; dosya yolları dizin dışına çıkamaz.
 - Güvenlik başlıkları: `nosniff`, `DENY` frame, `strict-origin-when-cross-origin`.

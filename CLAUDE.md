@@ -26,7 +26,7 @@ npm run test:e2e     # çalışan sunucuya karşı Playwright duman testi (bkz. 
 4. **Seamless ve mural karışmaz.** DB check constraint + zod doğrulaması.
 5. **Doğrulanmamış iddia müşteriye gitmez.** `findUnverifiedClaims()` ve `verification_status` alanları.
 6. **Yayın ve harcama kullanıcı onayı ister.** `requiresUserApproval()`; Etsy API olmadan sistem yayın yapmış gibi davranmaz.
-7. **Gizli anahtarlar yalnızca sunucuda.** `src/lib/config/env.ts` `server-only`; `NEXT_PUBLIC_` önekine gizli değer konmaz.
+7. **Gizli anahtarlar yalnızca sunucuda.** `src/lib/config/env.ts` `server-only`; `NEXT_PUBLIC_` önekine gizli değer konmaz. Panelden girilen entegrasyon anahtarlarına yalnızca `getIntegrationValue()` / `requireIntegration()` ile erişilir; arayüze sadece maske gider.
 8. **Ücretler sabit kodlanmaz.** `fee_schedules` + doğrulama durumu.
 9. **Her Server Action** `requireUser()` (dolaylı: `getRepository()`) + zod doğrulaması + `audit()` çağırır.
 10. **İşlevsiz buton yok.** Henüz gelmeyen modüller `PlannedModule` ile kapsamını anlatır.
