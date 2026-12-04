@@ -28,7 +28,18 @@ export interface IntegrationField {
   /** Yalnızca biçim kontrolü (canlı doğrulama değildir). */
   pattern?: RegExp;
   patternMessage?: string;
+  /**
+   * "account": tüm mağazalarda ortak (ör. tek Etsy geliştirici uygulaması birden çok
+   * mağazaya bağlanır). "shop": her mağazaya özel (ör. Etsy shop_id). Varsayılan "account".
+   */
+  scope?: FieldScope;
 }
+
+export type FieldScope = "account" | "shop";
+export const FIELD_SCOPE_LABELS: Record<FieldScope, string> = {
+  account: "Tüm mağazalarda ortak",
+  shop: "Bu mağazaya özel",
+};
 
 export interface IntegrationDefinition {
   key: IntegrationKey;
@@ -37,6 +48,8 @@ export interface IntegrationDefinition {
   phase: number;
   fields: IntegrationField[];
   note?: string;
+  /** Yalnızca bu iş modelindeki mağazalarda gösterilir (yoksa hepsinde). */
+  onlyFor?: import("@/lib/domain/shops").BusinessType;
 }
 
 export const INTEGRATIONS: IntegrationDefinition[] = [
@@ -69,7 +82,8 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
         name: "ETSY_SHOP_ID",
         label: "Mağaza ID",
         kind: "text",
-        hint: "Sayısal shop_id. Gizli değildir.",
+        hint: "Sayısal shop_id. Gizli değildir. Her mağaza kendi ID'sini taşır; keystring ve shared secret tüm mağazalarda ortaktır.",
+        scope: "shop",
         pattern: /^\d{1,20}$/,
         patternMessage: "Mağaza ID yalnızca rakamlardan oluşmalı.",
       },
@@ -115,15 +129,16 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     purpose: "Otomasyon webhook'ları",
     phase: 6,
     // Webhook URL'si kendisi bir yetki belgesidir; gizli tutulur.
-    fields: [{ name: "MAKE_WEBHOOK_URL", label: "Webhook URL", kind: "url", hint: "https:// ile başlamalı. Gizli tutulur." }],
+    fields: [{ name: "MAKE_WEBHOOK_URL", label: "Webhook URL", kind: "url", hint: "https:// ile başlamalı. Gizli tutulur.", scope: "shop" }],
   },
   {
     key: "printseekers",
     name: "Printseekers",
     purpose: "Üretim maliyet kataloğu",
+    onlyFor: "WALLPAPER_POD",
     phase: 5,
     note: "Herkese açık bir API doğrulanamadı; CSV/manuel maliyet yönetimi varsayılan.",
-    fields: [{ name: "PRINTSEEKERS_API_KEY", label: "API anahtarı", kind: "secret" }],
+    fields: [{ name: "PRINTSEEKERS_API_KEY", label: "API anahtarı", kind: "secret", scope: "shop" }],
   },
   {
     key: "imageWorker",
@@ -149,6 +164,8 @@ export function getDefinition(key: IntegrationKey): IntegrationDefinition {
 export function getField(name: string): IntegrationField | undefined {
   return ALL_FIELDS.find((f) => f.name === name);
 }
+
+export const fieldScope = (f: Pick<IntegrationField, "scope">): FieldScope => f.scope ?? "account";
 
 /** "secret" ve "url" alanları gizlidir; ekranda yalnızca maske gösterilir. */
 export function isSensitive(f: IntegrationField) {

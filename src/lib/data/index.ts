@@ -6,35 +6,36 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { LocalRepository } from "./local-repository";
 import type { Repository } from "./repository";
 import { SupabaseRepository } from "./supabase-repository";
+import { getActiveShop, localShopFile } from "./shops";
 import { LocalStorage, SupabaseStorage, type StorageAdapter } from "@/lib/storage";
 import path from "node:path";
 
-let local: LocalRepository | null = null;
+const locals = new Map<string, LocalRepository>();
 
 /**
  * İstek başına depo. Oturum zorunludur (requireUser); oturum yoksa /login'e
- * yönlendirir. Supabase modunda kullanıcının workspace'i çözülür.
+ * yönlendirir. Depo her zaman ETKİN MAĞAZAYA bağlıdır (bkz. shops.ts); bir
+ * mağazanın verisi diğerinden okunamaz.
  */
 export const getRepository = cache(async (): Promise<Repository> => {
   const user = await requireUser();
+  const shop = await getActiveShop();
   if (backendMode() === "local") {
-    local ??= new LocalRepository(env().DATA_DIR);
-    return local;
+    let repo = locals.get(shop.id);
+    if (!repo) {
+      repo = new LocalRepository(env().DATA_DIR, {
+        fileName: localShopFile(shop.id),
+        businessType: shop.businessType,
+        skuPrefix: shop.skuPrefix,
+        shopName: shop.name,
+      });
+      locals.set(shop.id, repo);
+    }
+    return repo;
   }
   const sb = await createSupabaseServerClient();
-  let ws = env().SUPABASE_WORKSPACE_ID;
-  if (!ws) {
-    const { data, error } = await sb.from("workspace_members").select("workspace_id").eq("user_id", user.id).limit(1).maybeSingle();
-    if (error) throw new Error(error.message);
-    ws = (data?.workspace_id as string | undefined) ?? undefined;
-    if (!ws) {
-      const created = await sb.rpc("create_workspace", { p_name: "Vesper Fern Art Co." });
-      if (created.error) throw new Error(created.error.message);
-      ws = created.data as string;
-    }
-  }
-  const repo = new SupabaseRepository(sb, ws, user.id);
-  await repo.ensureDefaults();
+  const repo = new SupabaseRepository(sb, shop.id, user.id);
+  await repo.ensureDefaults(shop.businessType, shop.name);
   return repo;
 });
 

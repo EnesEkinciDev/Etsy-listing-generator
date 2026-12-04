@@ -10,6 +10,7 @@ export interface FieldView {
   name: string;
   label: string;
   kind: "secret" | "text" | "url";
+  scope: "account" | "shop";
   hint?: string;
   source: "panel" | "env" | null;
   display: string | null;
@@ -70,6 +71,7 @@ export function IntegrationForm({
                 {f.hint && <span className="block">{f.hint}</span>}
                 <span className="mt-1 flex flex-wrap items-center gap-2">
                   {sourceBadge(f)}
+                  <Badge tone={f.scope === "shop" ? "gold" : "neutral"}>{f.scope === "shop" ? "Bu mağazaya özel" : "Tüm mağazalarda ortak"}</Badge>
                   {f.display && <span className="font-mono">{f.display}</span>}
                   {f.updatedAt && f.source === "panel" && <span>· {new Date(f.updatedAt).toLocaleString("tr-TR")}</span>}
                   {f.source === "panel" && !disabled && <DeleteButton name={f.name} label={`${integrationName} ${f.label}`} />}

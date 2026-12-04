@@ -18,7 +18,7 @@ export async function saveIntegrationAction(_: ActionState, formData: FormData):
   const def = getDefinition(parsed.data);
 
   const ctx = await getSecretContext();
-  if (ctx.disabledReason) return { error: ctx.disabledReason };
+  if (ctx.disabledReason && ctx.accountDisabledReason) return { error: ctx.disabledReason };
 
   const updates: { name: string; value: string }[] = [];
   const fieldErrors: Record<string, string> = {};
@@ -32,7 +32,11 @@ export async function saveIntegrationAction(_: ActionState, formData: FormData):
   if (Object.keys(fieldErrors).length) return { error: "Bazı alanlar geçersiz.", fieldErrors };
   if (updates.length === 0) return { error: "Kaydedilecek yeni değer girilmedi. Boş bırakılan alanlar değiştirilmez." };
 
-  for (const u of updates) await storeIntegrationValue(u.name, u.value, user.label);
+  try {
+    for (const u of updates) await storeIntegrationValue(u.name, u.value, user.label);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
   await audit("integration.secret.set", "integration", def.key, { fields: updates.map((u) => u.name) });
   revalidatePath("/settings/integrations");
   return { ok: `${def.name}: ${updates.length} alan kaydedildi. Canlı bağlantı henüz test edilmedi.` };
@@ -41,9 +45,11 @@ export async function saveIntegrationAction(_: ActionState, formData: FormData):
 export async function deleteIntegrationValueAction(name: string): Promise<ActionState> {
   await requireUser();
   if (!FIELD_NAMES.has(name)) return { error: "Geçersiz alan." };
-  const ctx = await getSecretContext();
-  if (!ctx.store || !ctx.canManage) return { error: ctx.disabledReason ?? "Anahtar silme kapalı." };
-  await removeIntegrationValue(name);
+  try {
+    await removeIntegrationValue(name);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
   await audit("integration.secret.delete", "integration", name, { fields: [name] });
   revalidatePath("/settings/integrations");
   return { ok: "Silindi." };

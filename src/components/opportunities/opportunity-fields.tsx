@@ -1,7 +1,7 @@
 import { Field, Input, Select, Textarea } from "@/components/ui";
 import type { Competitor, CompetitorListing, Keyword, MarketEvidence, Opportunity, PinterestTrend } from "@/lib/domain/research";
 import { OPPORTUNITY_STATUS_LABELS, OPPORTUNITY_STATUSES } from "@/lib/domain/research";
-import { PRODUCT_TYPE_LABELS, PRODUCT_TYPES } from "@/lib/domain/types";
+import { PRODUCT_TYPE_LABELS, type ProductType } from "@/lib/domain/types";
 
 export interface EvidenceOptions {
   evidence: MarketEvidence[];
@@ -33,7 +33,7 @@ function CheckList({ name, title, items, selected }: { name: string; title: stri
   );
 }
 
-export function OpportunityFields({ o, options }: { o?: Opportunity; options: EvidenceOptions }) {
+export function OpportunityFields({ o, options, productTypes }: { o?: Opportunity; options: EvidenceOptions; productTypes: ProductType[] }) {
   const sel = new Set([...(o?.marketEvidence.map((e) => e.id) ?? []), ...(o?.competitorRefs ?? [])]);
   const shop = new Map(options.competitors.map((c) => [c.id, c.shopName]));
   const text = (k: keyof Opportunity) => (typeof o?.[k] === "string" ? (o[k] as string) : "");
@@ -48,7 +48,7 @@ export function OpportunityFields({ o, options }: { o?: Opportunity; options: Ev
       <Field label="Ürün tipi" htmlFor="o-type">
         <Select id="o-type" name="productType" defaultValue={o?.productType ?? ""}>
           <option value="">— Seçilmedi —</option>
-          {PRODUCT_TYPES.filter((t) => t !== "SAMPLE").map((t) => (
+          {productTypes.filter((t) => t !== "SAMPLE").map((t) => (
             <option key={t} value={t}>
               {PRODUCT_TYPE_LABELS[t]}
             </option>

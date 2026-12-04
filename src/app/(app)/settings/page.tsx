@@ -4,12 +4,14 @@ import { SettingsNav } from "@/components/settings-nav";
 import { ActionForm } from "@/components/settings-forms";
 import { Card, CardHeader, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
 import { getRepository } from "@/lib/data";
+import { getActiveShop } from "@/lib/data/shops";
 
 export const metadata = { title: "Ayarlar" };
 
 export default async function BrandSettingsPage() {
   const repo = await getRepository();
-  const b = await repo.getBrandSettings();
+  const [b, shop] = await Promise.all([repo.getBrandSettings(), getActiveShop()]);
+  const figure = shop.businessType === "FIGURE_3D";
   return (
     <div className="max-w-5xl">
       <PageHeader title="Ayarlar" description="Marka, üretim ve entegrasyon ayarları." />
@@ -40,6 +42,15 @@ export default async function BrandSettingsPage() {
                 <Input id="targetMarginPct" name="targetMarginPct" type="number" min="0" max="100" defaultValue={b.targetMarginPct} />
               </Field>
             </div>
+            {figure ? (
+              <>
+                {/* Duvar kâğıdı çalışma hedefleri figür mağazasında kullanılmaz; değerler olduğu gibi korunur. */}
+                <input type="hidden" name="panelWidthIn" value={b.workingTargets.panelWidthIn} />
+                <input type="hidden" name="masterRepeatWidthIn" value={b.workingTargets.masterRepeatWidthIn} />
+                <input type="hidden" name="masterRepeatHeightIn" value={b.workingTargets.masterRepeatHeightIn} />
+                <input type="hidden" name="workingTargetsVerification" value={b.workingTargets.verification} />
+              </>
+            ) : (
             <div className="rounded-md border border-line p-4 md:col-span-2">
               <p className="mb-3 flex items-center gap-2 text-sm font-medium">
                 Baskı çalışma hedefleri <VerificationBadge status={b.workingTargets.verification} />
@@ -66,6 +77,7 @@ export default async function BrandSettingsPage() {
                 </Field>
               </div>
             </div>
+            )}
           </ActionForm>
         </div>
       </Card>

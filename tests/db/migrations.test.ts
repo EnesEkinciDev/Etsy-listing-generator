@@ -213,4 +213,68 @@ describe("Supabase migration'ları", () => {
     const a = await db.query<{ template_id: string | null; status: string }>(`select template_id, status from mockup_assets where id = $1`, [m]);
     expect(a.rows[0]).toEqual({ template_id: null, status: "APPROVED" });
   });
+
+  it("Çoklu mağaza: SKU ön eki mağazaya göre, yeni mağazayı yalnızca sahip açar, veri mağazalar arası görünmez", async () => {
+    await db.exec(`select set_config('test.uid', '${USER}', false)`);
+    const vf = await db.query<{ sku: string }>(`select next_product_sku($1) sku`, [WS]);
+    expect(vf.rows[0].sku).toMatch(/^VF-\d{4}$/);
+    const shop = await db.query<{ id: string }>(`select create_shop('MinorDeitiesUS', 'FIGURE_3D', 'MD') id`);
+    const md = shop.rows[0].id;
+    const sku = await db.query<{ sku: string }>(`select next_product_sku($1) sku`, [md]);
+    expect(sku.rows[0].sku).toMatch(/^MD-\d{4}$/);
+    const role = await db.query<{ role: string }>(`select role from workspace_members where workspace_id = $1 and user_id = $2`, [md, USER]);
+    expect(role.rows[0].role).toBe("OWNER");
+    await expect(db.query(`select create_shop('X', 'CANDLES', 'XX')`)).rejects.toThrow();
+    await expect(db.query(`select create_shop('Y', 'FIGURE_3D', 'toolong')`)).rejects.toThrow();
+    // Hiçbir mağazanın sahibi olmayan kullanıcı mağaza açamaz
+    await db.exec(`select set_config('test.uid', '44444444-4444-4444-4444-444444444444', false)`);
+    await expect(db.query(`select create_shop('Z', 'FIGURE_3D', 'ZZ')`)).rejects.toThrow(/sahipleri/);
+    await db.exec(`select set_config('test.uid', '', false)`);
+
+    // Figür ürünü + kimlik + varyasyon
+    const fig = (
+      await db.query<{ id: string }>(`insert into products (workspace_id, sku, name, product_type) values ($1, 'MD-9001', 'Apollo', 'FIGURE') returning id`, [md])
+    ).rows[0].id;
+    const size = (
+      await db.query<{ id: string }>(
+        `insert into product_sizes (workspace_id, kind, label, width_in, height_in, verification) values ($1, 'FIGURE_HEIGHT', '8 inch / 20.3 cm', 8, 8, 'VERIFIED') returning id`,
+        [md],
+      )
+    ).rows[0].id;
+    await db.query(`insert into figure_specs (workspace_id, product_id, design_origin, ip_category) values ($1, $2, 'LICENSED_STL', 'PUBLIC_DOMAIN')`, [md, fig]);
+    await expect(db.query(`insert into figure_specs (workspace_id, product_id) values ($1, $2)`, [md, fig])).rejects.toThrow();
+    await expect(
+      db.query(`update figure_specs set license_verification = 'VERIFIED' where product_id = $1`, [fig]),
+    ).rejects.toThrow();
+    await expect(db.query(`update figure_specs set finishes = '{GLOSSY}' where product_id = $1`, [fig])).rejects.toThrow();
+    await db.query(
+      `insert into figure_variants (workspace_id, product_id, size_id, finish, print_material, material_qty, price) values ($1, $2, $3, 'UNPAINTED', 'RESIN', 120, 160)`,
+      [md, fig, size],
+    );
+    await expect(
+      db.query(`insert into figure_variants (workspace_id, product_id, size_id, finish) values ($1, $2, $3, 'UNPAINTED')`, [md, fig, size]),
+    ).rejects.toThrow();
+    await expect(
+      db.query(`insert into figure_variants (workspace_id, product_id, size_id, finish, paint_hours) values ($1, $2, $3, 'PAINTED', -1)`, [md, fig, size]),
+    ).rejects.toThrow();
+    await expect(
+      db.query(`insert into figure_variants (workspace_id, product_id, size_id, finish, paint_hours) values ($1, $2, $3, 'UNPAINTED', 2)`, [md, fig, size]),
+    ).rejects.toThrow();
+
+    // RLS: yalnızca MD üyesi görür
+    await db.exec(`create role shop_probe; grant usage on schema public to shop_probe; grant select on all tables in schema public to shop_probe;`);
+    await db.query(`insert into auth.users (id, email) values ('55555555-5555-5555-5555-555555555555', 'other@example.com')`);
+    await db.query(`insert into workspace_members values ($1, '55555555-5555-5555-5555-555555555555', 'EDITOR')`, [WS]);
+    await db.exec(`set role shop_probe`);
+    await db.exec(`select set_config('test.uid', '55555555-5555-5555-5555-555555555555', false)`);
+    const other = await db.query<{ n: number }>(`select count(*)::int n from figure_variants`);
+    const ws = await db.query<{ n: number }>(`select count(*)::int n from workspaces`);
+    await db.exec(`select set_config('test.uid', '${USER}', false)`);
+    const owner = await db.query<{ n: number }>(`select count(*)::int n from figure_variants`);
+    await db.exec(`reset role`);
+    await db.exec(`select set_config('test.uid', '', false)`);
+    expect(other.rows[0].n).toBe(0);
+    expect(ws.rows[0].n).toBe(1);
+    expect(owner.rows[0].n).toBe(1);
+  });
 });

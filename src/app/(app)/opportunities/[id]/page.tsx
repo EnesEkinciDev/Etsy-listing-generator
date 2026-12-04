@@ -13,6 +13,8 @@ import { EstimateBadge, fmtDate, fmtNum, IntegrationStatus } from "@/components/
 import { ActionForm } from "@/components/settings-forms";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, Notice, PageHeader } from "@/components/ui";
 import { getRepository } from "@/lib/data";
+import { getActiveShop } from "@/lib/data/shops";
+import { productTypesFor } from "@/lib/domain/shops";
 import { OPPORTUNITY_STATUS_LABELS } from "@/lib/domain/research";
 import { computeOpportunity, FACTOR_LABELS, OPPORTUNITY_FACTORS, resolveScoring, type OpportunityFactor } from "@/lib/domain/scoring";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
@@ -236,7 +238,7 @@ export default async function OpportunityPage({ params }: PageProps<"/opportunit
         <CardHeader title="Fırsat brief'i" description="Spec §11 alanları. Motifler ve palet İngilizce yazılırsa doğrudan tasarım promptuna taşınır." />
         <div className="p-6">
           <ActionForm action={updateOpportunityAction.bind(null, id)} resetOnSuccess={false}>
-            <OpportunityFields o={opp} options={options} />
+            <OpportunityFields o={opp} options={options} productTypes={productTypesFor((await getActiveShop()).businessType)} />
           </ActionForm>
         </div>
         {opp.status !== "CONVERTED" && (

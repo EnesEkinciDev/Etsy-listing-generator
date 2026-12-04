@@ -19,6 +19,7 @@ import type {
   SupplierCatalogItem,
 } from "@/lib/domain/research";
 import type { MockupAsset, MockupJob, MockupTemplate } from "@/lib/domain/mockup-records";
+import type { FigureSpec, FigureVariant } from "@/lib/domain/figures";
 
 export interface EntityMap {
   dataSources: DataSource;
@@ -37,6 +38,8 @@ export interface EntityMap {
   mockupTemplates: MockupTemplate;
   mockupJobs: MockupJob;
   mockupAssets: MockupAsset;
+  figureSpecs: FigureSpec;
+  figureVariants: FigureVariant;
 }
 export type EntityName = keyof EntityMap;
 
@@ -238,6 +241,26 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     arrays: [],
     unique: [],
     children: [{ entity: "qcResults", fk: "mockupAssetId", mode: "cascade" }],
+  },
+  figureSpecs: {
+    table: "figure_specs",
+    sortField: "updatedAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["partCount"],
+    arrays: ["finishes"],
+    unique: [["productId"]],
+    children: [],
+  },
+  figureVariants: {
+    table: "figure_variants",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["materialQty", "printHours", "prepHours", "paintHours", "extraCost", "packagingCost", "shippingCost", "shippingCharged", "price"],
+    arrays: [],
+    unique: [["productId", "sizeId", "finish"]],
+    children: [],
   },
 };
 

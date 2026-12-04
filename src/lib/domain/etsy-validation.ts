@@ -41,6 +41,9 @@ export interface TagValidation {
   overusedWords: string[];
 }
 
+/** Ürünün kendi adı (wallpaper, figure…) etiketlerde tekrar etse de doldurma sayılmaz. */
+const PRODUCT_NOUNS = new Set(["wallpaper", "figure", "statue", "figurine"]);
+
 export function normalizeTag(tag: string): string {
   return tag.trim().replace(/\s+/g, " ").toLowerCase();
 }
@@ -67,7 +70,7 @@ export function validateTags(tags: string[], limits: EtsyListingLimits = DEFAULT
       wordCounts.set(w, (wordCounts.get(w) ?? 0) + 1);
     }
   }
-  const overusedWords = [...wordCounts.entries()].filter(([w, c]) => c >= 3 && w !== "wallpaper").map(([w]) => w);
+  const overusedWords = [...wordCounts.entries()].filter(([w, c]) => c >= 3 && !PRODUCT_NOUNS.has(w)).map(([w]) => w);
 
   const tooMany = tags.length > limits.maxTags;
   return {
