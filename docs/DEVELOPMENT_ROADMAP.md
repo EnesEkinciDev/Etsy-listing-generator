@@ -57,9 +57,11 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 
 - Entegrasyon anahtarları için panel alanları (2026-12-04): Claude, Etsy (keystring, shared secret, shop ID), OpenAI, görsel sağlayıcı, Pinterest, Make, Printseekers, görsel worker. Şifreli saklama, maskeleme, silme; eksik anahtarda modüller “Anahtar girilmedi” gösterir.
 
+- Etsy ABD satıcı ücretleri (2026-12-04): $0.20 listing, %6.5 transaction, %3 + $0.25 ödeme işlemi (vergi dahil tutardan), regulatory fee yok, Offsite Ads %15/%12 ve sipariş başı $100 sınırı. Fiyat motoru sınırı ve vergi etkisini hesaba katar.
+
 ### Test edilenler
-- 62 birim + veritabanı testi (vitest): skor, fiyat, tag/başlık, DPI, metrikler, hazırlık, iddialar, CSV, yerel depo, depolama, migration + RLS (PGlite), anahtar şifreleme/maskeleme ve `integration_secrets` erişim kısıtı.
-- 25 adımlı uçtan uca test (Playwright, üretim build'i).
+- 66 birim + veritabanı testi (vitest): skor, fiyat, tag/başlık, DPI, metrikler, hazırlık, iddialar, CSV, yerel depo, depolama, migration + RLS (PGlite), anahtar şifreleme/maskeleme ve `integration_secrets` erişim kısıtı.
+- 27 adımlı uçtan uca test (Playwright, üretim build'i).
 - `typecheck`, `lint`, `build` temiz.
 
 ### Bekleyenler
@@ -70,13 +72,12 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 ### Bilinen sınırlamalar
 - Yerel mod tek süreçli geliştirme içindir; üretimde Supabase kullanılmalı.
 - Vercel'de istek gövdesi sınırı büyük baskı dosyalarını (≫4.5 MB) Server Action ile yüklemeye izin vermez; Faz 3'te Supabase Storage'a doğrudan imzalı yükleme eklenecek.
-- Etsy ücret varsayılanları doğrulanmamıştır.
 - 12 mural ölçüsünün 5'i eksik.
 - shadcn/ui yerine aynı desende yerel bileşenler kullanıldı.
 
 ### Gereken kullanıcı girdileri
-1. Supabase projesi (URL + anon key + service role key) veya yerel modda devam kararı.
-2. Etsy ücretlerinin mağaza ülkesine göre doğrulanması.
+1. Supabase + Vercel kurulumu (karar: 2026-12-04). Adımlar: `docs/DEPLOYMENT.md`.
+2. ~~Etsy ücretlerinin doğrulanması~~ Mağaza ABD şirketi üzerinden; ABD ücretleri resmi Etsy kaynaklarından 2026-12-04'te doğrulandı.
 3. Printseekers: malzeme teknik belgeleri, ölçü tablosu (12 mural ölçüsünün tamamı), maliyet/kargo teklifleri, minimum DPI ve renk profili, 28 × 42 in tekrar hedefinin onayı.
 4. Etsy geliştirici uygulaması (keystring + shared secret + shop ID) — Faz 2; hazır olunca Ayarlar → Entegrasyonlar'dan girilir.
 5. Claude API anahtarı (Ayarlar → Entegrasyonlar) ve görsel üretim sağlayıcısı tercihi — Faz 2–3.

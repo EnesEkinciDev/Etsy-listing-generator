@@ -242,6 +242,10 @@ export interface FeeSchedule {
   regulatoryFeePct: number;
   currencyConversionPct: number;
   offsiteAdsPct: number;
+  /** Tek siparişte Offsite Ads ücretinin üst sınırı (USD); sınır yoksa null. */
+  offsiteAdsCap: number | null;
+  /** Ödeme işlem ücreti alıcıdan tahsil edilen satış vergisini de kapsıyor mu (ABD: evet). */
+  processingIncludesSalesTax: boolean;
   refundReservePct: number;
   currency: string;
   verification: VerificationStatus;

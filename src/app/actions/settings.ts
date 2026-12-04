@@ -60,6 +60,8 @@ const feeSchema = z.object({
   regulatoryFeePct: ratio,
   currencyConversionPct: ratio,
   offsiteAdsPct: ratio,
+  offsiteAdsCap: z.union([z.literal(""), z.coerce.number().min(0)]).transform((v) => (v === "" ? null : v)),
+  processingIncludesSalesTax: z.literal("on").optional().transform((v) => v === "on"),
   refundReservePct: ratio,
   verification: z.enum(VERIFICATION_STATUSES),
   source: z.string().trim().max(300),

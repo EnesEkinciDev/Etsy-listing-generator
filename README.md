@@ -59,6 +59,7 @@ BASE_URL=http://localhost:3100 LOCAL_ADMIN_PASSWORD=... DATA_DIR=/tmp/vf-e2e/dat
 | Dosya | İçerik |
 | --- | --- |
 | [CLAUDE.md](CLAUDE.md) | Geliştirici/agent kuralları ve komutlar |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Supabase + Vercel ile canlıya alma adımları |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Mimari, modül bağımlılık haritası, veritabanı, entegrasyon matrisi, depo yapısı |
 | [docs/BRAND_GUIDELINES.md](docs/BRAND_GUIDELINES.md) | Marka dili, palet, tipografi, mockup art direction |
 | [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) | Ürün tipleri, ölçüler, varyasyon, fiyat ve yayın kuralları |

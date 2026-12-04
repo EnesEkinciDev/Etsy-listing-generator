@@ -13,6 +13,8 @@ const fees: FeeSchedule = {
   regulatoryFeePct: 0,
   currencyConversionPct: 0,
   offsiteAdsPct: 0.15,
+  offsiteAdsCap: 100,
+  processingIncludesSalesTax: true,
   refundReservePct: 0,
   currency: "USD",
   verification: "VERIFIED",
@@ -96,5 +98,37 @@ describe("Pricing engine", () => {
     expect(roundUpToEnding(41.2)).toBe(41.99);
     expect(roundUpToEnding(41.995)).toBe(42.99);
     expect(roundUpToEnding(41.99)).toBe(41.99);
+  });
+
+  it("ABD: işlem ücreti alıcının satış vergisini de kapsar", () => {
+    const b = computeContribution({ price: 100, shippingCharged: 0, productionCost: 40, shippingCost: 10, buyerSalesTaxPct: 0.08 }, fees);
+    // 108 × 3% + 0.25 = 3.49
+    expect(b.paymentProcessingFee).toBe(3.49);
+    const off = computeContribution({ price: 100, shippingCharged: 0, productionCost: 40, shippingCost: 10, buyerSalesTaxPct: 0.08 }, { ...fees, processingIncludesSalesTax: false });
+    expect(off.paymentProcessingFee).toBe(3.25);
+  });
+
+  it("Offsite Ads ücreti sipariş başına üst sınırı aşmaz", () => {
+    const big = computeContribution({ price: 1000, shippingCharged: 0, productionCost: 300, shippingCost: 30, offsiteAdsApplies: true }, fees);
+    expect(big.offsiteAdsFee).toBe(100);
+    const small = computeContribution({ price: 200, shippingCharged: 0, productionCost: 60, shippingCost: 20, offsiteAdsApplies: true }, fees);
+    expect(small.offsiteAdsFee).toBe(30);
+    const noCap = computeContribution({ price: 1000, shippingCharged: 0, productionCost: 300, shippingCost: 30, offsiteAdsApplies: true }, { ...fees, offsiteAdsCap: null });
+    expect(noCap.offsiteAdsFee).toBe(150);
+  });
+
+  it("üst sınır devredeyken de hedef marj fiyatı doğru bulunur", () => {
+    const base = { shippingCharged: 0, productionCost: 300, shippingCost: 30, offsiteAdsApplies: true };
+    const p = priceForMargin(base, fees, 40)!;
+    const at = computeContribution({ ...base, price: p }, fees);
+    expect(at.contributionMarginPct!).toBeGreaterThanOrEqual(40);
+    const below = computeContribution({ ...base, price: p - 0.02 }, fees);
+    expect(below.contributionMarginPct!).toBeLessThan(40.01);
+    expect(at.offsiteAdsFee).toBeLessThanOrEqual(100);
+  });
+
+  it("vergi oranı girilmezse uyarı verir", () => {
+    const r = recommendPrice({ productionCost: 40, shippingCost: 10, shippingCharged: 0 }, fees, { minMarginPct: 20, targetMarginPct: 35 });
+    expect(r.warnings.some((w) => w.includes("satış vergisi"))).toBe(true);
   });
 });

@@ -24,7 +24,7 @@
 ## Doğrulama süreci
 | Bilgi | Doğrulayan | Kayıt |
 | --- | --- | --- |
-| Etsy ücretleri | Kullanıcı, etsy.com/legal/fees (mağaza ülkesi) | `fee_schedules.verification/source/verified_at` |
+| Etsy ücretleri | etsy.com/legal/fees + Etsy Help (mağaza ülkesi: ABD, 2026-12-04) | `fee_schedules.verification/source/verified_at` |
 | Etsy başlık/tag/attribute limitleri | Resmi Etsy dokümanı | `EtsyListingLimits.verifiedAt` |
 | Ölçüler, malzemeler, maliyet, DPI, renk profili | Printseekers belge/teklif | `verification_status`, `source`, `cost_source` |
 | Malzeme iddiaları | Malzeme teknik belgesi | `materials.claims[].documentRef` |

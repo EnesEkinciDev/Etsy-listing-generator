@@ -136,7 +136,13 @@ try {
   await page.fill("#shippingCost", "15");
   await page.click("form:has(#productionCost) button[type=submit]");
   await page.getByText("Önerilen normal fiyat").waitFor();
-  check("Fiyat hesaplayıcı çalışır ve doğrulanmamış ücret uyarısı verir", (await page.getByText(/Ücret tablosu doğrulanmadı/).count()) > 0);
+  check("Fiyat hesaplayıcı ABD ücretleriyle çalışır ve vergi oranı eksikse uyarır",
+    (await page.getByText(/Ücret tablosu doğrulanmadı/).count()) === 0 && (await page.getByText(/satış vergisi oranı girilmedi/).count()) > 0);
+  check("Hesaplamadan sonra girilen değerler formda kalır", (await page.inputValue("#productionCost")) === "60");
+  await page.fill("#buyerSalesTaxPct", "8");
+  await page.click("form:has(#productionCost) button[type=submit]");
+  await page.getByText(/satış vergisi oranı girilmedi/).waitFor({ state: "detached", timeout: 10_000 });
+  check("Satış vergisi oranı girilince uyarı kalkar", true);
   await shot("06-pricing");
 
   // CSV içe aktarma → dashboard

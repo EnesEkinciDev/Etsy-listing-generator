@@ -36,7 +36,7 @@ export default async function ProductionSettingsPage() {
               Etsy ücret tablosu <VerificationBadge status={fees.verification} />
             </span>
           }
-          description="Ücretler sabit kodlanmaz. Mağaza ülkesine göre etsy.com/legal/fees adresinden doğrulayıp kaynağıyla kaydedin."
+          description="Ücretler sabit kodlanmaz. Varsayılan tablo ABD'de kurulu mağaza içindir (Etsy ücret politikası, 5 Eki 2026). Offsite Ads: son 365 günde $10.000+ satıştan sonra %12'ye düşer. Etsy ücretleri değiştirirse buradan güncelleyin."
         />
         <div className="p-5">
           <ActionForm action={saveFeeScheduleAction} className="grid gap-4 md:grid-cols-4">
@@ -67,6 +67,12 @@ export default async function ProductionSettingsPage() {
             <Field label="Offsite Ads %" htmlFor="offsiteAdsPct">
               <Input id="offsiteAdsPct" name="offsiteAdsPct" type="number" step="0.001" defaultValue={pct(fees.offsiteAdsPct)} />
             </Field>
+            <Field label="Offsite Ads üst sınırı ($/sipariş)" htmlFor="offsiteAdsCap" hint="Boş = sınır yok. ABD: $100.">
+              <Input id="offsiteAdsCap" name="offsiteAdsCap" type="number" step="0.01" defaultValue={fees.offsiteAdsCap ?? ""} />
+            </Field>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm">
+              <input type="checkbox" name="processingIncludesSalesTax" defaultChecked={fees.processingIncludesSalesTax} /> İşlem ücreti satış vergisini de kapsar (ABD)
+            </label>
             <Field label="İade/değişim rezervi %" htmlFor="refundReservePct" hint="İşletme varsayımı, Etsy ücreti değil.">
               <Input id="refundReservePct" name="refundReservePct" type="number" step="0.001" defaultValue={pct(fees.refundReservePct)} />
             </Field>

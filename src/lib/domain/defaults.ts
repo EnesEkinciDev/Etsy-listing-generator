@@ -38,9 +38,21 @@ export const DEFAULT_BRAND_SETTINGS: BrandSettings = {
  * sayfasındaki yaygın oranlardır ama UNVERIFIED olarak işaretlidir:
  * https://www.etsy.com/legal/fees adresinden mağaza ülkesine göre doğrulayın.
  */
+/**
+ * ABD'de kurulu mağaza (ABD şirketi, USD ödeme hesabı) için Etsy ücretleri.
+ * Kaynaklar (2026-12-04'te okundu):
+ * - Fees & Payments Policy (son güncelleme 5 Eki 2026): listing $0.20, transaction %6.5
+ *   (ürün + kargo + hediye paketi; ABD'de satış vergisine uygulanmaz), Offsite Ads %15
+ *   (son 365 günde $10.000+ satışta kalıcı olarak %12), sipariş başına en fazla $100,
+ *   döviz dönüşümü %2.5 (yalnızca listeleme para birimi ödeme hesabından farklıysa).
+ * - Help 115015628847: ABD ödeme işlem ücreti "3% + 0.25 USD"; kargo ve satış vergisi dahil
+ *   toplam tutar üzerinden.
+ * - Help 1500011073202: Regulatory Operating fee ABD satıcılarına uygulanmaz.
+ * Ücretler değişebilir; Ayarlar → Üretim & ücretler ekranından güncellenir.
+ */
 export const DEFAULT_FEE_SCHEDULE: FeeSchedule = {
   id: "default-us",
-  name: "Etsy US (doğrulanmadı)",
+  name: "Etsy ABD satıcı ücretleri (2026-12-04)",
   shopCountry: "US",
   listingFee: 0.2,
   transactionFeePct: 0.065,
@@ -49,12 +61,23 @@ export const DEFAULT_FEE_SCHEDULE: FeeSchedule = {
   regulatoryFeePct: 0,
   currencyConversionPct: 0.025,
   offsiteAdsPct: 0.15,
+  offsiteAdsCap: 100,
+  processingIncludesSalesTax: true,
   refundReservePct: 0.03,
   currency: "USD",
-  verification: "UNVERIFIED",
-  source: "https://www.etsy.com/legal/fees",
-  verifiedAt: null,
+  verification: "VERIFIED",
+  source: "https://www.etsy.com/legal/fees/ (5 Eki 2026) + help.etsy.com/hc/articles/115015628847 (ABD: 3% + 0.25 USD)",
+  verifiedAt: "2026-12-04T00:00:00.000Z",
 };
+
+/** Eski kayıtlarda bulunmayan alanları varsayılanla tamamlar. */
+export function normalizeFeeSchedule(f: Partial<FeeSchedule> & Omit<FeeSchedule, "offsiteAdsCap" | "processingIncludesSalesTax">): FeeSchedule {
+  return {
+    ...f,
+    offsiteAdsCap: f.offsiteAdsCap === undefined ? DEFAULT_FEE_SCHEDULE.offsiteAdsCap : f.offsiteAdsCap,
+    processingIncludesSalesTax: f.processingIncludesSalesTax ?? (f.shopCountry === "US"),
+  };
+}
 
 /** Malzemeler: Printseekers teknik belgesiyle doğrulanana kadar iddiasız. */
 export const DEFAULT_MATERIALS: Omit<Material, "id">[] = [

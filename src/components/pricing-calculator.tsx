@@ -9,40 +9,45 @@ export function PricingCalculator() {
   const [state, action, pending] = useActionState<PricingState, FormData>(calculatePriceAction, {});
   const r = state.result;
   const b = r?.breakdownAtCurrentPrice;
+  const dv = (name: string, fallback = "") => state.values?.[name] ?? fallback;
   return (
     <div className="grid gap-6 xl:grid-cols-2">
       <Card>
         <CardHeader title="Girdiler" description="Tüm tutarlar USD. Boş fiyatla yalnızca öneri hesaplanır." />
-        <form action={action} className="grid gap-4 p-5 md:grid-cols-2">
+        <form key={state.nonce ?? 0} action={action} className="grid gap-4 p-5 md:grid-cols-2">
           <Field label="Müşteri fiyatı" htmlFor="price">
-            <Input id="price" name="price" type="number" step="0.01" min="0" />
+            <Input id="price" name="price" type="number" step="0.01" min="0" defaultValue={dv("price", "")} />
           </Field>
           <Field label="Rakip medyan fiyatı (ops.)" htmlFor="competitorMedianPrice" hint="Aynı ürün tipi ve ölçüde; numune ile karıştırmayın.">
-            <Input id="competitorMedianPrice" name="competitorMedianPrice" type="number" step="0.01" min="0" />
+            <Input id="competitorMedianPrice" name="competitorMedianPrice" type="number" step="0.01" min="0" defaultValue={dv("competitorMedianPrice", "")} />
           </Field>
           <Field label="Üretim maliyeti" htmlFor="productionCost">
-            <Input id="productionCost" name="productionCost" type="number" step="0.01" min="0" required />
+            <Input id="productionCost" name="productionCost" type="number" step="0.01" min="0" required defaultValue={dv("productionCost", "")} />
           </Field>
           <Field label="Kargo maliyeti" htmlFor="shippingCost">
-            <Input id="shippingCost" name="shippingCost" type="number" step="0.01" min="0" required />
+            <Input id="shippingCost" name="shippingCost" type="number" step="0.01" min="0" required defaultValue={dv("shippingCost", "")} />
           </Field>
           <Field label="Müşteriden alınan kargo" htmlFor="shippingCharged">
-            <Input id="shippingCharged" name="shippingCharged" type="number" step="0.01" min="0" defaultValue="0" />
+            <Input id="shippingCharged" name="shippingCharged" type="number" step="0.01" min="0" defaultValue={dv("shippingCharged", "0")} />
           </Field>
           <Field label="İndirim %" htmlFor="discountPct">
-            <Input id="discountPct" name="discountPct" type="number" step="1" min="0" max="90" defaultValue="0" />
+            <Input id="discountPct" name="discountPct" type="number" step="1" min="0" max="90" defaultValue={dv("discountPct", "0")} />
           </Field>
           <Field label="Sipariş başına Etsy Ads" htmlFor="etsyAdsCostPerOrder">
-            <Input id="etsyAdsCostPerOrder" name="etsyAdsCostPerOrder" type="number" step="0.01" min="0" defaultValue="0" />
+            <Input id="etsyAdsCostPerOrder" name="etsyAdsCostPerOrder" type="number" step="0.01" min="0" defaultValue={dv("etsyAdsCostPerOrder", "0")} />
           </Field>
           <Field label="Diğer değişken maliyet" htmlFor="otherCosts">
-            <Input id="otherCosts" name="otherCosts" type="number" step="0.01" min="0" defaultValue="0" />
+            <Input id="otherCosts" name="otherCosts" type="number" step="0.01" min="0" defaultValue={dv("otherCosts", "0")} />
           </Field>
+          <Field label="Alıcı satış vergisi % (ops.)" htmlFor="buyerSalesTaxPct" hint="ABD ortalaması için tahmini oran; Etsy vergiyi kendisi tahsil eder, işlem ücreti vergi dahil tutardan alınır.">
+            <Input id="buyerSalesTaxPct" name="buyerSalesTaxPct" type="number" step="0.01" min="0" max="50" defaultValue={dv("buyerSalesTaxPct", "")} />
+          </Field>
+          <div />
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="offsiteAdsApplies" /> Offsite Ads kaynaklı satış
+            <input type="checkbox" name="offsiteAdsApplies" defaultChecked={dv("offsiteAdsApplies") === "on"} /> Offsite Ads kaynaklı satış
           </label>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="currencyConversionApplies" /> Döviz dönüşümü uygulanır
+            <input type="checkbox" name="currencyConversionApplies" defaultChecked={dv("currencyConversionApplies") === "on"} /> Döviz dönüşümü uygulanır
           </label>
           <div className="md:col-span-2">
             <Button type="submit" disabled={pending}>

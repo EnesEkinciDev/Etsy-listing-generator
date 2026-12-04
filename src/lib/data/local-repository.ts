@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_BRAND_SETTINGS, DEFAULT_FEE_SCHEDULE, DEFAULT_MATERIALS, DEFAULT_SIZES } from "@/lib/domain/defaults";
+import { DEFAULT_BRAND_SETTINGS, DEFAULT_FEE_SCHEDULE, DEFAULT_MATERIALS, DEFAULT_SIZES, normalizeFeeSchedule } from "@/lib/domain/defaults";
 import type {
   ActivityLog,
   ArtworkAsset,
@@ -235,7 +235,7 @@ export class LocalRepository implements Repository {
   }
 
   getActiveFeeSchedule() {
-    return this.read((db) => db.feeSchedule);
+    return this.read((db) => normalizeFeeSchedule(db.feeSchedule));
   }
   saveFeeSchedule(f: FeeSchedule) {
     return this.mutate((db) => (db.feeSchedule = f));

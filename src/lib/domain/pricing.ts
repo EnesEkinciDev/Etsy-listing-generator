@@ -25,6 +25,12 @@ export interface PricingInput {
   offsiteAdsApplies?: boolean;
   /** Satıcının ödediği vergiler (sipariş başına). */
   sellerPaidTaxes?: number;
+  /**
+   * Alıcıdan tahsil edilen ortalama satış vergisi oranı (0–1). Etsy ABD'de vergiyi
+   * kendisi tahsil eder; satıcıya maliyeti yalnızca vergi tutarı üzerinden alınan
+   * ödeme işlem ücretidir. Bilinmiyorsa boş bırakılır (uyarı üretilir).
+   */
+  buyerSalesTaxPct?: number | null;
   /** Para birimi dönüşümü gerekiyorsa true. */
   currencyConversionApplies?: boolean;
   /** Diğer operasyonel değişken maliyetler (ambalaj vb.). */
@@ -70,10 +76,14 @@ export function computeContribution(input: PricingInput, fees: FeeSchedule): Cos
 
   // Etsy işlem ücreti ürün fiyatı + kargo üzerinden alınır (oran FeeSchedule'dan).
   const transactionFee = netSalesRevenue * fees.transactionFeePct;
-  const paymentProcessingFee = netSalesRevenue * fees.paymentProcessingPct + fees.paymentProcessingFixed;
+  const taxRate = fees.processingIncludesSalesTax ? (input.buyerSalesTaxPct ?? 0) : 0;
+  if (taxRate < 0 || taxRate > 0.5) throw new Error("Satış vergisi oranı 0 ile 0.5 arasında olmalı.");
+  // Ödeme işlem ücreti: ürün + kargo + (ABD'de) alıcının ödediği satış vergisi üzerinden.
+  const paymentProcessingFee = netSalesRevenue * (1 + taxRate) * fees.paymentProcessingPct + fees.paymentProcessingFixed;
   const regulatoryFee = netSalesRevenue * fees.regulatoryFeePct;
   const currencyConversionFee = input.currencyConversionApplies ? netSalesRevenue * fees.currencyConversionPct : 0;
-  const offsiteAdsFee = input.offsiteAdsApplies ? netSalesRevenue * fees.offsiteAdsPct : 0;
+  const offsiteRaw = input.offsiteAdsApplies ? netSalesRevenue * fees.offsiteAdsPct : 0;
+  const offsiteAdsFee = fees.offsiteAdsCap === null ? offsiteRaw : Math.min(offsiteRaw, fees.offsiteAdsCap);
   const refundReserve = netSalesRevenue * fees.refundReservePct;
   const etsyAdsCost = input.etsyAdsCostPerOrder ?? 0;
   const sellerPaidTaxes = input.sellerPaidTaxes ?? 0;
@@ -119,23 +129,32 @@ export function computeContribution(input: PricingInput, fees: FeeSchedule): Cos
  * kapalı formda çözer: profit(P) = m × revenue(P).
  * Çözüm yoksa (ör. değişken ücretler marjı imkânsız kılıyorsa) null döner.
  */
+/**
+ * Hedef katkı marjına ulaşan en düşük fiyat. Offsite Ads üst sınırı gibi
+ * doğrusal olmayan ücretler nedeniyle ikili arama kullanılır (marj fiyatla artar).
+ * Ulaşılamıyorsa null.
+ */
 export function priceForMargin(base: Omit<PricingInput, "price">, fees: FeeSchedule, marginPct: number): number | null {
   const m = marginPct / 100;
-  const at = (p: number) => computeContribution({ ...base, price: p }, fees);
-  // Yuvarlamadan etkilenmemek için büyük ölçekte iki nokta kullan.
-  const p0 = 0;
-  const p1 = 1000;
-  const c0 = at(p0);
-  const c1 = at(p1);
-  const aProfit = (c1.contributionProfit - c0.contributionProfit) / (p1 - p0);
-  const bProfit = c0.contributionProfit;
-  const aRev = (c1.netSalesRevenue - c0.netSalesRevenue) / (p1 - p0);
-  const bRev = c0.netSalesRevenue;
-  const denom = aProfit - m * aRev;
-  if (denom <= 0) return null;
-  const p = (m * bRev - bProfit) / denom;
-  if (!Number.isFinite(p) || p < 0) return null;
-  return Math.ceil(p * 100) / 100;
+  // Yuvarlanmamış kâr/gelir ile çalış (computeContribution 2 haneye yuvarlar).
+  const ok = (p: number) => {
+    const c = computeContribution({ ...base, price: p }, fees);
+    return c.netSalesRevenue > 0 && c.contributionProfit >= m * c.netSalesRevenue - 1e-9;
+  };
+  const MAX = 100_000;
+  if (!ok(MAX)) return null;
+  if (ok(0)) return 0;
+  let lo = 0;
+  let hi = MAX;
+  while (hi - lo > 0.001) {
+    const mid = (lo + hi) / 2;
+    if (ok(mid)) hi = mid;
+    else lo = mid;
+  }
+  // Kuruşa yukarı yuvarla ve koşulu sağladığını garanti et.
+  let p = Math.ceil(hi * 100) / 100;
+  while (!ok(p)) p = Math.round((p + 0.01) * 100) / 100;
+  return p;
 }
 
 /** Fiyatı yukarı doğru x.99 / x.95 gibi bir bitişe yuvarlar (asla aşağı değil). */
@@ -198,6 +217,8 @@ export function recommendPrice(
 
   const competitivePrice = opts.competitorMedianPrice ?? null;
   if (competitivePrice === null) warnings.push("Rakip fiyat verisi yok; rekabetçi fiyat hesaplanmadı.");
+  if (fees.processingIncludesSalesTax && (base.buyerSalesTaxPct === undefined || base.buyerSalesTaxPct === null))
+    warnings.push("Alıcı satış vergisi oranı girilmedi; vergi tutarı üzerinden alınan ödeme işlem ücreti hesaba katılmadı.");
 
   let breakdownAtCurrentPrice: CostBreakdown | null = null;
   let negativeContribution = false;
