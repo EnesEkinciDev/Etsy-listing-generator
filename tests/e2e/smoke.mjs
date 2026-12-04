@@ -428,16 +428,15 @@ try {
   await page.goto(`${figUrl}?tab=figure`);
   await page.fill("#characterName", "Apollo");
   await page.fill("#shopSection", "Mythology & History");
-  await page.selectOption("#designOrigin", "LICENSED_STL");
-  await page.fill("#designerName", "CarlosE");
-  await page.selectOption("#ipCategory", "PUBLIC_DOMAIN");
-  await page.selectOption("#photoKind", "RENDER_ONLY");
+  await page.fill("#franchise", "Greek Mythology");
   await submit("Kaydet");
   await okText("Kaydedildi.");
   await page.reload();
-  const comp = (await page.getByTestId("figure-compliance").textContent()) ?? "";
-  check("Lisanslı STL + yalnızca render: Etsy Creativity Standards engeli gösterilir", comp.includes("Engelliyor") && comp.includes("orijinal tasarımına") && comp.includes("orijinal fotoğraf"));
-  await shot("15-figure-compliance");
+  check(
+    "Figür bilgisi lisans alanı istemeden kaydedilir",
+    (await page.locator("#designOrigin, #licenseUrl, #ipCategory").count()) === 0 && (await page.inputValue("#characterName")) === "Apollo",
+  );
+  await shot("15-figure-info");
 
   await page.goto(`${figUrl}?tab=variants`);
   await page.selectOption("#printMaterial-new", "RESIN");
@@ -461,8 +460,8 @@ try {
   await page.goto(figUrl);
   await page.selectOption("#status", "READY_TO_PUBLISH");
   await submit("Durumu güncelle");
-  await okText("Yayına hazır koşulları karşılanmıyor.");
-  check("Uygunluk engeli READY_TO_PUBLISH geçişini durdurur", (await page.getByText("Etsy uygunluğu").count()) >= 1);
+  await okText("Durum güncellendi.");
+  check("Lisans bilgisi olmadan, maliyet + ilan hazırsa READY_TO_PUBLISH geçer", true);
 
   await page.goto(`${BASE}/settings/integrations`);
   const etsyCard = (await page.locator("[data-integration=etsy]").textContent()) ?? "";

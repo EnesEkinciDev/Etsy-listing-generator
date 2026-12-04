@@ -128,10 +128,10 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 - Ayarlar → **Mağazalar**: yeni mağaza (ad, iş modeli, SKU ön eki). Yeni mağaza iş modeline uygun varsayılanlarla açılır (figür: 10 boy, reçine/PLA/akrilik boya, figür koleksiyonları).
 - **Entegrasyon kapsamı:** Etsy keystring + shared secret, Claude, OpenAI, Pinterest app, görsel worker “tüm mağazalarda ortak” (en eski mağazada saklanır); Etsy shop_id, Make webhook, Printseekers “mağazaya özel”. Printseekers figür mağazasında gizli.
 - İş modeline göre ürün tipleri (FIGURE / FIGURE_SET / CUSTOM_FIGURE) ve menü (figürde Design Studio, Printseekers kataloğu, duvar mockup'ı gizli).
-- **Figür kimliği & Etsy uygunluğu:** tasarım kaynağı, tasarımcı, ticari lisans (doğrulama tarih + bağlantı ister), fikri mülkiyet, görsel türü. Kontroller Etsy Creativity Standards (3D baskı = satıcının orijinal tasarımı; bitmiş ürünün gerçek fotoğrafı) ve IP politikasına dayanır. Engelleyici sorun READY_TO_PUBLISH'i durdurur; kullanıcı gerekçeli risk kabulü kaydedebilir (denetim kaydına girer, riskli alan değişince sıfırlanır).
+- **Figür bilgisi:** karakter, seri/oyun (rakip araştırması için), mağaza bölümü, isteğe bağlı model tasarımcısı, parça sayısı, bitişler. Lisans/IP bilgisi istenmez ve yayına hazırlığı engellemez (Enes kararı, 4 Ara 2026); şemadaki lisans/IP sütunları nötr varsayılanla kalır.
 - **Boy × bitiş varyasyonları ve maliyet motoru:** malzeme (ml/g), baskı/hazırlık/boyama saatleri, ek malzeme, ambalaj, kargo. Ayarlar → **Figür atölyesi** oranları (boş = bilinmiyor, 0 sayılmaz). Mağaza kuralına aykırı malzeme işaretlenir.
 - **Fiyat:** mevcut Etsy ABD ücret motoru; aktif mağaza indirimi varsa kâr alıcının ödediği fiyattan hesaplanır. 30 günü aşan indirimde Etsy “truthful discount” rehberine dayalı uyarı.
-- **İlan taslağı (US English):** başlık, 13 etiket, açıklama, materials; Etsy limitleriyle doğrulanır, doğrulanmamış iddia eklemez, lisanssız markayı başlık/etikete koymaz.
+- **İlan taslağı (US English):** başlık, 13 etiket, açıklama, materials; Etsy limitleriyle doğrulanır, doğrulanmamış iddia eklemez, seri/marka adını başlık/etikete koymaz (Etsy marka kuralı), yalnızca not düşer.
 - Fırsat → ürün dönüşümü figürlerde Design Studio yerine figür kimliğine yönlenir.
 
 ### Test edilenler
@@ -141,4 +141,4 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 ### Gereken kullanıcı girdileri
 1. Migration `20261206000001_multi_shop_figures.sql` canlı Supabase'e (PR #3 migration'ından sonra) uygulanmalı.
 2. Figür atölyesi oranları (reçine $/ml, PLA $/g, makine $/saat, işçilik, fire payı) ve her varyasyonun baskı verileri.
-3. Her figür için tasarım kaynağı / lisans / IP bilgisi.
+3. Her figür için karakter ve seri bilgisi.

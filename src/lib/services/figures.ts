@@ -11,7 +11,7 @@ import type { Product } from "@/lib/domain/types";
 
 /**
  * Bir figür ürününün tüm türetilmiş görünümü: maliyet/fiyat satırları, ilan
- * taslağı, uygunluk ve yayına hazırlık. Ürün sayfası ve durum geçişi aynı
+ * taslağı ve yayına hazırlık. Ürün sayfası ve durum geçişi aynı
  * hesaplamayı kullanır.
  */
 export async function figureReadiness(repo: Repository, product: Product) {

@@ -1,26 +1,13 @@
 import Link from "next/link";
-import {
-  acknowledgeFigureRiskAction,
-  deleteFigureVariantAction,
-  revokeFigureRiskAction,
-  saveFigureSpecAction,
-  saveFigureVariantAction,
-} from "@/app/actions/figures";
-import { VerificationBadge } from "@/components/badges";
+import { deleteFigureVariantAction, saveFigureSpecAction, saveFigureVariantAction } from "@/app/actions/figures";
 import { CopyButton } from "@/components/design/copy-button";
 import { ActionForm } from "@/components/settings-forms";
-import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Notice, Select, Textarea } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Notice, Select } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
-  DESIGN_ORIGIN_LABELS,
-  DESIGN_ORIGINS,
   DISCOUNT_GUIDANCE_URL,
   FINISH_LABELS,
   FIGURE_FINISHES,
-  IP_CATEGORIES,
-  IP_CATEGORY_LABELS,
-  PHOTO_KIND_LABELS,
-  PHOTO_KINDS,
   PRINT_MATERIAL_LABELS,
   computeFigureUnitCost,
   expectedMaterial,
@@ -35,164 +22,52 @@ type Data = Awaited<ReturnType<typeof figureReadiness>>;
 const usd = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toLocaleString("en-US", { style: "currency", currency: "USD" }));
 const val = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
 
-// ───────────────────────────── Kimlik & uygunluk ─────────────────────────────
+// ───────────────────────────── Figür bilgisi ─────────────────────────────
 
 export function FigureIdentityTab({ productId, data }: { productId: string; data: Data }) {
   const s = data.spec;
-  const compliance = data.readiness.compliance;
-  const blocking = compliance.some((i) => i.severity === "BLOCK");
   return (
-    <div className="grid gap-6 xl:grid-cols-3">
-      <Card className="xl:col-span-2">
-        <CardHeader
-          title="Figür kimliği"
-          description="Tasarım kaynağı, lisans ve fikri mülkiyet durumu. İlan taslağı ve Etsy uygunluk kontrolü bu bilgilere dayanır."
-        />
-        <div className="p-5">
-          <ActionForm action={saveFigureSpecAction.bind(null, productId)} resetOnSuccess={false}>
-            <Field label="Karakter adı (EN)" htmlFor="characterName">
-              <Input id="characterName" name="characterName" defaultValue={s?.characterName ?? ""} placeholder="Apollo" />
-            </Field>
-            <Field label="Mağaza bölümü" htmlFor="shopSection" hint="Etsy shop section, ör. Mythology & History">
-              <Input id="shopSection" name="shopSection" defaultValue={s?.shopSection ?? ""} />
-            </Field>
-            <Field label="Tasarım kaynağı" htmlFor="designOrigin">
-              <Select id="designOrigin" name="designOrigin" defaultValue={s?.designOrigin ?? "UNKNOWN"}>
-                {DESIGN_ORIGINS.map((o) => (
-                  <option key={o} value={o}>
-                    {DESIGN_ORIGIN_LABELS[o]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Model tasarımcısı" htmlFor="designerName" hint="İlandaki “Design credit” satırında kullanılır.">
-              <Input id="designerName" name="designerName" defaultValue={s?.designerName ?? ""} placeholder="CarlosE" />
-            </Field>
-            <Field label="Lisans adı" htmlFor="licenseName" hint="ör. Patreon merchant tier, MyMiniFactory commercial">
-              <Input id="licenseName" name="licenseName" defaultValue={s?.licenseName ?? ""} />
-            </Field>
-            <Field label="Lisans bağlantısı" htmlFor="licenseUrl">
-              <Input id="licenseUrl" name="licenseUrl" type="url" defaultValue={s?.licenseUrl ?? ""} placeholder="https://…" />
-            </Field>
-            <Field label="Lisans doğrulaması" htmlFor="licenseVerification" hint="Fiziksel satış ve (varsa) boyalı satışı kapsadığını okuduysanız “Doğrulandı”.">
-              <Select id="licenseVerification" name="licenseVerification" defaultValue={s?.licenseVerification ?? "UNVERIFIED"}>
-                <option value="UNVERIFIED">Doğrulanmadı</option>
-                <option value="PENDING_PARTNER">Tasarımcı onayı bekliyor</option>
-                <option value="VERIFIED">Doğrulandı</option>
-              </Select>
-            </Field>
-            <Field label="Karakterin fikri mülkiyeti" htmlFor="ipCategory">
-              <Select id="ipCategory" name="ipCategory" defaultValue={s?.ipCategory ?? "UNKNOWN"}>
-                {IP_CATEGORIES.map((o) => (
-                  <option key={o} value={o}>
-                    {IP_CATEGORY_LABELS[o]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Seri / marka" htmlFor="franchise" hint="Yalnızca lisanslıysa başlık ve etiketlere girer.">
-              <Input id="franchise" name="franchise" defaultValue={s?.franchise ?? ""} />
-            </Field>
-            <Field label="Hak sahibi" htmlFor="ipHolder">
-              <Input id="ipHolder" name="ipHolder" defaultValue={s?.ipHolder ?? ""} />
-            </Field>
-            <Field label="Ürün görselleri" htmlFor="photoKind">
-              <Select id="photoKind" name="photoKind" defaultValue={s?.photoKind ?? "NONE"}>
-                {PHOTO_KINDS.map((o) => (
-                  <option key={o} value={o}>
-                    {PHOTO_KIND_LABELS[o]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Parça sayısı" htmlFor="partCount">
-              <Input id="partCount" name="partCount" type="number" min="1" max="200" defaultValue={val(s?.partCount)} />
-            </Field>
-            <fieldset className="md:col-span-2">
-              <legend className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Sunulan bitişler</legend>
-              <div className="flex flex-wrap gap-4 text-sm">
-                {FIGURE_FINISHES.map((f) => (
-                  <label key={f} className="flex items-center gap-2">
-                    <input type="checkbox" name="finishes" value={f} defaultChecked={s ? s.finishes.includes(f) : true} /> {FINISH_LABELS[f]}
-                  </label>
-                ))}
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" name="requiresAssembly" defaultChecked={s?.requiresAssembly ?? false} /> Montaj gerekir
+    <Card className="max-w-4xl">
+      <CardHeader
+        title="Figür bilgisi"
+        description="İlan taslağı ve rakip araştırması bu bilgilere dayanır. Lisans bilgisi istenmez."
+      />
+      <div className="p-5">
+        <ActionForm action={saveFigureSpecAction.bind(null, productId)} resetOnSuccess={false}>
+          <Field label="Karakter adı (EN)" htmlFor="characterName">
+            <Input id="characterName" name="characterName" defaultValue={s?.characterName ?? ""} placeholder="Apollo" />
+          </Field>
+          <Field label="Seri / oyun" htmlFor="franchise" hint="Rakip araştırmasında kullanılır; Etsy marka kuralı nedeniyle başlık ve etiketlere eklenmez.">
+            <Input id="franchise" name="franchise" defaultValue={s?.franchise ?? ""} />
+          </Field>
+          <Field label="Mağaza bölümü" htmlFor="shopSection" hint="Etsy shop section, ör. Mythology & History">
+            <Input id="shopSection" name="shopSection" defaultValue={s?.shopSection ?? ""} />
+          </Field>
+          <Field label="Model tasarımcısı (isteğe bağlı)" htmlFor="designerName" hint="Doluysa ilanda “3D model designed by …” satırı eklenir.">
+            <Input id="designerName" name="designerName" defaultValue={s?.designerName ?? ""} />
+          </Field>
+          <Field label="Parça sayısı" htmlFor="partCount">
+            <Input id="partCount" name="partCount" type="number" min="1" max="200" defaultValue={val(s?.partCount)} />
+          </Field>
+          <fieldset className="md:col-span-2">
+            <legend className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Sunulan bitişler</legend>
+            <div className="flex flex-wrap gap-4 text-sm">
+              {FIGURE_FINISHES.map((f) => (
+                <label key={f} className="flex items-center gap-2">
+                  <input type="checkbox" name="finishes" value={f} defaultChecked={s ? s.finishes.includes(f) : true} /> {FINISH_LABELS[f]}
                 </label>
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" name="matureContent" defaultChecked={s?.matureContent ?? false} /> Yetişkin temalı içerik
-                </label>
-              </div>
-            </fieldset>
-          </ActionForm>
-          {s && (
-            <p className="mt-3 flex items-center gap-2 text-xs text-muted">
-              Lisans: <VerificationBadge status={s.licenseVerification} />
-              {s.licenseVerifiedAt && <span>{new Date(s.licenseVerifiedAt).toLocaleDateString("tr-TR")}</span>}
-            </p>
-          )}
-        </div>
-      </Card>
-
-      <div className="space-y-6">
-        <Card data-testid="figure-compliance">
-          <CardHeader title="Etsy uygunluğu" description="Etsy kurallarına göre otomatik kontrol; hukuki tavsiye değildir." />
-          {!s ? (
-            <EmptyState title="Önce figür kimliğini kaydedin" />
-          ) : compliance.length === 0 ? (
-            <div className="p-5">
-              <Badge tone="green">Engelleyici sorun yok</Badge>
-            </div>
-          ) : (
-            <ul className="divide-y divide-line text-sm">
-              {compliance.map((i) => (
-                <li key={`${i.key}-${i.message}`} className="px-5 py-3">
-                  <Badge tone={i.severity === "BLOCK" ? "burgundy" : i.severity === "WARN" ? "amber" : "neutral"}>
-                    {i.severity === "BLOCK" ? "Engelliyor" : i.acknowledged ? "Risk kabul edildi" : i.severity === "WARN" ? "Uyarı" : "Bilgi"}
-                  </Badge>
-                  <p className="mt-1">{i.message}</p>
-                  {i.source && (
-                    <a className="text-xs text-teal underline" href={i.source} target="_blank" rel="noreferrer">
-                      Kaynak
-                    </a>
-                  )}
-                </li>
               ))}
-            </ul>
-          )}
-        </Card>
-        {s && (blocking || s.riskAcknowledgedAt) && (
-          <Card>
-            <CardHeader title="Risk kabulü" description="Engelleyici bir sorunla yine de yayına hazırlamak isterseniz kararınızı gerekçesiyle kaydedin." />
-            <div className="p-5 text-sm">
-              {s.riskAcknowledgedAt ? (
-                <div className="space-y-2">
-                  <p>
-                    {s.riskAcknowledgedBy} · {new Date(s.riskAcknowledgedAt).toLocaleString("tr-TR")}
-                  </p>
-                  <p className="text-muted">{s.riskNote}</p>
-                  <form action={revokeFigureRiskAction.bind(null, productId)}>
-                    <Button variant="ghost" className="text-xs text-burgundy">
-                      Kabulü geri al
-                    </Button>
-                  </form>
-                </div>
-              ) : (
-                <ActionForm action={acknowledgeFigureRiskAction.bind(null, productId)} className="grid gap-3" submitLabel="Riski kabul et" variant="secondary">
-                  <Field label="Gerekçe" htmlFor="riskNote">
-                    <Textarea id="riskNote" name="riskNote" rows={3} required minLength={10} />
-                  </Field>
-                  <label className="flex items-start gap-2">
-                    <input type="checkbox" name="confirm" className="mt-1" />
-                    <span>Bu ürünün Etsy kurallarına takılabileceğini ve ilanın kaldırılabileceğini biliyorum.</span>
-                  </label>
-                </ActionForm>
-              )}
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name="requiresAssembly" defaultChecked={s?.requiresAssembly ?? false} /> Montaj gerekir
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name="matureContent" defaultChecked={s?.matureContent ?? false} /> Yetişkin temalı içerik
+              </label>
             </div>
-          </Card>
-        )}
+          </fieldset>
+        </ActionForm>
       </div>
-    </div>
+    </Card>
   );
 }
 

@@ -3,7 +3,6 @@ import { DEFAULT_FEE_SCHEDULE } from "@/lib/domain/defaults";
 import {
   DEFAULT_FIGURE_SETTINGS,
   buildFigureListingDraft,
-  checkFigureCompliance,
   checkFigureReadiness,
   computeFigureUnitCost,
   expectedMaterial,
@@ -153,31 +152,6 @@ describe("Figür fiyatlandırma", () => {
   });
 });
 
-describe("Etsy uygunluğu", () => {
-  it("orijinal, kamu malı, gerçek fotoğraflı figürde engel yok", () => {
-    expect(checkFigureCompliance(spec()).filter((i) => i.severity === "BLOCK")).toEqual([]);
-  });
-
-  it("lisanslı STL, doğrulanmamış lisans, fan art ve render engeller", () => {
-    const issues = checkFigureCompliance(
-      spec({ designOrigin: "LICENSED_STL", ipCategory: "THIRD_PARTY_IP", ipHolder: "Nintendo", photoKind: "RENDER_ONLY", designerName: "CarlosE" }),
-    );
-    expect(issues.filter((i) => i.severity === "BLOCK").map((i) => i.key).sort()).toEqual(["ip", "license", "origin", "photo"]);
-    expect(issues.find((i) => i.key === "origin")!.source).toBe("https://www.etsy.com/legal/creativity");
-  });
-
-  it("risk kabulü BLOCK'u WARN'a düşürür ve işaretler", () => {
-    const issues = checkFigureCompliance(spec({ ipCategory: "THIRD_PARTY_IP", riskAcknowledgedAt: "2026-12-04T00:00:00Z" }));
-    expect(issues.every((i) => i.severity !== "BLOCK")).toBe(true);
-    expect(issues.find((i) => i.key === "ip")!.acknowledged).toBe(true);
-  });
-
-  it("müşteri dosyası uyarı, belirtilmemiş kaynak engel", () => {
-    expect(checkFigureCompliance(spec({ designOrigin: "CUSTOMER_PROVIDED" })).find((i) => i.key === "origin")!.severity).toBe("WARN");
-    expect(checkFigureCompliance(spec({ designOrigin: "UNKNOWN" })).find((i) => i.key === "origin")!.severity).toBe("BLOCK");
-  });
-});
-
 describe("Figür ilan taslağı", () => {
   const sizes = [
     { label: "4 inch / 10.2 cm", heightIn: 4 },
@@ -221,7 +195,7 @@ describe("Figür ilan taslağı", () => {
 });
 
 describe("Figür yayına hazırlık", () => {
-  it("uygunluk, maliyet ve ilan birlikte kontrol edilir", () => {
+  it("lisans/IP bilgisi hazırlığı engellemez; maliyet ve ilan kontrol edilir", () => {
     const s = spec();
     const pricing = priceFigureVariants([{ variant: variant(), label: "8in", heightIn: 8 }], DEFAULT_FEE_SCHEDULE, { minMarginPct: 25, targetMarginPct: 40 }, RATES);
     const listing = buildFigureListingDraft({
@@ -233,9 +207,15 @@ describe("Figür yayına hazırlık", () => {
     });
     const ok = checkFigureReadiness({ spec: s, pricing, sizes: [{ label: "8 inch", verification: "VERIFIED" }], listing });
     expect(ok.ready).toBe(true);
-    const blocked = checkFigureReadiness({ spec: spec({ photoKind: "RENDER_ONLY" }), pricing, sizes: [{ label: "8 inch", verification: "VERIFIED" }], listing });
-    expect(blocked.ready).toBe(false);
-    expect(blocked.checks.find((c) => c.key === "compliance")!.passed).toBe(false);
+    const noRights = checkFigureReadiness({
+      spec: spec({ designOrigin: "UNKNOWN", licenseVerification: "UNVERIFIED", ipCategory: "THIRD_PARTY_IP", photoKind: "RENDER_ONLY" }),
+      pricing,
+      sizes: [{ label: "8 inch", verification: "VERIFIED" }],
+      listing,
+    });
+    expect(noRights.ready).toBe(true);
+    expect(noRights.checks.map((c) => c.key)).not.toContain("compliance");
+    expect(checkFigureReadiness({ spec: s, pricing: [], sizes: [{ label: "8 inch", verification: "VERIFIED" }], listing }).ready).toBe(false);
     expect(checkFigureReadiness({ spec: null, pricing: [], sizes: [], listing: null }).ready).toBe(false);
   });
 });

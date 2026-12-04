@@ -5,9 +5,9 @@
  * Kurallar:
  * - Eksik girdi 0 sayılmaz: bir oran veya süre eksikse birim maliyet `null` olur
  *   ve hangi girdinin eksik olduğu söylenir.
- * - Uygunluk kontrolleri Etsy'nin yayımlanmış kurallarına dayanır; hukuki tavsiye
- *   değildir. BLOCK seviyesindeki bir sorun, kullanıcı riski açıkça kabul
- *   etmedikçe READY_TO_PUBLISH geçişini engeller.
+ * - Lisans / fikri mülkiyet bilgisi istenmez ve yayına hazırlığı engellemez
+ *   (Enes, 4 Ara 2026). Figür hattı yalnızca ilan, fiyat ve rakip araştırmasını
+ *   destekler. Eski şemadaki lisans/IP sütunları dokunulmadan durur.
  */
 import { validateTags, validateTitle } from "./etsy-validation";
 import { recommendPrice, type PriceRecommendation, type RecommendationOptions } from "./pricing";
@@ -277,86 +277,6 @@ export function saleWarnings(s: FigureShopSettings, today = new Date()): string[
   return out;
 }
 
-// ───────────────────────────── Etsy uygunluğu ─────────────────────────────
-
-/** Etsy Creativity Standards (son güncelleme 10 Haz 2025). */
-export const ETSY_CREATIVITY_URL = "https://www.etsy.com/legal/creativity";
-export const ETSY_IP_URL = "https://www.etsy.com/legal/ip";
-
-export type ComplianceSeverity = "BLOCK" | "WARN" | "INFO";
-export interface ComplianceIssue {
-  key: string;
-  severity: ComplianceSeverity;
-  /** Riski kullanıcı kabul ettiği için BLOCK → WARN düşürüldü. */
-  acknowledged: boolean;
-  message: string;
-  source: string | null;
-}
-
-export function checkFigureCompliance(
-  spec: Pick<
-    FigureSpec,
-    "designOrigin" | "licenseVerification" | "licenseUrl" | "designerName" | "ipCategory" | "ipHolder" | "photoKind" | "matureContent" | "riskAcknowledgedAt"
-  >,
-): ComplianceIssue[] {
-  const raw: Omit<ComplianceIssue, "acknowledged">[] = [];
-  const o = spec.designOrigin;
-  if (o === "UNKNOWN")
-    raw.push({ key: "origin", severity: "BLOCK", message: "Tasarım kaynağı belirtilmedi (kendi modeliniz mi, lisanslı STL mi?).", source: ETSY_CREATIVITY_URL });
-  if (o === "LICENSED_STL" || o === "COMMISSIONED")
-    raw.push({
-      key: "origin",
-      severity: "BLOCK",
-      message:
-        "Etsy'nin Creativity Standards kuralına göre 3D yazıcıyla üretilen ürünler satıcının kendi orijinal tasarımına dayanmalı. Başka bir tasarımcının modelini basmak, ticari lisansınız olsa bile bu kurala takılabilir.",
-      source: ETSY_CREATIVITY_URL,
-    });
-  if (o === "CUSTOMER_PROVIDED")
-    raw.push({
-      key: "origin",
-      severity: "WARN",
-      message: "Müşteri dosyasıyla kişiye özel üretim: dosyanın/karakterin haklarının müşteride olduğundan emin olun.",
-      source: ETSY_IP_URL,
-    });
-  if (o === "LICENSED_STL" && spec.licenseVerification !== "VERIFIED")
-    raw.push({
-      key: "license",
-      severity: "BLOCK",
-      message: `Ticari baskı lisansı doğrulanmadı${spec.designerName ? ` (${spec.designerName})` : ""}. Lisans bağlantısını ve kapsamını (fiziksel satış, boyalı satış) kaydedin.`,
-      source: spec.licenseUrl,
-    });
-  if (spec.ipCategory === "THIRD_PARTY_IP")
-    raw.push({
-      key: "ip",
-      severity: "BLOCK",
-      message: `Başkasına ait karakter/marka${spec.ipHolder ? ` (${spec.ipHolder})` : ""}: hak sahibinin izni yoksa Etsy fikri mülkiyet bildirimiyle ilanı kaldırabilir; tekrarlayan bildirimler mağazayı riske atar.`,
-      source: ETSY_IP_URL,
-    });
-  if (spec.ipCategory === "UNKNOWN")
-    raw.push({ key: "ip", severity: "WARN", message: "Karakterin fikri mülkiyet durumu belirtilmedi.", source: ETSY_IP_URL });
-  if (spec.photoKind !== "REAL_PHOTO")
-    raw.push({
-      key: "photo",
-      severity: "BLOCK",
-      message: "Satıcının ürettiği ürünlerde ilan, bitmiş ürünün orijinal fotoğraf/videosunu kullanmalı; yalnızca render yeterli değil.",
-      source: ETSY_CREATIVITY_URL,
-    });
-  if (spec.matureContent)
-    raw.push({
-      key: "mature",
-      severity: "INFO",
-      message: "Yetişkin temalı içerik: Etsy'nin yetişkin içerik kurallarına göre etiketleyin; arama ve reklam görünürlüğü sınırlı olabilir.",
-      source: null,
-    });
-
-  const ack = Boolean(spec.riskAcknowledgedAt);
-  return raw.map((i) =>
-    i.severity === "BLOCK" && ack ? { ...i, severity: "WARN" as const, acknowledged: true } : { ...i, acknowledged: false },
-  );
-}
-
-export const hasBlockingIssue = (issues: ComplianceIssue[]) => issues.some((i) => i.severity === "BLOCK");
-
 // ───────────────────────────── İlan taslağı (US English) ─────────────────────────────
 
 export interface FigureListingDraft {
@@ -497,8 +417,8 @@ export function buildFigureListingDraft(ctx: ListingContext): FigureListingDraft
   if (tagv.unusedSlots) problems.push(`${tagv.unusedSlots} etiket hakkı boş; birincil keyword ve tasarım stili girerek doldurabilirsiniz.`);
   const claims = findUnverifiedClaims(`${title}\n${description}`, []);
   if (claims.length) problems.push(`Doğrulanmamış iddialar: ${claims.join(", ")}`);
-  if (spec.ipCategory === "THIRD_PARTY_IP" && spec.franchise)
-    problems.push(`“${spec.franchise}” markası lisans olmadığı için başlık ve etiketlere eklenmedi.`);
+  if (spec.franchise && !brandAllowed)
+    problems.push(`“${spec.franchise}” seri/marka adı başlık ve etiketlere eklenmedi (Etsy marka kuralı); rakip araştırmasında kullanılır.`);
   if (!sizes.length) problems.push("Aktif varyasyon yok: boy listesi boş.");
 
   return { title, tags, description, materials, problems };
@@ -515,20 +435,12 @@ export interface FigureReadinessInput {
 
 /** READY_TO_PUBLISH geçişi için figür kontrolleri (duvar kâğıdı kontrollerinin karşılığı). */
 export function checkFigureReadiness(input: FigureReadinessInput) {
-  const compliance = input.spec ? checkFigureCompliance(input.spec) : [];
-  const blocking = compliance.filter((i) => i.severity === "BLOCK");
   const unverifiedSizes = input.sizes.filter((s) => s.verification !== "VERIFIED").map((s) => s.label);
   const pricingProblems = input.pricing.filter((r) => r.status !== "OK").map((r) => r.label);
   const listingOk =
     input.listing !== null && validateTitle(input.listing.title).valid && validateTags(input.listing.tags).valid && input.listing.tags.length > 0;
   const checks = [
-    { key: "spec", label: "Figür kimliği (tasarım kaynağı, lisans, IP) girildi", passed: input.spec !== null },
-    {
-      key: "compliance",
-      label: "Etsy uygunluğu: engelleyici sorun yok",
-      passed: input.spec !== null && blocking.length === 0,
-      detail: blocking.length ? blocking.map((b) => b.message).join(" | ") : undefined,
-    },
+    { key: "spec", label: "Figür bilgisi (karakter, bitişler) girildi", passed: input.spec !== null },
     {
       key: "variants",
       label: "En az bir aktif varyasyon",
@@ -548,5 +460,5 @@ export function checkFigureReadiness(input: FigureReadinessInput) {
     },
     { key: "listing", label: "İlan başlığı ve etiketleri Etsy kurallarına uygun", passed: listingOk },
   ];
-  return { ready: checks.every((c) => c.passed), checks, compliance };
+  return { ready: checks.every((c) => c.passed), checks };
 }

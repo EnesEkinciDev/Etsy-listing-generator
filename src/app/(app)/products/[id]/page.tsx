@@ -15,10 +15,10 @@ import { getActiveShop } from "@/lib/data/shops";
 import { isFigureType, productTypesFor } from "@/lib/domain/shops";
 import { figureReadiness } from "@/lib/services/figures";
 
-/** 3D figür ürünleri: desen/mockup/baskı QC yerine kimlik-uygunluk, boy × bitiş maliyeti ve ilan taslağı. */
+/** 3D figür ürünleri: desen/mockup/baskı QC yerine figür bilgisi, boy × bitiş maliyeti ve ilan taslağı. */
 const FIGURE_TABS = [
   ["overview", "Genel", 1],
-  ["figure", "Kimlik & uygunluk", 1],
+  ["figure", "Figür bilgisi", 1],
   ["variants", "Varyasyonlar", 1],
   ["pricing", "Fiyat", 1],
   ["listing", "İlan", 1],
