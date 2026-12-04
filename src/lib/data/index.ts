@@ -38,9 +38,10 @@ export const getRepository = cache(async (): Promise<Repository> => {
   return repo;
 });
 
-export const getStorage = cache(async (): Promise<StorageAdapter> => {
+/** `artwork`: kaynak/baskı dosyaları; `mockups`: oda görselleri ve mockup çıktıları. */
+export const getStorage = cache(async (bucket: "artwork" | "mockups" = "artwork"): Promise<StorageAdapter> => {
   const repo = await getRepository();
-  if (repo instanceof SupabaseRepository) return new SupabaseStorage(await createSupabaseServerClient(), repo.workspaceId);
+  if (repo instanceof SupabaseRepository) return new SupabaseStorage(await createSupabaseServerClient(), repo.workspaceId, bucket);
   return new LocalStorage(path.resolve(env().DATA_DIR, "storage"));
 });
 

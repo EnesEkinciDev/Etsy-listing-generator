@@ -139,7 +139,13 @@ export async function changeStatusAction(id: string, _: ActionState, formData: F
   if (!product) return { error: "Ürün bulunamadı." };
 
   if (status === "READY_TO_PUBLISH") {
-    const [variants, materials, sizes, artwork] = await Promise.all([repo.listVariants(id), repo.listMaterials(), repo.listSizes(), repo.listArtwork(id)]);
+    const [variants, materials, sizes, artwork, mockups] = await Promise.all([
+      repo.listVariants(id),
+      repo.listMaterials(),
+      repo.listSizes(),
+      repo.listArtwork(id),
+      repo.list("mockupAssets", { where: { productId: id, status: "APPROVED" }, limit: 100 }),
+    ]);
     const usedMaterials = materials.filter((m) => variants.some((v) => v.materialId === m.id));
     const usedSizes = sizes.filter((s) => variants.some((v) => v.sizeId === s.id));
     const result = checkReadyToPublish({
@@ -147,8 +153,9 @@ export async function changeStatusAction(id: string, _: ActionState, formData: F
       productTypeVerified: true,
       sizes: usedSizes,
       materials: usedMaterials,
+      // Güncel tasarım versiyonu için görsel kontrolden geçmiş 4:3 hero mockup şart
+      requiredMockupsChecked: mockups.some((m) => m.role === "HERO" && m.format === "LANDSCAPE_4_3" && m.designVersion === product.designVersion),
       // Aşağıdaki modüller sonraki fazlarda gelir; o zamana kadar kontrol geçemez.
-      requiredMockupsChecked: false,
       seoValidated: false,
       variantsValidated: variants.length > 0 && variants.every((v) => v.price !== null && v.productionCost !== null),
       pricingChecked: product.status === "PRICING_VALIDATED",

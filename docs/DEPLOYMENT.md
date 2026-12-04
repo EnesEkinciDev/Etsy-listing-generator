@@ -26,6 +26,7 @@ Fiyatlar 2026-12-04'te supabase.com/pricing ve vercel.com/docs/plans/pro sayfala
    3. `20261204000001_integration_secrets.sql`
    4. `20261204000002_fee_schedule_us.sql`
    5. `20261205000001_research_production.sql` (Faz 2/3: araştırma, fırsat, üretim kataloğu, QC kısıtları)
+   6. `20261207000001_mockup_engine.sql` (Faz 4: oda şablonları, mockup işleri/çıktıları, AI oda ve kaynak hash kısıtları)
 
    Mevcut bir projeyi güncellerken yalnızca henüz çalıştırılmamış dosyaları çalıştırın; yeni migration **kod production'a çıkmadan önce** uygulanmalıdır.
 

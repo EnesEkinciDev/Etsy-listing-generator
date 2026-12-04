@@ -334,6 +334,8 @@ export interface QcResult {
   id: string;
   productId: string | null;
   artworkAssetId: string | null;
+  /** Mockup QC satırlarında dolu (check_type = MOCKUP). */
+  mockupAssetId?: string | null;
   checkType: QcCheckType;
   checkName: string;
   /** null = otomatik karar verilemez, görsel kontrol gerekir. */

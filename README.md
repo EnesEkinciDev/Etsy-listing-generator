@@ -42,11 +42,11 @@ Supabase değişkenleri tanımlıysa uygulama otomatik olarak Supabase moduna ge
 ## Testler
 
 ```bash
-npm test            # 99 birim + migration testi
+npm test            # 117 birim + migration testi
 npm run typecheck && npm run lint && npm run build
 ```
 
-Uçtan uca duman testi (20 kontrol) çalışan bir sunucuya karşı koşar ve global Playwright kullanır:
+Uçtan uca duman testi (64 kontrol) çalışan bir sunucuya karşı koşar ve global Playwright kullanır:
 
 ```bash
 npm run build

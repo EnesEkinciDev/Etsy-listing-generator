@@ -24,13 +24,13 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 | 5 | Her varyasyon ayrı fiyatlandırılıyor | ✓ | `pricing.test.ts`, e2e fiyat sekmesi |
 | 6 | Negatif katkı kârı tespit ediliyor | ✓ | pricing testi + e2e |
 | 7 | Orijinal artwork değiştirilmiyor | ✓ | DB tetikleyici testi, storage testi, e2e SHA-256 |
-| 8 | Seamless repeat doğru döşeniyor | ✓ önizleme + seam analizi (mockup Faz 4) | `seam-and-qc.test.ts`, e2e 2×2/3×3 |
-| 9 | Mural esnetilmiyor | Kısmen (oran kontrolü) | `print-resolution` testi; compositing Faz 4 |
-| 10 | Perspective transform doğru | Faz 4 | — |
-| 11 | Wall mask dışına desen taşmıyor | Faz 4 | — |
-| 12 | Mobilya önüne desen uygulanmıyor | Faz 4 | — |
+| 8 | Seamless repeat doğru döşeniyor | ✓ önizleme, seam analizi, mockup döşeme (straight/half-drop/brick) | `seam-and-qc.test.ts`, `mockup.test.ts`, e2e |
+| 9 | Mural esnetilmiyor | ✓ oran uyuşmazsa render reddedilir, eksik alan üretilmez | `mockup.test.ts` |
+| 10 | Perspective transform doğru | ✓ homografi + ters perspektif sadakat testi | `mockup.test.ts`, e2e |
+| 11 | Wall mask dışına desen taşmıyor | ✓ maske rasterleştirme + EDGE_LEAKAGE kontrolü | `mockup.test.ts` |
+| 12 | Mobilya önüne desen uygulanmıyor | ✓ occlusion poligonları | `mockup.test.ts`, e2e |
 | 13 | Fiziksel ölçek doğru hesaplanıyor | ✓ DPI/piksel | `print-resolution` testi |
-| 14 | Mockup export boyutları doğru | Faz 4 | — |
+| 14 | Mockup export boyutları doğru | ✓ 3200×2400 ve 2000×2000 sRGB JPEG | `mockup.test.ts`, e2e |
 | 15 | API hatalarında kullanıcı bilgilendiriliyor | Kısmen | Form hata durumları; anahtarsız entegrasyonlar “Anahtar girilmedi” gösterir |
 | 16 | Failed job yeniden çalıştırılabiliyor | Şema hazır | `automation_jobs.attempts/max_attempts`; Faz 8 |
 | 17 | İzinsiz ilan yayımlanmıyor | ✓ | e2e onay kontrolü; API yayın yolu yok |
@@ -108,7 +108,7 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 - Printseekers API bağlantısı yok; katalog boşken QC minimum DPI için **150 DPI varsayımı** kullanır ve bunu “VARSAYIM” olarak gösterir; bu durumda PRINT_APPROVED verilmez.
 - Prompt motoru yapay zekâ kullanmaz; Claude ile iyileştirme ve görsel üretim sağlayıcısı henüz bağlı değil (anahtar girildiğinde eklenecek).
 - Seam skoru piksel bazlıdır; yazı/filigran/bozuk motif/AI artefaktı otomatik tespit edilmez (görsel kontrol zorunlu).
-- Mural için crop preview, safe-area ve panel kesim çizgisi görselleştirmesi Faz 4 (Mockup) ile gelecek.
+- Mural için crop preview Faz 4'te mockup editörüne eklendi; baskı dosyası üzerinde safe-area/panel kesim görselleştirmesi hâlâ yok.
 - XLSX içe aktarma yok (CSV olarak kaydedip yükleyin). Supabase listeleri sayfa başına 1000 kayıtla sınırlı.
 - Vercel ~4.5 MB istek sınırı büyük artwork yüklemelerini engeller (doğrudan Storage yüklemesi sonraki adım).
 
@@ -116,3 +116,27 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 1. `20261205000001_research_production.sql` migration'ının canlı Supabase'de çalıştırılması (merge'den önce).
 2. Printseekers teklif/dokümanından ürün tipi bazında minimum DPI, renk profili, maliyet ve süreler.
 3. Kullanılan araştırma araçlarının (eRank/Alura/EverBee) CSV dışa aktarımları.
+
+## Faz 4 (Mockup motoru) raporu — 2026-12-04
+
+### Tamamlanan özellikler
+- **Oda şablonları** (`/mockup-studio`): boş oda görseli yükleme (yönü düzeltilmiş sRGB JPEG, SHA-256), sahne (spec §16 kütüphanesi, 15 sahne), kaynak türü (AI / gerçek / lisanslı; DB kısıtıyla tutarlı), duvar ölçüsü + “tahmini” işareti, ürün başına kullanım sayısı.
+- **Şablon editörü** (`/mockup-studio/templates/[id]`): dört köşe duvar düzlemi (sürüklenebilir), isteğe bağlı duvar poligonu, mobilya (occlusion) maskeleri, perspektif raporu, 12 in kalibrasyon ızgarası önizlemesi.
+- **Aşama 1 prompt'u**: ürüne göre stil profili ve sahne önerisi, ürün başına değişen stil öğeleri, yalnızca boş duvar isteyen İngilizce prompt + negative prompt (desen tarif edilmez).
+- **Aşama 2 compositing** (`/mockup-studio/[productId]`): homografi ile perspektif, orijinal karonun fiziksel ölçekte birebir döşenmesi (straight/half-drop/brick), mural için esnetmesiz kırpma (oran uyuşmazsa reddedilir, eksik alan üretilmez), ayrı ışık katmanı, ölçek/offset/ışık/kırpma ayarları, panel çizgileri (yalnızca önizleme), önce/sonra ve kaynak karşılaştırması. Tarayıcı önizlemesi ve sunucu export'u aynı saf çekirdeği (`src/lib/domain/mockup.ts`) kullanır.
+- **Export**: 4:3 3200×2400 ve 1:1 2000×2000, sRGB ICC gömülü JPEG q92 4:4:4. Her çıktı kaynak SHA-256, şablon anlık görüntüsü ve render parametreleriyle kaydedilir.
+- **Mockup QC** (spec §17): ters perspektif kaynak sadakati (ışık katmanı çıkarılarak), renk kayması, tekrar/fiziksel ölçek (yaklaşık ölçek nedenleriyle), mural kapsaması, perspektif, duvar kadraj payı (hero %60–75), mobilya maskesi, kenar taşması, küçük önizleme görünürlüğü, çıktı çözünürlüğü, sıkıştırma/ICC, AI oda bildirimi, zorunlu görsel kontrol listesi. Kritik sorun → `QC_FAILED` (taslak, export engelli). Onay görsel kontrol listesinin tamamını ister. “Yayına hazır” kapısı artık güncel versiyon için onaylı 4:3 hero mockup arar.
+
+### Test edilenler
+- 117 birim + PGlite migration testi (yeni: `mockup.test.ts` 17 test, migration kısıt testi); Playwright duman testi 64/64 (yeni akış: oda prompt'u → oda yükleme → köşe + mobilya maskesi → önizleme → 3200×2400 render → QC → export → görsel kontrol → kare export → orijinal hash değişmedi).
+
+### Bilinen sınırlamalar / varsayımlar
+- Görsel üretim sağlayıcısı yok: boş oda görselini sistem üretmez; prompt'la üretilen veya kendi çekilen oda yüklenir.
+- Otomatik duvar algılama yok; köşeler ve maskeler elle çizilir.
+- Render istek içinde çalışır (~2–5 sn); arka plan kuyruğu Faz 8.
+- Sadakat metriği piksel bazlıdır; ışık/oda gerçekçiliği görsel kontrol ister.
+- Panel genişliği marka çalışma hedefinden (28 in, doğrulanmamış) gelir; ürüne özel tekrar ölçüsü yoksa çalışma hedefi kullanılır ve mockup “yaklaşık ölçek” işaretlenir.
+
+### Gereken kullanıcı girdileri
+1. `20261207000001_mockup_engine.sql` migration'ının canlı Supabase'de çalıştırılması (merge'den önce).
+2. Her sahne için boş oda görselleri ve mümkünse gerçek duvar ölçüleri.
