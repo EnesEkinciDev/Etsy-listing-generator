@@ -20,6 +20,7 @@ import type {
   ProductSize,
   ProductVariant,
 } from "@/lib/domain/types";
+import { DUPLICATE_MESSAGE, ENTITIES, uniqueViolation, type EntityMap, type EntityName, type EntityPatch, type EntityWhere, type NewEntity } from "./entities";
 import type { ProductCreate, ProductFilter, ProductUpdate, Repository } from "./repository";
 
 interface LocalDb {
@@ -36,6 +37,13 @@ interface LocalDb {
   orders: Order[];
   dailyMetrics: DailyShopMetric[];
   activity: ActivityLog[];
+  /** Faz 2+ varlıkları; eski dosyalarda yok olabilir. */
+  entities?: Partial<Record<EntityName, Record<string, unknown>[]>>;
+}
+
+function table(db: LocalDb, entity: EntityName) {
+  db.entities ??= {};
+  return (db.entities[entity] ??= []);
 }
 
 function freshDb(): LocalDb {
@@ -301,6 +309,72 @@ export class LocalRepository implements Repository {
         .slice(-(opts.limit ?? 50))
         .reverse(),
     );
+  }
+
+  list<K extends EntityName>(entity: K, opts: { where?: EntityWhere<K>; limit?: number } = {}) {
+    return this.read((db) => {
+      const def = ENTITIES[entity];
+      const where = Object.entries(opts.where ?? {});
+      const rows = table(db, entity)
+        .filter((r) => where.every(([k, v]) => (r[k] ?? null) === v))
+        .sort((a, b) => {
+          const x = a[def.sortField] as string | number;
+          const y = b[def.sortField] as string | number;
+          return x < y ? 1 : x > y ? -1 : 0;
+        });
+      return structuredClone(rows.slice(0, opts.limit ?? 5000)) as unknown as EntityMap[K][];
+    });
+  }
+  get<K extends EntityName>(entity: K, id: string) {
+    return this.read((db) => {
+      const row = table(db, entity).find((r) => r.id === id);
+      return row ? (structuredClone(row) as unknown as EntityMap[K]) : null;
+    });
+  }
+  insert<K extends EntityName>(entity: K, rows: NewEntity<K>[]) {
+    return this.mutate((db) => {
+      const def = ENTITIES[entity];
+      const t = table(db, entity);
+      const now = new Date().toISOString();
+      const created: Record<string, unknown>[] = [];
+      for (const r of rows) {
+        const row: Record<string, unknown> = { ...(r as Record<string, unknown>), id: randomUUID() };
+        if (def.hasCreatedAt) row.createdAt = now;
+        if (def.hasUpdatedAt) row.updatedAt = now;
+        for (const f of def.arrays) row[f] ??= [];
+        if (uniqueViolation(entity, [...t, ...created], row)) throw new Error(DUPLICATE_MESSAGE);
+        created.push(row);
+      }
+      t.push(...created);
+      return structuredClone(created) as unknown as EntityMap[K][];
+    });
+  }
+  update<K extends EntityName>(entity: K, id: string, patch: EntityPatch<K>) {
+    return this.mutate((db) => {
+      const t = table(db, entity);
+      const i = t.findIndex((r) => r.id === id);
+      if (i < 0) throw new Error("Kayıt bulunamadı.");
+      const clean = Object.fromEntries(Object.entries(patch as Record<string, unknown>).filter(([, v]) => v !== undefined));
+      const next: Record<string, unknown> = { ...t[i], ...clean, id };
+      if (ENTITIES[entity].hasUpdatedAt) next.updatedAt = new Date().toISOString();
+      if (uniqueViolation(entity, t, next, id)) throw new Error(DUPLICATE_MESSAGE);
+      t[i] = next;
+      return structuredClone(next) as unknown as EntityMap[K];
+    });
+  }
+  remove<K extends EntityName>(entity: K, id: string) {
+    return this.mutate((db) => {
+      const drop = (e: EntityName, ids: Set<string>) => {
+        if (ids.size === 0) return;
+        db.entities![e] = table(db, e).filter((r) => !ids.has(r.id as string));
+        for (const c of ENTITIES[e].children) {
+          const kids = table(db, c.entity).filter((r) => ids.has(r[c.fk] as string));
+          if (c.mode === "cascade") drop(c.entity, new Set(kids.map((k) => k.id as string)));
+          else for (const k of kids) k[c.fk] = null;
+        }
+      };
+      drop(entity, new Set([id]));
+    });
   }
 
   clearDemoData() {

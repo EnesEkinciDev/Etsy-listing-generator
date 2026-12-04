@@ -21,6 +21,7 @@ import type {
   ProductSize,
   ProductVariant,
 } from "@/lib/domain/types";
+import { DUPLICATE_MESSAGE, ENTITIES, entityToRow, rowToEntity, toSnake, type EntityName, type EntityPatch, type EntityWhere, type NewEntity } from "./entities";
 import type { ProductCreate, ProductFilter, ProductUpdate, Repository } from "./repository";
 
 type Row = Record<string, unknown>;
@@ -457,6 +458,39 @@ export class SupabaseRepository implements Repository {
       details: (r.details as Record<string, unknown>) ?? {},
       createdAt: r.created_at as string,
     }));
+  }
+
+  private entityCheck<T>(res: { data: unknown; error: { message: string; code?: string } | null }): T {
+    if (res.error?.code === "23505") throw new Error(DUPLICATE_MESSAGE);
+    return check<T>(res);
+  }
+  async list<K extends EntityName>(entity: K, opts: { where?: EntityWhere<K>; limit?: number } = {}) {
+    const def = ENTITIES[entity];
+    let q = this.sb.from(def.table).select("*").eq("workspace_id", this.ws);
+    for (const [k, v] of Object.entries(opts.where ?? {})) q = v === null ? q.is(toSnake(k), null) : q.eq(toSnake(k), v as string | number | boolean);
+    const rows = this.entityCheck<Row[]>(await q.order(toSnake(def.sortField), { ascending: false }).limit(opts.limit ?? 1000));
+    return rows.map((r) => rowToEntity(entity, r));
+  }
+  async get<K extends EntityName>(entity: K, id: string) {
+    const r = this.entityCheck<Row | null>(await this.sb.from(ENTITIES[entity].table).select("*").eq("workspace_id", this.ws).eq("id", id).maybeSingle());
+    return r ? rowToEntity(entity, r) : null;
+  }
+  async insert<K extends EntityName>(entity: K, rows: NewEntity<K>[]) {
+    if (rows.length === 0) return [];
+    const payload = rows.map((r) => ({ ...entityToRow(r as Record<string, unknown>), workspace_id: this.ws }));
+    const out = this.entityCheck<Row[]>(await this.sb.from(ENTITIES[entity].table).insert(payload).select("*"));
+    return out.map((r) => rowToEntity(entity, r));
+  }
+  async update<K extends EntityName>(entity: K, id: string, patch: EntityPatch<K>) {
+    const def = ENTITIES[entity];
+    const row = entityToRow(patch as Record<string, unknown>);
+    if (def.hasUpdatedAt) row.updated_at = new Date().toISOString();
+    const r = this.entityCheck<Row | null>(await this.sb.from(def.table).update(row).eq("workspace_id", this.ws).eq("id", id).select("*").maybeSingle());
+    if (!r) throw new Error("Kayıt bulunamadı.");
+    return rowToEntity(entity, r);
+  }
+  async remove<K extends EntityName>(entity: K, id: string) {
+    this.entityCheck(await this.sb.from(ENTITIES[entity].table).delete().eq("workspace_id", this.ws).eq("id", id));
   }
 
   async clearDemoData() {

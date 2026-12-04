@@ -54,7 +54,7 @@ export interface FactorInput {
   /** 0–1 arası: bu faktörün verisine ne kadar güvenildiği. Varsayılan 0.5. */
   confidence?: number;
   /** Kanıt kaynağı açıklaması (zorunlu değil ama önerilir). */
-  source?: string;
+  source?: string | null;
 }
 
 export type FactorInputs = Partial<Record<OpportunityFactor, FactorInput>>;
@@ -180,5 +180,16 @@ export function computeOpportunity(
     knownFactors: known,
     eligibleForAutoQueue: blockers.length === 0,
     blockers,
+  };
+}
+
+/** Marka ayarlarındaki ağırlık/eşikleri doğrular; geçersizse varsayılana döner. */
+export function resolveScoring(settings: { scoreWeights?: Record<string, number>; scoreThresholds?: ScoreThresholds }) {
+  const candidate = { ...DEFAULT_WEIGHTS, ...(settings.scoreWeights ?? {}) } as ScoreWeights;
+  const custom = Boolean(settings.scoreWeights) && validateWeights(candidate).length === 0;
+  return {
+    weights: custom ? candidate : DEFAULT_WEIGHTS,
+    thresholds: settings.scoreThresholds ?? DEFAULT_THRESHOLDS,
+    customWeights: custom,
   };
 }

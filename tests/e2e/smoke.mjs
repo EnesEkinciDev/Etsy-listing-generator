@@ -163,7 +163,7 @@ try {
 
   // Gizli anahtar sızıntısı
   let leaked = false;
-  for (const p of ["/", "/settings/integrations", "/products", "/pricing"]) {
+  for (const p of ["/", "/settings/integrations", "/products", "/pricing", "/intelligence", "/opportunities", "/design-studio", "/production"]) {
     const html = await (await page.request.get(`${BASE}${p}`)).text();
     if (SECRET && html.includes(SECRET)) leaked = true;
     for (const src of [...html.matchAll(/src="(\/_next\/static\/[^"]+\.js)"/g)].map((m) => m[1])) {
@@ -197,8 +197,8 @@ try {
 
   await page.goto(`${BASE}/intelligence`);
   const reqText = (await page.locator("main").textContent()) ?? "";
-  check("Anahtarı eksik modül hata vermeden 'Anahtar girilmedi' gösterir",
-    reqText.includes("Gerekli entegrasyonlar") && reqText.includes("Anahtar girilmedi") && reqText.includes("Kaydedildi (test edilmedi)"));
+  check("Anahtarı eksik entegrasyon hata vermeden 'Anahtar girilmedi' gösterir",
+    reqText.includes("Anahtar girilmedi") && reqText.includes("Kaydedildi (test edilmedi)"));
 
   await page.goto(`${BASE}/settings/integrations`);
   await page.getByRole("button", { name: "Etsy Open API v3 Keystring değerini sil" }).click();
@@ -206,6 +206,191 @@ try {
   check("Panelden girilen anahtar silinebilir", !readFileSync(path.join(DATA_DIR, "secrets.json"), "utf8").includes('"ETSY_API_KEY"'));
   await page.goto(`${BASE}/settings/production`);
   await shot("09-production-settings");
+
+  // ───────────── Faz 2: araştırma ─────────────
+  const submit = (name) => page.getByRole("button", { name, exact: true }).click();
+  const okText = (t) => page.getByText(t).first().waitFor({ timeout: 15_000 });
+
+  await page.goto(`${BASE}/intelligence`);
+  await page.fill("#ds-name", "eRank CSV");
+  await submit("Kaynak ekle");
+  await okText("Veri kaynağı eklendi.");
+  check("Veri kaynağı eklenir", (await page.locator('[data-source="eRank CSV"]').count()) === 1);
+
+  await page.goto(`${BASE}/intelligence/evidence`);
+  await page.fill("#ev-metric", "avg_monthly_searches");
+  await page.fill("#ev-value", "2400");
+  await page.fill("#ev-def", "eRank: Etsy aylık arama tahmini");
+  await page.fill("#ev-kw", "Dark Floral Wallpaper");
+  await page.selectOption("#isEstimate", "true");
+  await submit("Kanıtı kaydet");
+  await okText("Kanıt kaydedildi.");
+  const evCsv = path.join(tmp, "evidence.csv");
+  writeFileSync(evCsv, `collected_at,keyword,metric_name,metric_value,metric_text,metric_definition,is_estimate,confidence\n${today},moody wallpaper,competition,12000,,eRank competing listings,true,0.6\n${today},moody wallpaper,bestseller_badge,,present on 3 of top 10,manual count of page 1,false,80\n`);
+  await page.setInputFiles("#csv-evidence", evCsv);
+  await submit("İçe aktar");
+  await okText("2 kanıt satırı içe aktarıldı.");
+  const badCsv = path.join(tmp, "evidence-bad.csv");
+  writeFileSync(badCsv, `collected_at,metric_name,metric_value,metric_definition,is_estimate\n${today},x,10,def,true\nnot-a-date,y,abc,,maybe\n`);
+  await page.setInputFiles("#csv-evidence", badCsv);
+  await submit("İçe aktar");
+  await okText("hiçbir satır içe aktarılmadı");
+  await page.reload();
+  check("Kanıt: manuel + CSV kaydedilir, hatalı CSV hiç satır eklemez", (await page.locator("[data-evidence]").count()) === 3);
+  check("Kanıt tahmin/gerçek ayrımı ve keyword normalizasyonu", (await page.getByText("dark floral wallpaper").count()) >= 1 && (await page.getByText("Tahmin", { exact: true }).count()) >= 2);
+  await shot("10-evidence");
+
+  await page.goto(`${BASE}/intelligence/keywords`);
+  await page.fill("#kw-phrase", "Moody Botanical Wallpaper");
+  await page.selectOption("#kw-intent", "PURCHASE");
+  await submit("Ekle");
+  await okText("Anahtar kelime eklendi.");
+  await page.reload();
+  check("Keyword eklenir (küçük harfe çevrilir)", (await page.locator('[data-keyword="moody botanical wallpaper"]').count()) === 1);
+
+  await page.goto(`${BASE}/intelligence/competitors`);
+  await page.fill("#c-shop", "RoomBloomArt");
+  await page.check("input[name=isBenchmark]");
+  await submit("Rakibi ekle");
+  await okText("Rakip eklendi.");
+  const compCsv = path.join(tmp, "competitors.csv");
+  const d0 = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
+  writeFileSync(compCsv, `shop_name,segment,etsy_listing_id,title,observed_at,review_count,favorite_count,sample_price,full_size_price,estimated_sales,estimates_provider\nRoomBloomArt,POD,111222333,Dark peony wallpaper,${d0},100,1000,6.5,89,,\nRoomBloomArt,POD,111222333,Dark peony wallpaper,${today},130,1200,6.5,92,40,EverBee\nNewShop,EMERGING,444555666,Sage stripe,${today},3,40,,79,,\n`);
+  await page.setInputFiles("#csv-competitor-listings", compCsv);
+  await submit("İçe aktar");
+  await okText("3 gözlem içe aktarıldı (1 yeni mağaza, 2 yeni ilan).");
+  await page.reload();
+  check("Segment kapsamı uyarısı gösterilir", (await page.getByText("Segment kapsamı eksik").count()) === 1);
+  check("Numune ve tam boy fiyat ayrı medyan", (await page.locator('[data-competitor="RoomBloomArt"]').textContent()).includes("$92.00"));
+  await page.locator('[data-competitor="RoomBloomArt"] a').click();
+  await page.waitForURL(/\/intelligence\/competitors\/[0-9a-f-]{36}$/);
+  const listingCard = page.locator('[data-listing="111222333"]');
+  const momentumText = (await listingCard.textContent()) ?? "";
+  check("Momentum gözlem farkından hesaplanır (3 yorum/gün)", momentumText.includes("Yorum: 3/gün"));
+  check("Tahmini satış 'Tahmin · EverBee' olarak işaretlenir", momentumText.includes("Tahmin · EverBee"));
+  await shot("11-competitor");
+
+  await page.goto(`${BASE}/intelligence/pinterest`);
+  await page.fill("#pt-term", "moody floral bedroom");
+  await page.fill("#pt-growth", "35");
+  await page.selectOption("#pt-est", "false");
+  await submit("Kaydet");
+  await okText("Pinterest trendi kaydedildi.");
+  await page.reload();
+  check("Pinterest trendi kaydedilir", (await page.locator('[data-trend="moody floral bedroom"]').count()) === 1);
+
+  // ───────────── Fırsat motoru ─────────────
+  await page.goto(`${BASE}/opportunities/new`);
+  await page.fill("#o-concept", "Moody dark peony seamless wallpaper");
+  await page.selectOption("#o-type", "SEAMLESS_WALLPAPER");
+  await page.fill("#o-pk", "dark floral wallpaper");
+  await page.fill("#o-mot", "open peonies with ruffled petals, trailing ivy");
+  await page.fill("#o-pal", "Ink Black #1E1D1B, Antique Gold #B08D57");
+  await page.locator("input[name=evidenceIds]").first().check();
+  await page.locator("input[name=pinterestIds]").first().check();
+  await submit("Fırsatı oluştur");
+  await page.waitForURL(/\/opportunities\/[0-9a-f-]{36}$/);
+  const oppUrl = page.url();
+  await page.fill('[name="etsyDemand_value"]', "80");
+  await page.fill('[name="etsyDemand_confidence"]', "0.7");
+  await page.fill('[name="salesMomentum_value"]', "70");
+  await submit("Skoru hesapla ve kaydet");
+  await okText("kanıt/gerekçe de yazılmalı");
+  check("Kanıtsız faktör değeri reddedilir", true);
+  await page.fill('[name="etsyDemand_source"]', "eRank 2.4k aylık arama (tahmin)");
+  await page.fill('[name="salesMomentum_source"]', "RoomBloomArt ilanı 3 yorum/gün");
+  await page.fill('[name="salesMomentum_confidence"]', "0.6");
+  await submit("Skoru hesapla ve kaydet");
+  await okText("(geçici)");
+  await page.reload();
+  // (80*25 + 70*15) / 40 = 76.3 ; güven = 0.7*25 + 0.6*15 = 26.5
+  check("Skor eksik faktörleri sıfır saymadan yeniden normalize eder", (await page.getByTestId("opportunity-score").textContent()).trim() === "76.3");
+  check("Veri güveni ayrı hesaplanır ve kuyruk engellenir",
+    (await page.getByTestId("data-confidence").textContent()).trim() === "26.5" && (await page.getByText("Otomatik kuyruğa alınmaz").count()) === 1);
+  check("Bağlı kanıtlar listelenir", (await page.getByText("Bağlı kanıtlar (2)").count()) === 1);
+  await shot("12-opportunity");
+
+  await page.fill("#cv-name", "Midnight Peony");
+  await submit("Ürün + brief oluştur");
+  await page.waitForURL(/\/design-studio\/[0-9a-f-]{36}$/);
+  const designUrl = page.url();
+  check("Fırsat ürüne + Design v1 brief'ine dönüşür (motif ve palet taşınır)",
+    (await page.inputValue("#b-motifs")).includes("open peonies") && (await page.inputValue("#b-pal")).includes("#1E1D1B"));
+
+  // ───────────── Faz 3: brief, prompt, QC ─────────────
+  await page.selectOption("#b-rt", "STRAIGHT");
+  await page.fill("#b-rw", "10");
+  await page.fill("#b-rh", "15");
+  await page.fill("#b-scale", "main bloom about 4 in wide");
+  await submit("Brief'i kaydet");
+  await okText("Brief kaydedildi.");
+  await submit("Prompt oluştur");
+  await okText("İngilizce tasarım promptu oluşturuldu.");
+  await page.reload();
+  const promptText = (await page.getByTestId("design-prompt").textContent()) ?? "";
+  check("İngilizce seamless prompt: iki yönlü tekrar, ölçü, renk kodları, yasaklar",
+    promptText.includes("seamless both horizontally and vertically") && promptText.includes("10 × 15 in") && promptText.includes("#1E1D1B") && promptText.includes("no watermark"));
+
+  // 10×15 in @150 DPI = 1500×2250; 250 px periyot hem genişliği hem yüksekliği tam böler → kesintisiz
+  const seamlessPng = path.join(tmp, "seamless.png");
+  const seamlessBuf = await sharp({ create: { width: 1500, height: 2250, channels: 3, background: { r: 30, g: 29, b: 27 } } })
+    .composite([{ input: Buffer.from('<svg width="250" height="250"><circle cx="125" cy="125" r="70" fill="#b08d57"/><circle cx="0" cy="0" r="40" fill="#c9a3a0"/><circle cx="250" cy="0" r="40" fill="#c9a3a0"/><circle cx="0" cy="250" r="40" fill="#c9a3a0"/><circle cx="250" cy="250" r="40" fill="#c9a3a0"/></svg>'), tile: true }])
+    .png()
+    .toBuffer();
+  writeFileSync(seamlessPng, seamlessBuf);
+  await page.setInputFiles("#file", seamlessPng);
+  await page.getByRole("button", { name: "ORIGINAL olarak yükle" }).click();
+  await okText("Yüklendi: 1500×2250 px");
+  await page.reload();
+  await submit("Otomatik QC çalıştır");
+  await okText("Görsel kontrol bekleniyor");
+  await page.reload();
+  const qcRow = (n) => page.locator(`[data-check="${n}"]`).first().textContent();
+  check("Seamless dosyada yatay/dikey/köşe seam geçer", (await qcRow("SEAM_HORIZONTAL")).includes("Geçti") && (await qcRow("SEAM_VERTICAL")).includes("Geçti") && (await qcRow("SEAM_CORNER")).includes("Geçti"));
+  check("Etkin DPI 150 ve 150 DPI varsayımı açıkça işaretli", (await qcRow("EFFECTIVE_DPI")).includes("150 DPI") && (await qcRow("EFFECTIVE_DPI")).includes("VARSAYIM"));
+  const artId = (await page.locator("img[alt='2×2 tekrar önizlemesi']").getAttribute("src")).split("/")[3];
+  const prev = await page.request.get(`${BASE}/api/artwork/${artId}/repeat?n=3`);
+  const prevMeta = await sharp(Buffer.from(await prev.body())).metadata();
+  check("3×3 tekrar önizlemesi üretilir (yetkili rota, JPEG)", prev.status() === 200 && prevMeta.format === "jpeg" && prevMeta.width === 900);
+  await page.check("input[name=decision][value=pass]");
+  await submit("Görsel kontrolü kaydet");
+  await okText("Görsel kontrol onaylandı.");
+  await submit("Baskıya onayla (PRINT_APPROVED)");
+  await okText("Minimum DPI Printseekers tarafından doğrulanmadı");
+  check("Doğrulanmamış Printseekers DPI'ı ile PRINT_APPROVED engellenir", true);
+  await shot("13-design-studio");
+
+  // ───────────── Üretim kataloğu ─────────────
+  await page.goto(`${BASE}/production`);
+  await page.selectOption("#sc-type", "SEAMLESS_WALLPAPER");
+  await page.fill("#sc-dpi", "150");
+  await page.selectOption("#sc-ver", "VERIFIED");
+  await submit("Satırı ekle");
+  await okText("doğrulama tarihi ve kaynağı");
+  check("Katalogda kaynaksız 'Doğrulandı' reddedilir", true);
+  await page.fill("#sc-vd", today);
+  await page.fill("#sc-vs", "Printseekers e-posta (e2e test)");
+  await page.fill("#sc-cost", "42.50");
+  await submit("Satırı ekle");
+  await okText("Katalog satırı eklendi.");
+  await shot("14-production-catalog");
+
+  await page.goto(designUrl);
+  await submit("Otomatik QC'yi yeniden çalıştır");
+  await okText("Görsel kontrol bekleniyor");
+  await page.reload();
+  check("QC artık doğrulanmış katalog DPI'ını kullanır", (await qcRow("EFFECTIVE_DPI")).includes("Printseekers katalog"));
+  await page.check("input[name=decision][value=pass]");
+  await submit("Görsel kontrolü kaydet");
+  await okText("Görsel kontrol onaylandı.");
+  await submit("Baskıya onayla (PRINT_APPROVED)");
+  await okText("PRINT_APPROVED kopyası oluşturuldu");
+  const seamlessFiles = walk(path.join(DATA_DIR, "storage")).filter((f) => f.includes("seamless.png"));
+  check("PRINT_APPROVED kopya oluşur, orijinal değişmez (SHA-256 aynı)", seamlessFiles.length === 2 && seamlessFiles.every((f) => sha(readFileSync(f)) === sha(seamlessBuf)));
+  await page.reload();
+  check("Ürün QC durumu 'QC geçti'", (await page.getByText("QC geçti").count()) >= 1);
+  await page.goto(oppUrl);
+  check("Dönüştürülen fırsat ürüne bağlanır", (await page.getByText("Bu fırsat ürüne dönüştürüldü").count()) === 1);
 } catch (e) {
   check("Beklenmeyen hata", false, String(e));
   await shot("zz-failure");

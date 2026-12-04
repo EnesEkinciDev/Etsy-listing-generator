@@ -267,6 +267,11 @@ export async function uploadArtworkAction(productId: string, _: ActionState, for
     parentAssetId: null,
   });
   await audit("artwork.upload", "artwork", asset.id, { productId, sha256: asset.sha256, widthPx: asset.widthPx, heightPx: asset.heightPx, colorSpace: meta.space, icc: Boolean(meta.icc) });
+  // Tasarım versiyonu artık bir görsele sahip
+  const [dv] = await repo.list("designVersions", { where: { productId, version: product.designVersion }, limit: 1 });
+  if (dv && (dv.status === "DRAFT" || dv.status === "PROMPT_READY")) await repo.update("designVersions", dv.id, { status: "GENERATED" });
+  if (product.status === "DESIGN_PENDING") await repo.updateProduct(productId, { status: "DESIGN_GENERATED" });
   revalidatePath(`/products/${productId}`);
+  revalidatePath(`/design-studio/${productId}`);
   return { ok: `Yüklendi: ${asset.widthPx}×${asset.heightPx} px, SHA-256 ${asset.sha256.slice(0, 12)}…` };
 }

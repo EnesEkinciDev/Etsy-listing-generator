@@ -130,4 +130,46 @@ describe("Supabase migration'ları", () => {
     const still = await db.query<{ n: number }>(`select count(*)::int n from integration_secrets`);
     expect(still.rows[0].n).toBe(1);
   });
+
+  it("Faz 2/3: katalogda VERIFIED için tarih + kaynak zorunlu", async () => {
+    await expect(db.query(`insert into supplier_catalog (workspace_id, verification) values ($1, 'VERIFIED')`, [WS])).rejects.toThrow();
+    const ok = await db.query<{ verification: string }>(
+      `insert into supplier_catalog (workspace_id, verification, last_verified_at, verification_source, minimum_dpi)
+       values ($1, 'VERIFIED', now(), 'Printseekers quote', 150) returning verification`,
+      [WS],
+    );
+    expect(ok.rows[0].verification).toBe("VERIFIED");
+    const def = await db.query<{ verification: string }>(`insert into supplier_catalog (workspace_id) values ($1) returning verification`, [WS]);
+    expect(def.rows[0].verification).toBe("UNVERIFIED");
+  });
+
+  it("Faz 2/3: veri kaynağı silinince kanıt korunur, bağlantı boşalır; boş kanıt reddedilir", async () => {
+    const ds = (await db.query<{ id: string }>(`insert into data_sources (workspace_id, name, kind) values ($1, 'eRank', 'CSV') returning id`, [WS])).rows[0].id;
+    const ev = (
+      await db.query<{ id: string }>(
+        `insert into market_research (workspace_id, data_source_id, collected_at, metric_name, metric_value, metric_definition, is_estimate)
+         values ($1, $2, now(), 'searches', 100, 'eRank monthly searches', true) returning id`,
+        [WS, ds],
+      )
+    ).rows[0].id;
+    await db.query(`delete from data_sources where id = $1`, [ds]);
+    const row = await db.query<{ data_source_id: string | null }>(`select data_source_id from market_research where id = $1`, [ev]);
+    expect(row.rows[0].data_source_id).toBeNull();
+    await expect(
+      db.query(`insert into market_research (workspace_id, collected_at, metric_name, metric_definition, is_estimate) values ($1, now(), 'x', 'y', false)`, [WS]),
+    ).rejects.toThrow();
+  });
+
+  it("Faz 2/3: fırsat ürüne bağlanır, durum ve QC değerleri kısıtlıdır", async () => {
+    const pid = await product();
+    const opp = await db.query<{ id: string }>(`insert into product_opportunities (workspace_id, concept, product_id, status) values ($1, 'x', $2, 'CONVERTED') returning id`, [WS, pid]);
+    expect(opp.rows).toHaveLength(1);
+    await expect(db.query(`insert into product_opportunities (workspace_id, concept, status) values ($1, 'x', 'WHATEVER')`, [WS])).rejects.toThrow();
+    await expect(
+      db.query(`insert into quality_control_results (workspace_id, product_id, check_type, check_name, severity) values ($1, $2, 'PRINT', 'SEAM', 'LOUD')`, [WS, pid]),
+    ).rejects.toThrow();
+    await expect(db.query(`insert into design_versions (workspace_id, product_id, version, status) values ($1, $2, 1, 'SHIPPED')`, [WS, pid])).rejects.toThrow();
+    await db.query(`insert into design_versions (workspace_id, product_id, version, status, brief) values ($1, $2, 1, 'PROMPT_READY', '{"motifs":["peony"]}')`, [WS, pid]);
+    await expect(db.query(`insert into design_versions (workspace_id, product_id, version) values ($1, $2, 1)`, [WS, pid])).rejects.toThrow();
+  });
 });

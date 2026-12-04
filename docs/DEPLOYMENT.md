@@ -25,6 +25,9 @@ Fiyatlar 2026-12-04'te supabase.com/pricing ve vercel.com/docs/plans/pro sayfala
    2. `20261203000002_rls.sql`
    3. `20261204000001_integration_secrets.sql`
    4. `20261204000002_fee_schedule_us.sql`
+   5. `20261205000001_research_production.sql` (Faz 2/3: araştırma, fırsat, üretim kataloğu, QC kısıtları)
+
+   Mevcut bir projeyi güncellerken yalnızca henüz çalıştırılmamış dosyaları çalıştırın; yeni migration **kod production'a çıkmadan önce** uygulanmalıdır.
 
    (Supabase CLI kullanıyorsanız: `supabase link --project-ref <ref>` ve `supabase db push` aynı işi yapar.)
 3. **Authentication → Sign In / Providers → Email**: e-posta/şifre açık kalsın; **“Allow new users to sign up” kapatın**
