@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 
 const TABS = [
   ["overview", "Genel", 1],
-  ["research", "Araştırma", 2],
+  ["research", "Araştırma", 1],
   ["design", "Tasarım", 1],
   ["mockups", "Mockup", 4],
   ["listing", "İlan", 5],
@@ -21,7 +21,7 @@ const TABS = [
   ["pricing", "Fiyat", 1],
   ["pinterest", "Pinterest", 6],
   ["analytics", "Analitik", 7],
-  ["qc", "Kalite kontrol", 3],
+  ["qc", "Kalite kontrol", 1],
   ["activity", "Aktivite", 1],
 ] as const;
 
@@ -35,7 +35,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
   const product = await repo.getProduct(id);
   if (!product) notFound();
 
-  const [collections, variants, materials, sizes, artwork, activity, fees, brand] = await Promise.all([
+  const [collections, variants, materials, sizes, artwork, activity, fees, brand, opportunities, qcResults] = await Promise.all([
     repo.listCollections(),
     repo.listVariants(id),
     repo.listMaterials(),
@@ -44,6 +44,8 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
     repo.listActivity({ entityId: id, limit: 30 }),
     repo.getActiveFeeSchedule(),
     repo.getBrandSettings(),
+    tab === "research" ? repo.list("opportunities", { where: { productId: id } }) : Promise.resolve([]),
+    tab === "qc" ? repo.list("qcResults", { where: { productId: id }, limit: 100 }) : Promise.resolve([]),
   ]);
   const matName = new Map(materials.map((m) => [m.id, m]));
   const sizeName = new Map(sizes.map((s) => [s.id, s]));
@@ -108,13 +110,61 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
                 <dt className="text-muted">Etsy listing</dt>
                 <dd>{product.etsyListingId ?? "—"}</dd>
                 <dt className="text-muted">Fırsat skoru</dt>
-                <dd>{product.opportunityScore ?? "Skorlanmadı (Faz 2)"}</dd>
+                <dd>{product.opportunityScore ?? "Skorlanmadı"}</dd>
                 <dt className="text-muted">Veri güveni</dt>
                 <dd>{product.dataConfidence ?? "—"}</dd>
               </dl>
             </Card>
           </div>
         </div>
+      )}
+
+      {tab === "research" && (
+        <Card>
+          <CardHeader title="Bağlı ürün fırsatları" description="Skor ve kanıtlar fırsat kaydında tutulur." />
+          {opportunities.length === 0 ? (
+            <EmptyState title="Bu ürün bir fırsattan oluşturulmadı" action={<Link className="text-sm text-teal underline" href="/opportunities">Fırsatlar</Link>} />
+          ) : (
+            <ul className="divide-y divide-line text-sm">
+              {opportunities.map((o) => (
+                <li key={o.id} className="px-5 py-3">
+                  <Link className="text-teal hover:underline" href={`/opportunities/${o.id}`}>
+                    {o.concept}
+                  </Link>{" "}
+                  <span className="text-xs text-muted">{o.marketEvidence.length} kanıt</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {tab === "qc" && (
+        <Card>
+          <CardHeader
+            title="Baskı kalite kontrolü"
+            description="Kontroller Design Studio'da çalıştırılır; geçmiş burada listelenir."
+            action={<Link className="text-sm text-teal underline" href={`/design-studio/${id}`}>Design Studio&apos;da aç</Link>}
+          />
+          {qcResults.length === 0 ? (
+            <EmptyState title="QC kaydı yok" />
+          ) : (
+            <table className="w-full text-sm">
+              <tbody className="divide-y divide-line">
+                {qcResults.map((r) => (
+                  <tr key={r.id}>
+                    <td className="px-4 py-2 text-xs text-muted">{new Date(r.checkedAt).toLocaleString("tr-TR")}</td>
+                    <td className="px-4 py-2 font-mono text-xs">{r.checkName}</td>
+                    <td className="px-4 py-2">
+                      {r.passed === true ? <Badge tone="green">Geçti</Badge> : r.passed === false ? <Badge tone="burgundy">Kaldı</Badge> : <Badge tone="amber">Kontrol et</Badge>}
+                    </td>
+                    <td className="px-4 py-2 text-xs text-muted">{r.score !== null ? `${r.score}/100` : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Card>
       )}
 
       {tab === "design" && (
@@ -176,7 +226,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
                               ))}
                             </>
                           ) : (
-                            <span className="text-muted">Mural: ölçü bazlı kontrol Faz 3</span>
+                            <span className="text-muted">Mural: Design Studio QC (brief ölçüsü)</span>
                           )}
                         </td>
                         <td className="px-4 py-2 font-mono text-xs" title={a.sha256}>
@@ -189,9 +239,12 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
               </table>
             )}
           </Card>
-          <Notice tone="teal" title="Baskı uygunluğu henüz onaylanmadı">
-            Seam analizi, 2×2/3×3 tekrar önizlemesi, artifact ve renk profili kontrolleri Faz 3&apos;te (Print Quality Control) gelir. 150 DPI eşiği
-            matematiksel bir örnektir; gerçek gereksinim Printseekers tarafından doğrulanmalıdır.
+          <Notice tone="teal" title="Brief, prompt ve baskı kalite kontrolü Design Studio'da">
+            Seam analizi, 2×2/3×3 tekrar önizlemesi, DPI, oran ve renk profili kontrolleri için{" "}
+            <Link className="underline" href={`/design-studio/${id}`}>
+              Design Studio
+            </Link>
+            &apos;yu kullanın. Buradaki 150 DPI sütunu matematiksel bir örnektir; gerçek gereksinim Printseekers tarafından doğrulanmalıdır.
           </Notice>
         </div>
       )}

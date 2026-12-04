@@ -24,14 +24,14 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 | 5 | Her varyasyon ayrı fiyatlandırılıyor | ✓ | `pricing.test.ts`, e2e fiyat sekmesi |
 | 6 | Negatif katkı kârı tespit ediliyor | ✓ | pricing testi + e2e |
 | 7 | Orijinal artwork değiştirilmiyor | ✓ | DB tetikleyici testi, storage testi, e2e SHA-256 |
-| 8 | Seamless repeat doğru döşeniyor | Faz 3–4 | — |
+| 8 | Seamless repeat doğru döşeniyor | ✓ önizleme + seam analizi (mockup Faz 4) | `seam-and-qc.test.ts`, e2e 2×2/3×3 |
 | 9 | Mural esnetilmiyor | Kısmen (oran kontrolü) | `print-resolution` testi; compositing Faz 4 |
 | 10 | Perspective transform doğru | Faz 4 | — |
 | 11 | Wall mask dışına desen taşmıyor | Faz 4 | — |
 | 12 | Mobilya önüne desen uygulanmıyor | Faz 4 | — |
 | 13 | Fiziksel ölçek doğru hesaplanıyor | ✓ DPI/piksel | `print-resolution` testi |
 | 14 | Mockup export boyutları doğru | Faz 4 | — |
-| 15 | API hatalarında kullanıcı bilgilendiriliyor | Kısmen | Form hata durumları; entegrasyonlar Faz 2+ |
+| 15 | API hatalarında kullanıcı bilgilendiriliyor | Kısmen | Form hata durumları; anahtarsız entegrasyonlar “Anahtar girilmedi” gösterir |
 | 16 | Failed job yeniden çalıştırılabiliyor | Şema hazır | `automation_jobs.attempts/max_attempts`; Faz 8 |
 | 17 | İzinsiz ilan yayımlanmıyor | ✓ | e2e onay kontrolü; API yayın yolu yok |
 | 18 | İzinsiz reklam harcaması değişmiyor | ✓ şema | `budget_approved_by`; reklam entegrasyonu yok |
@@ -89,3 +89,30 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 3. Rakip ve rakip listing kaydı, snapshot zaman serisi, momentum.
 4. Fırsat ekranı: kanıt kartları, skor + güven, ağırlık ayarları.
 5. Claude API sağlayıcısı (structured output, maliyet limiti, cache) ile ilk Market Research Agent.
+
+
+## Faz 2 + Faz 3 (çekirdek) raporu — 2026-12-04
+
+### Tamamlanan özellikler
+- **İstihbarat** (`/intelligence`): veri kaynakları (erişim şartı doğrulama işaretiyle), pazar kanıtları (kaynak, URL, tarih, pazar, keyword, metrik adı/değeri/tanımı, gerçek/tahmin, güven), keyword'ler + sağlayıcı bazlı metrikler (sağlayıcılar birleştirilmez), rakipler (segmentler, benchmark, segment kapsamı uyarısı), rakip ilanları + zaman serisi gözlemleri ve momentum (yalnızca gözlem farkı), numune/tam boy fiyatlar ayrı, sağlayıcı satış tahmini “Tahmin · sağlayıcı” olarak işaretli, Pinterest trend kayıtları.
+- Tüm araştırma türleri için CSV içe aktarma (hepsi-ya-da-hiçbiri) ve boş şablon indirme (`/api/csv-templates/*`). Kazıma yok.
+- **Fırsat motoru** (`/opportunities`): spec §11 brief alanları, kanıt bağlama, 9 faktör (değer + güven + zorunlu kanıt notu), skor geçmişi, ayarlanabilir ağırlıklar ve kuyruk eşikleri (`/settings/scoring`), fırsat → ürün + Design v1 brief dönüşümü.
+- **Design Studio** (`/design-studio`): versiyonlu Product Brief, kural tabanlı İngilizce prompt motoru (seamless / mural / stripe / half-wall), rakip kopyalama ifadesi engeli, versiyon onay/ret.
+- **Print QC**: piksel boyutu, oran, etkin DPI, ICC/renk uzayı, saydamlık, yatay/dikey/köşe seam analizi (straight, half-drop, brick), 2×2 / 3×3 önizleme, zorunlu görsel kontrol, koşullu `PRINT_APPROVED` kopyası (kaynak SHA-256 doğrulanır).
+- **Üretim kataloğu** (`/production`): spec §19 alanları, manuel + CSV, doğrulama durumu (VERIFIED için tarih + kaynak zorunlu, DB kısıtı).
+
+### Test edilenler
+- 99 birim + PGlite migration testi; Playwright duman testi 51/51 (yeni akış: kaynak → kanıt/CSV → keyword → rakip CSV + momentum → Pinterest → fırsat skoru → ürün dönüşümü → brief → prompt → yükleme → QC → görsel kontrol → katalog doğrulama → PRINT_APPROVED).
+
+### Bilinen sınırlamalar / varsayımlar
+- Printseekers API bağlantısı yok; katalog boşken QC minimum DPI için **150 DPI varsayımı** kullanır ve bunu “VARSAYIM” olarak gösterir; bu durumda PRINT_APPROVED verilmez.
+- Prompt motoru yapay zekâ kullanmaz; Claude ile iyileştirme ve görsel üretim sağlayıcısı henüz bağlı değil (anahtar girildiğinde eklenecek).
+- Seam skoru piksel bazlıdır; yazı/filigran/bozuk motif/AI artefaktı otomatik tespit edilmez (görsel kontrol zorunlu).
+- Mural için crop preview, safe-area ve panel kesim çizgisi görselleştirmesi Faz 4 (Mockup) ile gelecek.
+- XLSX içe aktarma yok (CSV olarak kaydedip yükleyin). Supabase listeleri sayfa başına 1000 kayıtla sınırlı.
+- Vercel ~4.5 MB istek sınırı büyük artwork yüklemelerini engeller (doğrudan Storage yüklemesi sonraki adım).
+
+### Gereken kullanıcı girdileri
+1. `20261205000001_research_production.sql` migration'ının canlı Supabase'de çalıştırılması (merge'den önce).
+2. Printseekers teklif/dokümanından ürün tipi bazında minimum DPI, renk profili, maliyet ve süreler.
+3. Kullanılan araştırma araçlarının (eRank/Alura/EverBee) CSV dışa aktarımları.

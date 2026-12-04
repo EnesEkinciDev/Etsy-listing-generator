@@ -1,10 +1,18 @@
 import type { ActionState } from "@/app/actions/products";
 
-export function FormStatus({ state }: { state: ActionState }) {
+/** `listFieldErrors`: alan hataları alanların yanında gösterilmiyorsa liste halinde göster. */
+export function FormStatus({ state, listFieldErrors = false }: { state: ActionState; listFieldErrors?: boolean }) {
   if (state.error)
     return (
       <div className="text-sm text-burgundy" role="alert">
         <p>{state.error}</p>
+        {listFieldErrors && !state.details && state.fieldErrors && (
+          <ul className="mt-1 list-disc pl-5 text-xs">
+            {Object.entries(state.fieldErrors).map(([k, v]) => (
+              <li key={k}>{v}</li>
+            ))}
+          </ul>
+        )}
         {state.details && (
           <ul className="mt-1 list-disc pl-5 text-xs">
             {state.details.map((d) => (

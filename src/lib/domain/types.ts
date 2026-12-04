@@ -109,6 +109,10 @@ export interface BrandSettings {
   dailyOrderTarget: number;
   minMarginPct: number;
   targetMarginPct: number;
+  /** Fırsat skoru ağırlıkları (toplam 100). Yoksa varsayılan ağırlıklar. */
+  scoreWeights?: Record<string, number>;
+  /** Otomatik üretim kuyruğu eşikleri. */
+  scoreThresholds?: { minConfidenceForAutoQueue: number; minCoverageForAutoQueue: number };
   updatedAt: string;
 }
 

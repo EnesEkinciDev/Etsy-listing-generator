@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 const ITEMS = [
   ["/settings", "Marka"],
   ["/settings/production", "Üretim & ücretler"],
+  ["/settings/scoring", "Skor ağırlıkları"],
   ["/settings/integrations", "Entegrasyonlar"],
 ] as const;
 

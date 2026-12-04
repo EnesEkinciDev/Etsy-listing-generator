@@ -20,6 +20,7 @@ import type {
   ProductType,
   ProductVariant,
 } from "@/lib/domain/types";
+import type { EntityMap, EntityName, EntityPatch, EntityWhere, NewEntity } from "./entities";
 
 export interface ProductFilter {
   search?: string;
@@ -72,6 +73,15 @@ export interface Repository {
 
   logActivity(e: Omit<ActivityLog, "id" | "createdAt">): Promise<void>;
   listActivity(opts?: { entityId?: string; limit?: number }): Promise<ActivityLog[]>;
+
+  // ── Araştırma / fırsat / üretim varlıkları (genel CRUD, bkz. entities.ts) ──
+  /** Kayıtları sıralama alanına göre azalan döndürür. `where` eşitlik filtresidir. */
+  list<K extends EntityName>(entity: K, opts?: { where?: EntityWhere<K>; limit?: number }): Promise<EntityMap[K][]>;
+  get<K extends EntityName>(entity: K, id: string): Promise<EntityMap[K] | null>;
+  /** Toplu ekleme; ya hepsi eklenir ya hiçbiri. */
+  insert<K extends EntityName>(entity: K, rows: NewEntity<K>[]): Promise<EntityMap[K][]>;
+  update<K extends EntityName>(entity: K, id: string, patch: EntityPatch<K>): Promise<EntityMap[K]>;
+  remove<K extends EntityName>(entity: K, id: string): Promise<void>;
 
   /** Demo kayıtlarını siler (origin = DEMO). Gerçek veriye dokunmaz. */
   clearDemoData(): Promise<number>;

@@ -1,0 +1,237 @@
+/**
+ * Araştırma / fırsat / üretim varlıklarının ortak tanımı. Her iki depo
+ * (yerel JSON ve Supabase) bu tablo üzerinden genel CRUD uygular; alan adları
+ * camelCase ↔ snake_case otomatik eşlenir.
+ */
+import type {
+  Competitor,
+  CompetitorListing,
+  CompetitorSnapshot,
+  DataSource,
+  DesignVersion,
+  Keyword,
+  KeywordMetric,
+  MarketEvidence,
+  Opportunity,
+  OpportunityScoreRecord,
+  PinterestTrend,
+  QcResult,
+  SupplierCatalogItem,
+} from "@/lib/domain/research";
+
+export interface EntityMap {
+  dataSources: DataSource;
+  marketResearch: MarketEvidence;
+  competitors: Competitor;
+  competitorListings: CompetitorListing;
+  competitorSnapshots: CompetitorSnapshot;
+  keywords: Keyword;
+  keywordMetrics: KeywordMetric;
+  pinterestTrends: PinterestTrend;
+  opportunities: Opportunity;
+  opportunityScores: OpportunityScoreRecord;
+  designVersions: DesignVersion;
+  supplierCatalog: SupplierCatalogItem;
+  qcResults: QcResult;
+}
+export type EntityName = keyof EntityMap;
+
+/** Sunucunun (veya yerel deponun) doldurduğu alanlar. */
+type AutoFields = "id" | "createdAt" | "updatedAt";
+export type NewEntity<K extends EntityName> = Omit<EntityMap[K], Extract<keyof EntityMap[K], AutoFields>>;
+export type EntityPatch<K extends EntityName> = Partial<NewEntity<K>>;
+export type EntityWhere<K extends EntityName> = Partial<{ [F in keyof EntityMap[K]]: string | number | boolean | null }>;
+
+export interface EntityDef {
+  table: string;
+  /** Sıralama alanı (azalan). */
+  sortField: string;
+  hasCreatedAt: boolean;
+  hasUpdatedAt: boolean;
+  numeric: string[];
+  arrays: string[];
+  /** Benzersizlik kuralları (DB unique kısıtlarının yerel karşılığı). */
+  unique: string[][];
+  /** Silmede alt kayıtlara etkisi (DB foreign key davranışının yerel karşılığı). */
+  children: { entity: EntityName; fk: string; mode: "cascade" | "setNull" }[];
+}
+
+export const ENTITIES: Record<EntityName, EntityDef> = {
+  dataSources: {
+    table: "data_sources",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: [],
+    arrays: [],
+    unique: [],
+    children: [
+      { entity: "marketResearch", fk: "dataSourceId", mode: "setNull" },
+      { entity: "keywordMetrics", fk: "dataSourceId", mode: "setNull" },
+      { entity: "competitorSnapshots", fk: "dataSourceId", mode: "setNull" },
+    ],
+  },
+  marketResearch: {
+    table: "market_research",
+    sortField: "collectedAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: ["metricValue", "confidence"],
+    arrays: [],
+    unique: [],
+    children: [],
+  },
+  competitors: {
+    table: "competitors",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: [],
+    arrays: [],
+    unique: [["shopName"]],
+    children: [{ entity: "competitorListings", fk: "competitorId", mode: "setNull" }],
+  },
+  competitorListings: {
+    table: "competitor_listings",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: [],
+    arrays: ["dominantColors", "materialOptions", "sizeOptions", "seoKeywordClusters"],
+    unique: [["etsyListingId"]],
+    children: [{ entity: "competitorSnapshots", fk: "competitorListingId", mode: "cascade" }],
+  },
+  competitorSnapshots: {
+    table: "competitor_snapshots",
+    sortField: "observedAt",
+    hasCreatedAt: false,
+    hasUpdatedAt: false,
+    numeric: [
+      "reviewCount",
+      "favoriteCount",
+      "rating",
+      "estimatedSales",
+      "estimatedRevenue",
+      "samplePrice",
+      "fullSizePrice",
+      "regularPrice",
+      "discountedPrice",
+      "shippingPrice",
+    ],
+    arrays: ["imageUrls"],
+    unique: [],
+    children: [],
+  },
+  keywords: {
+    table: "keywords",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: [],
+    arrays: [],
+    unique: [["phrase", "market"]],
+    children: [{ entity: "keywordMetrics", fk: "keywordId", mode: "cascade" }],
+  },
+  keywordMetrics: {
+    table: "keyword_metrics",
+    sortField: "collectedAt",
+    hasCreatedAt: false,
+    hasUpdatedAt: false,
+    numeric: ["metricValue", "confidence"],
+    arrays: [],
+    unique: [],
+    children: [],
+  },
+  pinterestTrends: {
+    table: "pinterest_trends",
+    sortField: "observedAt",
+    hasCreatedAt: false,
+    hasUpdatedAt: false,
+    numeric: ["trendIndex", "growthPct", "confidence"],
+    arrays: ["colorPalette"],
+    unique: [],
+    children: [],
+  },
+  opportunities: {
+    table: "product_opportunities",
+    sortField: "updatedAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: [],
+    arrays: ["secondaryKeywords", "competitorRefs", "recommendedPalette", "mainMotifs", "riskFactors"],
+    unique: [],
+    children: [{ entity: "opportunityScores", fk: "opportunityId", mode: "cascade" }],
+  },
+  opportunityScores: {
+    table: "opportunity_scores",
+    sortField: "computedAt",
+    hasCreatedAt: false,
+    hasUpdatedAt: false,
+    numeric: ["opportunityScore", "dataConfidence", "coveragePct"],
+    arrays: ["missingFactors"],
+    unique: [],
+    children: [],
+  },
+  designVersions: {
+    table: "design_versions",
+    sortField: "version",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: [],
+    arrays: [],
+    unique: [["productId", "version"]],
+    children: [],
+  },
+  supplierCatalog: {
+    table: "supplier_catalog",
+    sortField: "validFrom",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: ["width", "height", "productionCost", "shippingCost"],
+    arrays: ["certifications"],
+    unique: [],
+    children: [],
+  },
+  qcResults: {
+    table: "quality_control_results",
+    sortField: "checkedAt",
+    hasCreatedAt: false,
+    hasUpdatedAt: false,
+    numeric: ["score"],
+    arrays: [],
+    unique: [],
+    children: [],
+  },
+};
+
+export const toSnake = (k: string) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+export const toCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+
+/** DB satırını domain nesnesine çevirir (numeric → number, null dizi → []). */
+export function rowToEntity<K extends EntityName>(entity: K, row: Record<string, unknown>): EntityMap[K] {
+  const def = ENTITIES[entity];
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (k === "workspace_id") continue;
+    out[toCamel(k)] = v;
+  }
+  for (const f of def.numeric) if (out[f] !== null && out[f] !== undefined) out[f] = Number(out[f]);
+  for (const f of def.arrays) out[f] ??= [];
+  return out as unknown as EntityMap[K];
+}
+
+export function entityToRow(data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(data)) if (v !== undefined && k !== "id" && k !== "createdAt") out[toSnake(k)] = v;
+  return out;
+}
+
+export function uniqueViolation(entity: EntityName, rows: Record<string, unknown>[], candidate: Record<string, unknown>, selfId?: string) {
+  for (const fields of ENTITIES[entity].unique) {
+    if (fields.some((f) => candidate[f] === null || candidate[f] === undefined)) continue;
+    if (rows.some((r) => r.id !== selfId && fields.every((f) => r[f] === candidate[f]))) return fields;
+  }
+  return null;
+}
+
+export const DUPLICATE_MESSAGE = "Bu kayıt zaten var (benzersizlik kuralı).";

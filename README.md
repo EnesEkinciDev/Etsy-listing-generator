@@ -42,7 +42,7 @@ Supabase değişkenleri tanımlıysa uygulama otomatik olarak Supabase moduna ge
 ## Testler
 
 ```bash
-npm test            # 53 birim + migration testi
+npm test            # 99 birim + migration testi
 npm run typecheck && npm run lint && npm run build
 ```
 
