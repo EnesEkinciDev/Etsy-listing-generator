@@ -58,6 +58,12 @@ export interface ClientOrder {
   status: ClientOrderStatus;
   trackingCode: string | null;
   teamNote: string | null;
+  /** Fiyat listesinden: birim fiyat ve ödenecek tutar. Kural yoksa null (fiyat bekleniyor). */
+  unitPrice: number | null;
+  amountDue: number | null;
+  priceRuleId: string | null;
+  /** Ekip tutarı elle girdiyse true; yeniden fiyatlandırma bu satırı değiştirmez. */
+  priceManual: boolean;
   origin: DataOrigin;
   uploadedBy: string | null;
   createdAt: string;
@@ -167,7 +173,7 @@ export function detectSource(headers: string[]): ClientOrderSource | null {
 
 export interface ParseResult {
   source: ClientOrderSource | null;
-  rows: Omit<NewClientOrder, "clientId" | "uploadedBy" | "origin" | "status" | "trackingCode" | "teamNote">[];
+  rows: Omit<NewClientOrder, "clientId" | "uploadedBy" | "origin" | "status" | "trackingCode" | "teamNote" | "unitPrice" | "amountDue" | "priceRuleId" | "priceManual">[];
   errors: string[];
 }
 
@@ -247,22 +253,29 @@ export interface MonthlyOrderSummary {
   items: number;
   /** Dosyadaki tutarların toplamı; hiçbir satırda tutar yoksa null. */
   total: number | null;
+  /** Fiyat listesine göre ödenecek toplam; fiyatlı satır yoksa null. */
+  due: number | null;
+  unpriced: number;
 }
 
 /** Sipariş dosyalarından aylık özet (iptaller hariç). Tutar yoksa 0 yazılmaz, null kalır. */
-export function monthlyOrderSummary(orders: Pick<ClientOrder, "saleDate" | "externalOrderId" | "quantity" | "itemTotal" | "status">[]): MonthlyOrderSummary[] {
-  const map = new Map<string, { ids: Set<string>; items: number; total: number | null }>();
+export function monthlyOrderSummary(
+  orders: (Pick<ClientOrder, "saleDate" | "externalOrderId" | "quantity" | "itemTotal" | "status"> & { amountDue?: number | null })[],
+): MonthlyOrderSummary[] {
+  const map = new Map<string, { ids: Set<string>; items: number; total: number | null; due: number | null; unpriced: number }>();
   for (const o of orders) {
     if (!o.saleDate || o.status === "CANCELLED") continue;
     const k = o.saleDate.slice(0, 7);
-    const e = map.get(k) ?? { ids: new Set<string>(), items: 0, total: null };
+    const e = map.get(k) ?? { ids: new Set<string>(), items: 0, total: null, due: null, unpriced: 0 };
     if (o.externalOrderId) e.ids.add(o.externalOrderId);
     e.items += o.quantity ?? 1;
     if (o.itemTotal !== null) e.total = Math.round(((e.total ?? 0) + o.itemTotal) * 100) / 100;
+    if (o.amountDue === null || o.amountDue === undefined) e.unpriced++;
+    else e.due = Math.round(((e.due ?? 0) + o.amountDue) * 100) / 100;
     map.set(k, e);
   }
   return [...map.entries()]
-    .map(([month, e]) => ({ month, orders: e.ids.size, items: e.items, total: e.total }))
+    .map(([month, e]) => ({ month, orders: e.ids.size, items: e.items, total: e.total, due: e.due, unpriced: e.unpriced }))
     .sort((a, b) => b.month.localeCompare(a.month));
 }
 

@@ -356,4 +356,52 @@ describe("Supabase migration'ları", () => {
     expect(Number(e.rows[0].our_share)).toBe(40);
     expect(Number(e.rows[0].gross_sales)).toBe(120);
   });
+
+  it("Fiyat listesi: tutar veritabanında hesaplanır, müşteri tutarı değiştiremez, yalnızca kendi + varsayılan fiyatları görür", async () => {
+    const CU = "99999999-9999-9999-9999-999999999999";
+    await db.query(`insert into auth.users (id, email) values ($1,'price-client@example.com')`, [CU]);
+    const c = (await db.query<{ id: string }>(`insert into figure_clients (workspace_id, name) values ($1,'Price Client') returning id`, [WS])).rows[0].id;
+    const other = (await db.query<{ id: string }>(`insert into figure_clients (workspace_id, name) values ($1,'Other Price Client') returning id`, [WS])).rows[0].id;
+    await db.query(`insert into client_users (client_id, user_id, workspace_id) values ($1,$2,$3)`, [c, CU, WS]);
+    await expect(db.query(`insert into client_price_rules (workspace_id, label, unit_price) values ($1,'Bos kural',5)`, [WS])).rejects.toThrow();
+    const rule = async (label: string, clientId: string | null, sku: string | null, keyword: string | null, vkw: string | null, price: number) =>
+      (
+        await db.query<{ id: string }>(
+          `insert into client_price_rules (workspace_id, label, client_id, sku, keyword, variation_keyword, unit_price) values ($1,$2,$3,$4,$5,$6,$7) returning id`,
+          [WS, label, clientId, sku, keyword, vkw, price],
+        )
+      ).rows[0].id;
+    await rule("Kratos", null, null, "kratos", null, 30);
+    const kw12 = await rule("Kratos 12", null, null, "kratos", "12 inch", 45);
+    const sku = await rule("SKU", null, "MD-0001", null, null, 50);
+    const own = await rule("Own Athena", c, null, "athena", null, 20);
+    await rule("Other", other, null, "zeus", null, 1);
+
+    await db.exec(`create role price_probe; grant usage on schema public to price_probe; grant select, insert, update, delete on all tables in schema public to price_probe;`);
+    await db.exec(`set role price_probe`);
+    await db.query(`select set_config('test.uid', $1, false)`, [CU]);
+    const visible = await db.query<{ label: string }>(`select label from client_price_rules order by label`);
+    type Priced = { amount_due: string | null; unit_price: string | null; price_rule_id: string | null; price_manual: boolean };
+    const order = (key: string, o: { sku?: string; item?: string; variations?: string; qty?: number; amount?: number; manual?: boolean; ruleId?: string }) =>
+      db.query<Priced>(
+        `insert into client_orders (workspace_id, client_id, dedupe_key, sku, item_name, variations, quantity, amount_due, price_manual, price_rule_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning amount_due, unit_price, price_rule_id, price_manual`,
+        [WS, c, key, o.sku ?? null, o.item ?? null, o.variations ?? null, o.qty ?? null, o.amount ?? null, o.manual ?? false, o.ruleId ?? null],
+      );
+    const a = await order("P:1", { item: "Kratos Figure", variations: "Size: 12 inch", qty: 2, amount: 1, manual: true });
+    const b = await order("P:2", { sku: "md-0001", item: "Kratos", qty: 1 });
+    const d = await order("P:3", { item: "Athena Bust" });
+    const e = await order("P:4", { item: "Unknown thing" });
+    const f = await order("P:5", { item: "Whatever", qty: 3, ruleId: sku });
+    await db.exec(`reset role`);
+    await db.exec(`select set_config('test.uid', '', false)`);
+
+    expect(visible.rows.map((r) => r.label)).toEqual(["Kratos", "Kratos 12", "Own Athena", "SKU"]);
+    expect(a.rows[0]).toMatchObject({ price_rule_id: kw12, price_manual: false });
+    expect(Number(a.rows[0].amount_due)).toBe(90);
+    expect(b.rows[0].price_rule_id).toBe(sku);
+    expect(d.rows[0].price_rule_id).toBe(own);
+    expect(e.rows[0]).toMatchObject({ amount_due: null, unit_price: null, price_rule_id: null });
+    expect(Number(f.rows[0].amount_due)).toBe(150);
+  });
 });

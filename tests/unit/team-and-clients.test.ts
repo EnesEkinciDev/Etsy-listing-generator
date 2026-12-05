@@ -133,8 +133,8 @@ describe("Etsy sipariş dosyası", () => {
       { saleDate: "2026-10-01", externalOrderId: "3", quantity: null, itemTotal: null, status: "RECEIVED" },
     ]);
     expect(s).toEqual([
-      { month: "2026-11", orders: 1, items: 3, total: 98.1 },
-      { month: "2026-10", orders: 1, items: 1, total: null },
+      { month: "2026-11", orders: 1, items: 3, total: 98.1, due: null, unpriced: 2 },
+      { month: "2026-10", orders: 1, items: 1, total: null, due: null, unpriced: 1 },
     ]);
   });
 

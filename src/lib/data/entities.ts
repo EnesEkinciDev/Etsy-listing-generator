@@ -22,6 +22,7 @@ import type { MockupAsset, MockupJob, MockupTemplate } from "@/lib/domain/mockup
 import type { FigureSpec, FigureVariant } from "@/lib/domain/figures";
 import type { EtsyListing, ListingVersion } from "@/lib/domain/listing-records";
 import type { ClientEarning, ClientOrder, FigureClient } from "@/lib/domain/client-orders";
+import type { ClientPriceRule } from "@/lib/domain/client-pricing";
 
 export interface EntityMap {
   dataSources: DataSource;
@@ -47,6 +48,7 @@ export interface EntityMap {
   figureClients: FigureClient;
   clientOrders: ClientOrder;
   clientEarnings: ClientEarning;
+  clientPriceRules: ClientPriceRule;
 }
 export type EntityName = keyof EntityMap;
 
@@ -300,6 +302,7 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     children: [
       { entity: "clientOrders", fk: "clientId", mode: "cascade" },
       { entity: "clientEarnings", fk: "clientId", mode: "cascade" },
+      { entity: "clientPriceRules", fk: "clientId", mode: "cascade" },
     ],
   },
   clientOrders: {
@@ -307,7 +310,7 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     sortField: "createdAt",
     hasCreatedAt: true,
     hasUpdatedAt: true,
-    numeric: ["itemTotal", "quantity"],
+    numeric: ["itemTotal", "quantity", "unitPrice", "amountDue"],
     arrays: [],
     unique: [["clientId", "dedupeKey"]],
     children: [],
@@ -321,6 +324,16 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     arrays: [],
     unique: [["clientId", "periodMonth"]],
     children: [],
+  },
+  clientPriceRules: {
+    table: "client_price_rules",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["unitPrice"],
+    arrays: [],
+    unique: [],
+    children: [{ entity: "clientOrders", fk: "priceRuleId", mode: "setNull" }],
   },
 };
 

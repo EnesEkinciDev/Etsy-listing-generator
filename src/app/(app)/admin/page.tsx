@@ -63,8 +63,8 @@ export default async function AdminPage() {
       )}
       <Notice tone="teal" title="Yetkiler nasıl çalışır?">
         <b>Rol</b> veritabanı düzeyinde yazma iznini belirler (İzleyici hiçbir şeyi değiştiremez). <b>Modüller</b> menüde ve adres çubuğunda hangi
-        bölümlerin açılacağını belirler; yetkisiz bir sayfa “Erişim yok” ekranına yönlenir. 3D müşterilerinin verisi ayrıca veritabanında da
-        “3D müşterileri” modülüne bağlıdır. Müşterilerin kendisi ekip üyesi değildir; onlara <b>3D müşterileri</b> sayfasından portal girişi verilir.
+        bölümlerin açılacağını belirler; yetkisiz bir sayfa “Erişim yok” ekranına yönlenir. Müşteri verisi ayrıca veritabanında da
+        “Müşteriler” modülüne bağlıdır. Müşterilerin kendisi ekip üyesi değildir; onlara <b>Müşteriler</b> sayfasından portal girişi verilir.
       </Notice>
 
       {"error" in members ? (
