@@ -196,3 +196,20 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 2. Printseekers'tan malzeme ve ölçülerin doğrulanması (doğrulanmamışken ilan onaylanamaz).
 3. Gerçek baskı detay fotoğrafı (galeri slotu 4).
 
+
+## Çoklu AI metin sağlayıcı katmanı — 2026-12-05
+
+### Tamamlanan
+- `src/lib/ai/providers.ts`: Gemini, Groq, OpenRouter, Mistral, Cloudflare Workers AI (OpenAI uyumlu tek istemci) ve Claude (resmi SDK). Sıra Ayarlar → Entegrasyonlar → “AI metin sağlayıcı sırası”ndan; anahtarı olmayan atlanır, limit/hata/bozuk JSON'da sıradakine geçilir.
+- `src/lib/domain/listing-ai.ts`: AI yalnızca başlık, 13 tag ve açıklama girişini yazar; malzeme/ölçü/üretim/uyarı bölümleri kural motorundan gelir. Tag'ler 20 karakter ve karakter setine göre temizlenir, eksikler kural motorundan tamamlanır. Sonuç `validateListing`'den geçer (uydurma iddia → DRAFT).
+- İlan sayfasında “AI ile oluştur” (anahtar yoksa gizli, yerine bağlantı notu). Sürümde `generator = ai:<sağlayıcı>:<model>`, atlanan sağlayıcılar SEO notlarında.
+- Varsayılan modeller (2026-12-05): gemini-3.8-flash, openai/gpt-oss-120b (Groq), openrouter/free, mistral-small-latest, @cf/openai/gpt-oss-120b, claude-opus-5-5. Hepsi panelden değiştirilebilir.
+
+### Test edilenler
+- `tests/unit/ai-text.test.ts` (12 test): sıra çözümleme, uç noktalar, zincirde geri düşme, anahtarın hata kaydına sızmaması, JSON ayıklama, tag temizliği, mural/seamless cümlesinin korunması, uydurma iddianın doğrulamada yakalanması.
+- E2E 100/100. Sahte anahtarlarla canlı çağrı: Claude 401 ve Gemini 400 doğru Türkçe mesaja çevrildi.
+
+### Bilinen sınırlamalar
+- Gerçek anahtarla canlı metin kalitesi henüz denenmedi.
+- Gemini ücretsiz katmanında Google girdileri ürün geliştirmede kullanabilir; bu yüzden sağlayıcılara yalnızca ürün bilgisi gönderilir.
+- Figür ilanları (MinorDeitiesUS) henüz bu katmanı kullanmıyor.

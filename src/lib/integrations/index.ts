@@ -166,8 +166,8 @@ export async function getIntegrationStatuses(): Promise<IntegrationStatus[]> {
         undecryptable: r.undecryptable,
       };
     });
-    const missing = fields.filter((f) => !f.source).map((f) => f.name);
-    return { key: d.key, name: d.name, purpose: d.purpose, phase: d.phase, note: d.note, fields, configured: missing.length === 0, missing, liveVerified: false };
+    const missing = fields.filter((f, k) => !f.source && !d.fields[k].optional).map((f) => f.name);
+    return { key: d.key, name: d.name, purpose: d.purpose, phase: d.phase, note: d.note, fields, configured: missing.length === 0 && fields.some((f) => f.source), missing, liveVerified: false };
   });
 }
 
@@ -187,7 +187,7 @@ export async function requireIntegration(key: IntegrationKey): Promise<Integrati
   for (const f of d.fields) {
     const v = all.get(f.name)?.value;
     if (v) values[f.name] = v;
-    else missing.push(f.label);
+    else if (!f.optional) missing.push(f.label);
   }
   if (missing.length) return { ok: false, missing, message: `${d.name} anahtarı girilmedi (${missing.join(", ")}). Ayarlar → Entegrasyonlar'dan ekleyebilirsiniz.` };
   return { ok: true, values };

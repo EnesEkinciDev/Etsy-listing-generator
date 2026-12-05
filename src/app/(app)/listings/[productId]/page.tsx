@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { approveListingAction, generateListingAction, saveListingAction } from "@/app/actions/listings";
+import { approveListingAction, generateListingAction, improveListingWithAiAction, saveListingAction } from "@/app/actions/listings";
 import { StatusBadge } from "@/components/badges";
 import { CopyButton } from "@/components/design/copy-button";
 import { ActionForm } from "@/components/settings-forms";
 import { Badge, Card, CardHeader, EmptyState, Field, Input, Notice, PageHeader, Textarea } from "@/components/ui";
+import { getTextProviderStatuses } from "@/lib/ai/text";
 import { getRepository } from "@/lib/data";
 import { GALLERY_SLOT_INFO, galleryReadyCount } from "@/lib/domain/gallery";
 import { LISTING_VERSION_STATUS_LABELS } from "@/lib/domain/listing-records";
@@ -28,7 +29,8 @@ export default async function ListingProductPage({ params, searchParams }: PageP
   const [listing] = await repo.list("etsyListings", { where: { productId }, limit: 1 });
   const versions = listing ? await repo.list("listingVersions", { where: { listingId: listing.id }, limit: 100 }) : [];
   const v = versions.find((x) => String(x.version) === sp.v) ?? versions[0] ?? null;
-  const ctx = await loadListingContext(repo, product);
+  const [ctx, providers] = await Promise.all([loadListingContext(repo, product), getTextProviderStatuses()]);
+  const readyProviders = providers.filter((p) => p.configured);
   const report = v && "issues" in v.validationReport ? v.validationReport : null;
   const gallery = ctx.gallery;
 
@@ -70,13 +72,40 @@ export default async function ListingProductPage({ params, searchParams }: PageP
       <Card>
         <CardHeader
           title={v ? `İlan v${v.version}` : "İlan"}
-          description="Kural tabanlı motor: aynı girdi → aynı çıktı. Her kayıt yeni sürüm oluşturur ve doğrulama yeniden çalışır."
+          description="Kural motoru (aynı girdi → aynı çıktı) veya AI. Her kayıt yeni sürüm oluşturur ve doğrulama her seferinde yeniden çalışır."
           action={
-            <ActionForm action={generateListingAction.bind(null, productId)} submitLabel={v ? "Veriden yeniden oluştur" : "İlan oluştur"} className="flex items-center gap-3" variant={v ? "secondary" : "primary"} resetOnSuccess={false}>
-              {null}
-            </ActionForm>
+            <div className="flex flex-wrap items-center gap-3">
+              <ActionForm action={generateListingAction.bind(null, productId)} submitLabel={v ? "Veriden yeniden oluştur" : "İlan oluştur"} className="flex items-center gap-3" variant="secondary" resetOnSuccess={false}>
+                {null}
+              </ActionForm>
+              {readyProviders.length > 0 && (
+                <ActionForm action={improveListingWithAiAction.bind(null, productId)} submitLabel="AI ile oluştur" className="flex items-center gap-3" resetOnSuccess={false}>
+                  {null}
+                </ActionForm>
+              )}
+            </div>
           }
         />
+        <div className="border-b border-line px-5 py-3 text-xs text-muted" data-testid="ai-providers">
+          {readyProviders.length === 0 ? (
+            <>
+              AI metin sağlayıcısı bağlı değil. <Link href="/settings/integrations" className="text-teal hover:underline">Ayarlar → Entegrasyonlar</Link>&apos;dan ücretsiz Google Gemini
+              anahtarı eklendiğinde “AI ile oluştur” açılır.
+            </>
+          ) : (
+            <>
+              AI sırası:{" "}
+              {readyProviders.map((p, k) => (
+                <span key={p.id}>
+                  {k > 0 && " → "}
+                  {p.label} <span className="font-mono">({p.model})</span>
+                  {!p.free && " · ücretli"}
+                </span>
+              ))}
+              . AI başlığı, 13 tag&apos;i ve açıklama girişini yazar; malzeme, ölçü ve uyarı bölümleri doğrulanmış veriden gelir. Sağlayıcılara yalnızca ürün bilgisi gönderilir.
+            </>
+          )}
+        </div>
         {!v ? (
           <EmptyState title="Henüz ilan yok">Brief, varyasyonlar ve mockup&apos;lar hazırsa “İlan oluştur” ile başlayın.</EmptyState>
         ) : (
@@ -87,7 +116,7 @@ export default async function ListingProductPage({ params, searchParams }: PageP
                   {LISTING_VERSION_STATUS_LABELS[v.status]}
                 </Badge>
                 <span className="text-muted">
-                  {v.generator === "manual-edit" ? "Elle düzenlendi" : "Motor çıktısı"} · {new Date(v.createdAt).toLocaleString("tr-TR")}
+                  {v.generator === "manual-edit" ? "Elle düzenlendi" : v.generator.startsWith("ai:") ? `AI: ${v.generator.split(":").slice(1, 2).join("")} (${v.generator.split(":").slice(2).join(":")})` : "Motor çıktısı"} · {new Date(v.createdAt).toLocaleString("tr-TR")}
                 </span>
               </div>
               <ActionForm action={saveListingAction.bind(null, productId, v.id)} submitLabel="Yeni sürüm olarak kaydet" className="grid gap-3" resetOnSuccess={false}>

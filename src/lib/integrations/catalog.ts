@@ -5,6 +5,12 @@
  */
 
 export const INTEGRATION_KEYS = [
+  "aiText",
+  "gemini",
+  "groq",
+  "openrouter",
+  "mistral",
+  "cloudflareAi",
   "anthropic",
   "etsy",
   "openai",
@@ -15,6 +21,16 @@ export const INTEGRATION_KEYS = [
   "imageWorker",
 ] as const;
 export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
+
+/** Metin sağlayıcılarının varsayılan modelleri (2026-12-05 itibarıyla ücretsiz katmanda olanlar). */
+export const DEFAULT_TEXT_MODELS = {
+  gemini: "gemini-3.8-flash",
+  groq: "openai/gpt-oss-120b",
+  openrouter: "openrouter/free",
+  mistral: "mistral-small-latest",
+  cloudflare: "@cf/openai/gpt-oss-120b",
+  anthropic: "claude-opus-5-5",
+} as const;
 
 export type FieldKind = "secret" | "text" | "url";
 
@@ -33,6 +49,8 @@ export interface IntegrationField {
    * mağazaya bağlanır). "shop": her mağazaya özel (ör. Etsy shop_id). Varsayılan "account".
    */
   scope?: FieldScope;
+  /** İsteğe bağlı alan: boş kalması entegrasyonu "eksik" yapmaz (ör. model adı). */
+  optional?: boolean;
 }
 
 export type FieldScope = "account" | "shop";
@@ -54,10 +72,85 @@ export interface IntegrationDefinition {
 
 export const INTEGRATIONS: IntegrationDefinition[] = [
   {
+    key: "aiText",
+    name: "AI metin sağlayıcı sırası",
+    purpose: "İlan metni için hangi modelin önce deneneceği",
+    phase: 5,
+    note: "Virgülle ayrılmış sağlayıcı sırası. Anahtarı girilmiş ilk sağlayıcı kullanılır; limit veya hata olursa sıradakine geçilir. Boş bırakılırsa: gemini,groq,mistral,openrouter,cloudflare,anthropic. Sağlayıcılara yalnızca ürün bilgisi gider; müşteri veya sipariş verisi gönderilmez.",
+    fields: [
+      {
+        name: "AI_TEXT_PROVIDER_ORDER",
+        label: "Sağlayıcı sırası",
+        kind: "text",
+        optional: true,
+        hint: "Örn. gemini,groq,mistral,openrouter,cloudflare,anthropic",
+        pattern: /^(gemini|groq|openrouter|mistral|cloudflare|anthropic)(,(gemini|groq|openrouter|mistral|cloudflare|anthropic))*$/,
+        patternMessage: "Yalnızca gemini, groq, openrouter, mistral, cloudflare, anthropic; virgülle ve boşluksuz.",
+      },
+    ],
+  },
+  {
+    key: "gemini",
+    name: "Google Gemini (ücretsiz katman)",
+    purpose: "İlan metni: önerilen ana sağlayıcı",
+    phase: 5,
+    note: "aistudio.google.com → Get API key → Create API key. Projede faturalandırma açılmadıkça ücretsiz katmanda kalır. Ücretsiz katmanda Google gönderilen metni ürün geliştirmek için kullanabilir ve insan inceleyiciler okuyabilir; bu yüzden yalnızca ürün bilgisi gönderilir.",
+    fields: [
+      { name: "GEMINI_API_KEY", label: "API anahtarı", kind: "secret", hint: "Google AI Studio → API keys." },
+      { name: "GEMINI_MODEL", label: "Model", kind: "text", optional: true, hint: `Boş bırakılırsa ${DEFAULT_TEXT_MODELS.gemini}. Gizli değildir.`, pattern: /^[A-Za-z0-9._:\/@-]{2,100}$/, patternMessage: "Model adı geçersiz." },
+    ],
+  },
+  {
+    key: "groq",
+    name: "Groq (ücretsiz katman)",
+    purpose: "İlan metni: hızlı yedek sağlayıcı",
+    phase: 5,
+    note: "console.groq.com → API Keys. 14 Aralık 2026'dan itibaren ücretsiz modeller günde 100 istekle sınırlı.",
+    fields: [
+      { name: "GROQ_API_KEY", label: "API anahtarı", kind: "secret", hint: "Genellikle “gsk_” ile başlar." },
+      { name: "GROQ_MODEL", label: "Model", kind: "text", optional: true, hint: `Boş bırakılırsa ${DEFAULT_TEXT_MODELS.groq}. Gizli değildir.`, pattern: /^[A-Za-z0-9._:\/@-]{2,100}$/, patternMessage: "Model adı geçersiz." },
+    ],
+  },
+  {
+    key: "openrouter",
+    name: "OpenRouter (ücretsiz modeller)",
+    purpose: "İlan metni: tek anahtarla çok model",
+    phase: 5,
+    note: "openrouter.ai → Keys. “:free” modeller dakikada 20, günde 50 istek (bir kez 10$ kredi alınırsa günde 1.000).",
+    fields: [
+      { name: "OPENROUTER_API_KEY", label: "API anahtarı", kind: "secret", hint: "Genellikle “sk-or-” ile başlar." },
+      { name: "OPENROUTER_MODEL", label: "Model", kind: "text", optional: true, hint: `Boş bırakılırsa ${DEFAULT_TEXT_MODELS.openrouter}. Gizli değildir.`, pattern: /^[A-Za-z0-9._:\/@-]{2,100}$/, patternMessage: "Model adı geçersiz." },
+    ],
+  },
+  {
+    key: "mistral",
+    name: "Mistral (ücretsiz Experiment planı)",
+    purpose: "İlan metni: yedek sağlayıcı",
+    phase: 5,
+    note: "console.mistral.ai → API Keys (Experiment planı ücretsizdir).",
+    fields: [
+      { name: "MISTRAL_API_KEY", label: "API anahtarı", kind: "secret" },
+      { name: "MISTRAL_MODEL", label: "Model", kind: "text", optional: true, hint: `Boş bırakılırsa ${DEFAULT_TEXT_MODELS.mistral}. Gizli değildir.`, pattern: /^[A-Za-z0-9._:\/@-]{2,100}$/, patternMessage: "Model adı geçersiz." },
+    ],
+  },
+  {
+    key: "cloudflareAi",
+    name: "Cloudflare Workers AI (ücretsiz kota)",
+    purpose: "İlan metni: son yedek",
+    phase: 5,
+    note: "Ücretsiz planda günde 10.000 neuron. Token “Workers AI” iznine sahip olmalı.",
+    fields: [
+      { name: "CLOUDFLARE_ACCOUNT_ID", label: "Account ID", kind: "text", hint: "Cloudflare paneli → sağ kenardaki Account ID.", pattern: /^[a-f0-9]{32}$/, patternMessage: "Account ID 32 karakterlik küçük harfli hex olmalı." },
+      { name: "CLOUDFLARE_API_TOKEN", label: "API token", kind: "secret" },
+      { name: "CLOUDFLARE_AI_MODEL", label: "Model", kind: "text", optional: true, hint: `Boş bırakılırsa ${DEFAULT_TEXT_MODELS.cloudflare}. Gizli değildir.`, pattern: /^[A-Za-z0-9._:\/@-]{2,100}$/, patternMessage: "Model adı geçersiz." },
+    ],
+  },
+  {
     key: "anthropic",
     name: "Claude API",
-    purpose: "Brief, listing metni ve analiz agent'ları",
+    purpose: "Ücretli · ilan metni (en yüksek kalite), brief ve analiz agent'ları",
     phase: 2,
+    note: "Ücretlidir: yalnızca anahtar girilirse ve sağlayıcı sırasında yer alırsa kullanılır.",
     fields: [
       {
         name: "ANTHROPIC_API_KEY",
@@ -67,6 +160,7 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
         pattern: /^sk-ant-[A-Za-z0-9_-]{10,}$/,
         patternMessage: "Claude API anahtarı “sk-ant-” ile başlamalı.",
       },
+      { name: "ANTHROPIC_MODEL", label: "Model", kind: "text", optional: true, hint: `Boş bırakılırsa ${DEFAULT_TEXT_MODELS.anthropic}. Gizli değildir.`, pattern: /^[A-Za-z0-9._:\/@-]{2,100}$/, patternMessage: "Model adı geçersiz." },
     ],
   },
   {
