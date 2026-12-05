@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
@@ -12,6 +13,7 @@ import type { ActionState } from "./products";
  * Değerler şifrelenerek saklanır; aktivite kaydına yalnızca alan ADLARI yazılır.
  */
 export async function saveIntegrationAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("settings");
   const user = await requireUser();
   const parsed = z.enum(INTEGRATION_KEYS).safeParse(formData.get("integration"));
   if (!parsed.success) return { error: "Geçersiz entegrasyon." };
@@ -43,6 +45,7 @@ export async function saveIntegrationAction(_: ActionState, formData: FormData):
 }
 
 export async function deleteIntegrationValueAction(name: string): Promise<ActionState> {
+  await requireAnyModule("settings");
   await requireUser();
   if (!FIELD_NAMES.has(name)) return { error: "Geçersiz alan." };
   try {

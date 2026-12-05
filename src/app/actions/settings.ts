@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { audit, getRepository } from "@/lib/data";
@@ -24,6 +25,7 @@ const brandSchema = z
   .refine((v) => v.minMarginPct <= v.targetMarginPct, { message: "Minimum marj hedef marjdan büyük olamaz.", path: ["minMarginPct"] });
 
 export async function saveBrandAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("settings");
   const parsed = brandSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const v = parsed.data;
@@ -68,6 +70,7 @@ const feeSchema = z.object({
 });
 
 export async function saveFeeScheduleAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("settings");
   const parsed = feeSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: `${String(parsed.error.issues[0].path[0])}: ${parsed.error.issues[0].message}` };
   const v = parsed.data;
@@ -97,6 +100,7 @@ const sizeSchema = z.object({
 });
 
 export async function saveSizeAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("settings");
   const parsed = sizeSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const v = parsed.data;
@@ -119,6 +123,7 @@ const materialSchema = z.object({
 });
 
 export async function saveMaterialAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("settings");
   const parsed = materialSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const v = parsed.data;
@@ -144,5 +149,6 @@ export async function saveMaterialAction(_: ActionState, formData: FormData): Pr
 
 // Faz 2'de Opportunity ekranında kullanılacak; ağırlık doğrulaması şimdiden hazır.
 export async function validateWeightsAction(weights: Record<string, number>) {
+  await requireAnyModule("settings");
   return validateWeights(weights as never);
 }

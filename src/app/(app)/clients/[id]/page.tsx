@@ -1,0 +1,202 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  deleteClientOrderAction,
+  importClientOrdersAction,
+  inviteClientUserAction,
+  removeClientUserAction,
+  saveClientEarningAction,
+  updateClientAction,
+  updateClientOrderAction,
+} from "@/app/actions/clients";
+import { EarningFields, currentMonth } from "@/components/clients/earning-fields";
+import { EtsyExportGuide } from "@/components/clients/etsy-export-guide";
+import { OrderUploadForm } from "@/components/clients/order-upload-form";
+import { EarningsTable, MonthlySummaryCard, OrderStats, OrdersTable } from "@/components/clients/tables";
+import { ActionForm } from "@/components/settings-forms";
+import { Button, Card, CardHeader, Field, Input, Notice, PageHeader, Select, Textarea } from "@/components/ui";
+import { getMemberAccess, requireModule } from "@/lib/auth/access";
+import { inviteAvailable } from "@/lib/auth/invite";
+import { backendMode } from "@/lib/config/env";
+import { getRepository } from "@/lib/data";
+import { isAdmin } from "@/lib/domain/access";
+import { CLIENT_ORDER_STATUS_LABELS, CLIENT_ORDER_STATUSES, formatMonth } from "@/lib/domain/client-orders";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export const metadata = { title: "3D müşterisi" };
+
+async function portalUsers(clientId: string) {
+  if (backendMode() !== "supabase") return [];
+  const sb = await createSupabaseServerClient();
+  const { data } = await sb.from("client_users").select("user_id, email, created_at").eq("client_id", clientId).order("created_at");
+  return (data ?? []).map((r) => ({ userId: r.user_id as string, email: (r.email as string | null) ?? (r.user_id as string) }));
+}
+
+export default async function ClientDetailPage({ params, searchParams }: PageProps<"/clients/[id]">) {
+  await requireModule("clients");
+  const { id } = await params;
+  const repo = await getRepository();
+  const client = await repo.get("figureClients", id);
+  if (!client) notFound();
+  const [orders, earnings, users, access] = await Promise.all([
+    repo.list("clientOrders", { where: { clientId: id }, limit: 100_000 }),
+    repo.list("clientEarnings", { where: { clientId: id } }),
+    portalUsers(id),
+    getMemberAccess(),
+  ]);
+  orders.sort((a, b) => (b.saleDate ?? "").localeCompare(a.saleDate ?? ""));
+  const q = (await searchParams).month;
+  const month = typeof q === "string" && /^\d{4}-\d{2}$/.test(q) ? q : currentMonth();
+  const existing = earnings.find((e) => e.periodMonth.startsWith(month)) ?? null;
+  const owner = isAdmin(access);
+
+  return (
+    <div className="max-w-7xl space-y-6">
+      <PageHeader
+        title={client.name}
+        description={
+          <>
+            <Link className="text-teal underline" href="/clients">
+              3D müşterileri
+            </Link>{" "}
+            · {client.etsyShopName ? `Etsy: ${client.etsyShopName}` : "Etsy mağazası girilmedi"}
+          </>
+        }
+      />
+      <OrderStats orders={orders} />
+
+      <Card>
+        <CardHeader title="Siparişler" description={`${orders.length} satır · durum ve takip kodu müşterinin portalında görünür`} />
+        <OrdersTable
+          orders={orders}
+          showAddress
+          emptyText="Müşteri portalından dosya yüklendiğinde ya da aşağıdan siz yüklediğinizde burada görünür."
+          renderActions={(o) => (
+            <details>
+              <summary className="cursor-pointer text-xs text-teal">Güncelle</summary>
+              <div className="mt-2 w-64">
+                <ActionForm action={updateClientOrderAction.bind(null, o.id)} submitLabel="Kaydet" resetOnSuccess={false} className="grid gap-2">
+                  <Select name="status" defaultValue={o.status} aria-label="Durum">
+                    {CLIENT_ORDER_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {CLIENT_ORDER_STATUS_LABELS[s]}
+                      </option>
+                    ))}
+                  </Select>
+                  <Input name="trackingCode" defaultValue={o.trackingCode ?? ""} placeholder="Takip kodu" maxLength={120} aria-label="Takip kodu" />
+                  <Input name="teamNote" defaultValue={o.teamNote ?? ""} placeholder="Not (müşteri görür)" maxLength={1000} aria-label="Not" />
+                </ActionForm>
+                <form action={deleteClientOrderAction.bind(null, o.id)} className="mt-2">
+                  <Button variant="ghost" className="px-0 text-xs text-burgundy">
+                    Satırı sil
+                  </Button>
+                </form>
+              </div>
+            </details>
+          )}
+        />
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Müşteri adına dosya yükle" description="Etsy Order Items / Orders CSV'si veya .xlsx. Var olan satırlar atlanır." />
+          <div className="p-5">
+            <OrderUploadForm action={importClientOrdersAction.bind(null, id)} />
+          </div>
+        </Card>
+        <MonthlySummaryCard orders={orders} />
+      </div>
+
+      <Card>
+        <CardHeader title="Aylık kazançlar" description="Müşteri kendi rakamlarını portaldan girer; üretim payını ekip girer." />
+        <EarningsTable earnings={earnings} showTeamFields />
+        <div className="border-t border-line p-5">
+          <p className="mb-3 text-sm font-medium">
+            {existing ? `${formatMonth(existing.periodMonth)} — düzenle` : "Ay ekle"}
+            {earnings.length > 0 && (
+              <span className="ml-2 text-xs font-normal text-muted">
+                Düzenle:{" "}
+                {earnings.map((e) => (
+                  <Link key={e.id} className="mr-2 text-teal underline" href={`/clients/${id}?month=${e.periodMonth.slice(0, 7)}`}>
+                    {e.periodMonth.slice(0, 7)}
+                  </Link>
+                ))}
+              </span>
+            )}
+          </p>
+          <ActionForm key={month} action={saveClientEarningAction.bind(null, id)} resetOnSuccess={false} className="grid gap-4 md:grid-cols-3">
+            <EarningFields team defaults={existing} month={month} />
+          </ActionForm>
+        </div>
+      </Card>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader title="Portal girişi" description="Müşteri bu e-postayla giriş yapar ve yalnızca kendi siparişlerini/kazançlarını görür." />
+          <div className="space-y-4 p-5">
+            {users.length === 0 ? (
+              <p className="text-sm text-muted">Henüz portal kullanıcısı yok.</p>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {users.map((u) => (
+                  <li key={u.userId} className="flex items-center justify-between gap-2">
+                    <span>{u.email}</span>
+                    {owner && (
+                      <form action={removeClientUserAction.bind(null, id, u.userId)}>
+                        <Button variant="ghost" className="text-xs text-burgundy">
+                          Erişimi kaldır
+                        </Button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {backendMode() !== "supabase" ? (
+              <Notice tone="amber" title="Yerel mod">Portal girişleri yalnızca Supabase (canlı) ortamında verilir.</Notice>
+            ) : !owner ? (
+              <p className="text-xs text-muted">Portal girişini yalnızca mağaza sahibi verebilir.</p>
+            ) : !inviteAvailable() ? (
+              <Notice tone="amber" title="Service role anahtarı gerekli">Davet için SUPABASE_SERVICE_ROLE_KEY sunucu ortam değişkeni gerekli.</Notice>
+            ) : (
+              <ActionForm action={inviteClientUserAction.bind(null, id)} submitLabel="Portal daveti gönder" className="grid gap-3">
+                <Field label="Müşterinin e-postası" htmlFor="portal-email">
+                  <Input id="portal-email" name="email" type="email" required maxLength={254} defaultValue={users.length ? "" : (client.contactEmail ?? "")} />
+                </Field>
+              </ActionForm>
+            )}
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="Müşteri bilgileri" />
+          <div className="p-5">
+            <ActionForm action={updateClientAction.bind(null, id)} resetOnSuccess={false}>
+              <Field label="Müşteri adı" htmlFor="c-name">
+                <Input id="c-name" name="name" required maxLength={120} defaultValue={client.name} />
+              </Field>
+              <Field label="İletişim e-postası" htmlFor="c-email">
+                <Input id="c-email" name="contactEmail" type="email" maxLength={254} defaultValue={client.contactEmail ?? ""} />
+              </Field>
+              <Field label="Etsy mağaza adı" htmlFor="c-shop">
+                <Input id="c-shop" name="etsyShopName" maxLength={120} defaultValue={client.etsyShopName ?? ""} />
+              </Field>
+              <Field label="Not" htmlFor="c-notes">
+                <Textarea id="c-notes" name="notes" rows={2} maxLength={2000} defaultValue={client.notes ?? ""} />
+              </Field>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="active" defaultChecked={client.active} /> Aktif
+              </label>
+            </ActionForm>
+          </div>
+        </Card>
+      </div>
+
+      <details>
+        <summary className="cursor-pointer text-sm text-teal">Müşteriye gösterilen “dosyayı nereden alırım?” rehberi</summary>
+        <div className="mt-4">
+          <EtsyExportGuide templateHref="/portal/template" />
+        </div>
+      </details>
+    </div>
+  );
+}

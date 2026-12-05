@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 /**
  * Pazar istihbaratı Server Action'ları (Faz 2). Kazıma (scraping) yoktur:
  * veriler manuel girilir veya kullanıcının yetkili olduğu araçlardan
@@ -63,6 +64,7 @@ async function validDataSource(repo: Repository, id: string | null) {
 // ───────────────────────────── Veri kaynakları ─────────────────────────────
 
 export async function createDataSourceAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   const p = dataSourceSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   return wrap(async () => {
@@ -77,6 +79,7 @@ export async function createDataSourceAction(_: ActionState, fd: FormData): Prom
 }
 
 export async function deleteDataSourceAction(id: string) {
+  await requireAnyModule("intelligence");
   const repo = await getRepository();
   await repo.remove("dataSources", id);
   await audit("data_source.delete", "data_source", id);
@@ -86,6 +89,7 @@ export async function deleteDataSourceAction(id: string) {
 // ───────────────────────────── Pazar kanıtı ─────────────────────────────
 
 export async function addEvidenceAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   const p = evidenceSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   return wrap(async () => {
@@ -98,6 +102,7 @@ export async function addEvidenceAction(_: ActionState, fd: FormData): Promise<A
 }
 
 export async function importEvidenceCsvAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   return wrap(async () => {
     const { rows, errors } = parseCsvRows(await csvText(fd), evidenceSchema);
     if (errors.length) return { error: `${errors.length} satır hatalı; hiçbir satır içe aktarılmadı.`, details: errors.slice(0, 10) };
@@ -113,6 +118,7 @@ export async function importEvidenceCsvAction(_: ActionState, fd: FormData): Pro
 }
 
 export async function deleteEvidenceAction(id: string) {
+  await requireAnyModule("intelligence");
   const repo = await getRepository();
   await repo.remove("marketResearch", id);
   await audit("evidence.delete", "market_research", id);
@@ -138,6 +144,7 @@ async function findOrCreateKeyword(repo: Repository, k: NewEntity<"keywords">) {
 }
 
 export async function addKeywordAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   const p = keywordSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   return wrap(async () => {
@@ -151,6 +158,7 @@ export async function addKeywordAction(_: ActionState, fd: FormData): Promise<Ac
 }
 
 export async function updateKeywordAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   const p = keywordSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   return wrap(async () => {
@@ -162,6 +170,7 @@ export async function updateKeywordAction(id: string, _: ActionState, fd: FormDa
 }
 
 export async function deleteKeywordAction(id: string) {
+  await requireAnyModule("intelligence");
   const repo = await getRepository();
   await repo.remove("keywords", id);
   await audit("keyword.delete", "keyword", id);
@@ -169,6 +178,7 @@ export async function deleteKeywordAction(id: string) {
 }
 
 export async function addKeywordMetricAction(keywordId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   const p = keywordMetricSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   return wrap(async () => {
@@ -182,6 +192,7 @@ export async function addKeywordMetricAction(keywordId: string, _: ActionState, 
 }
 
 export async function importKeywordMetricsCsvAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   return wrap(async () => {
     const { rows, errors } = parseCsvRows(await csvText(fd), keywordMetricCsvSchema);
     if (errors.length) return { error: `${errors.length} satır hatalı; hiçbir satır içe aktarılmadı.`, details: errors.slice(0, 10) };
@@ -215,6 +226,7 @@ export async function importKeywordMetricsCsvAction(_: ActionState, fd: FormData
 // ───────────────────────────── Rakipler ─────────────────────────────
 
 export async function addCompetitorAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   const p = competitorSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   return wrap(async () => {
@@ -226,6 +238,7 @@ export async function addCompetitorAction(_: ActionState, fd: FormData): Promise
 }
 
 export async function updateCompetitorAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   const p = competitorSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   return wrap(async () => {
@@ -237,6 +250,7 @@ export async function updateCompetitorAction(id: string, _: ActionState, fd: For
 }
 
 export async function deleteCompetitorAction(id: string) {
+  await requireAnyModule("intelligence");
   const repo = await getRepository();
   await repo.remove("competitors", id);
   await audit("competitor.delete", "competitor", id);
@@ -245,6 +259,7 @@ export async function deleteCompetitorAction(id: string) {
 }
 
 export async function addListingAction(competitorId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   const p = listingSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   if (!p.data.etsyListingId && !p.data.listingUrl && !p.data.title) return { error: "Listing ID, URL veya başlıktan en az biri gerekli." };
@@ -258,6 +273,7 @@ export async function addListingAction(competitorId: string, _: ActionState, fd:
 }
 
 export async function deleteListingAction(competitorId: string, id: string) {
+  await requireAnyModule("intelligence");
   const repo = await getRepository();
   await repo.remove("competitorListings", id);
   await audit("competitor_listing.delete", "competitor_listing", id, { competitorId });
@@ -265,6 +281,7 @@ export async function deleteListingAction(competitorId: string, id: string) {
 }
 
 export async function addSnapshotAction(competitorId: string, listingId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   const p = snapshotSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   return wrap(async () => {
@@ -282,6 +299,7 @@ export async function addSnapshotAction(competitorId: string, listingId: string,
  * Mağaza ve ilan yoksa oluşturulur; gözlem her zaman yeni satırdır (zaman serisi).
  */
 export async function importCompetitorCsvAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   return wrap(async () => {
     const { rows, errors } = parseCsvRows(await csvText(fd), competitorSnapshotCsvSchema);
     if (errors.length) return { error: `${errors.length} satır hatalı; hiçbir satır içe aktarılmadı.`, details: errors.slice(0, 10) };
@@ -356,6 +374,7 @@ export async function importCompetitorCsvAction(_: ActionState, fd: FormData): P
 // ───────────────────────────── Pinterest ─────────────────────────────
 
 export async function addPinterestTrendAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   const p = pinterestSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   return wrap(async () => {
@@ -367,6 +386,7 @@ export async function addPinterestTrendAction(_: ActionState, fd: FormData): Pro
 }
 
 export async function importPinterestCsvAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("intelligence");
   return wrap(async () => {
     const { rows, errors } = parseCsvRows(await csvText(fd), pinterestSchema);
     if (errors.length) return { error: `${errors.length} satır hatalı; hiçbir satır içe aktarılmadı.`, details: errors.slice(0, 10) };
@@ -381,6 +401,7 @@ export async function importPinterestCsvAction(_: ActionState, fd: FormData): Pr
 }
 
 export async function deletePinterestTrendAction(id: string) {
+  await requireAnyModule("intelligence");
   const repo = await getRepository();
   await repo.remove("pinterestTrends", id);
   await audit("pinterest_trend.delete", "pinterest_trend", id);

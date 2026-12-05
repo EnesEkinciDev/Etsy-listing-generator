@@ -29,6 +29,7 @@ Fiyatlar 2026-12-04'te supabase.com/pricing ve vercel.com/docs/plans/pro sayfala
    6. `20261206000001_multi_shop_figures.sql` (çoklu mağaza + 3D figür hattı)
    7. `20261207000001_mockup_engine.sql` (Faz 4: oda şablonları, mockup işleri/çıktıları, AI oda ve kaynak hash kısıtları)
    8. `20261208000001_listing_studio.sql` (Faz 5: ilan sürümü tag/başlık/durum kuralları, onay için geçerli doğrulama raporu, ürün başına tek ilan, yayın için kullanıcı şartı)
+   9. `20261210000001_team_and_client_portal.sql` (ekip modül yetkileri, 3D müşterileri, müşteri siparişleri/kazançları, müşteri portalı RLS'i)
 
    Mevcut bir projeyi güncellerken yalnızca henüz çalıştırılmamış dosyaları çalıştırın; yeni migration **kod production'a çıkmadan önce** uygulanmalıdır.
 
@@ -79,6 +80,17 @@ uygulama açıldıktan sonra **Ayarlar → Entegrasyonlar** ekranından girilir.
 - **Ayarlar → Üretim & ücretler**: ABD Etsy ücretleri varsayılan olarak yüklüdür (kaynak ve tarih kayıtlı).
   Mağaza son 365 günde $10.000 satışı geçtiğinde Offsite Ads oranını %12'ye düşürün.
 - Ürün, ölçü ve malzeme bilgileri Printseekers belgeleri geldikçe doğrulanır.
+
+## Ekip ve 3D müşteri portalı
+
+- **Yönetim** (`/admin`, yalnızca sahip): ekibe e-postayla davet, rol (Sahip / Düzenleyici / İzleyici) ve modül yetkileri.
+  Rol veritabanında yazma iznini belirler (RLS); modüller menüyü ve erişilebilen sayfaları (proxy + Server Action kontrolü).
+- **3D müşterileri** (`/clients`, figür mağazası): müşteri kaydı, sipariş durumu/takip kodu, aylık kazanç + üretim payı,
+  portal daveti. Müşteri kullanıcıları ekip üyesi değildir; giriş yaptıklarında `/portal`'a yönlenir ve RLS ile
+  yalnızca kendi kayıtlarını görürler. Sipariş dosyası: Etsy Order Items / Orders CSV'si veya .xlsx.
+- Davet için Vercel'de `SUPABASE_SERVICE_ROLE_KEY` gerekir (yalnızca sunucuda kullanılır). Davet bağlantısı
+  Supabase Auth → URL Configuration → Redirect URLs listesinde `https://<alan-adı>/login` olmalıdır; yoksa Site URL'ye düşer
+  (o da çalışır).
 
 ## Bilinen sınırlamalar
 
