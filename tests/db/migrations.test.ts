@@ -299,4 +299,54 @@ describe("Supabase migration'ları", () => {
     await expect(db.query(`update etsy_listings set state = 'ACTIVE' where id = $1`, [l])).rejects.toThrow();
     await expect(db.query(`update etsy_listings set state = 'LIVE' where id = $1`, [l])).rejects.toThrow();
   });
+
+  it("Faz 6: Pinterest içerik kuralları — 2:3 format, uzunluk, onay/zamanlama/yayın kaydı, eksik metrik NULL, pano", async () => {
+    const pid = await product();
+    const art = (
+      await db.query<{ id: string }>(
+        `insert into artwork_assets (workspace_id, product_id, design_version, stage, file_name, storage_path, mime_type, bytes, sha256)
+         values ($1, $2, 1, 'ORIGINAL', 'p.png', 'p/p.png', 'image/png', 10, 'abc') returning id`,
+        [WS, pid],
+      )
+    ).rows[0].id;
+    const job = (await db.query<{ id: string }>(`insert into mockup_jobs (workspace_id, product_id, source_asset_id, source_sha256, status) values ($1,$2,$3,'abc','SUCCEEDED') returning id`, [WS, pid, art])).rows[0].id;
+    const m = (
+      await db.query<{ id: string }>(
+        `insert into mockup_assets (workspace_id, mockup_job_id, product_id, design_version, role, format, storage_path, width_px, height_px, status, source_sha256, sha256)
+         values ($1,$2,$3,1,'PINTEREST','PORTRAIT_2_3','pin.jpg',1000,1500,'APPROVED','abc','def') returning id`,
+        [WS, job, pid],
+      )
+    ).rows[0].id;
+    const ins = (cols: string, vals: unknown[]) =>
+      db.query<{ id: string }>(
+        `insert into pinterest_content (workspace_id, product_id, content_type, title, description${cols ? ", " + cols : ""}) values ($1,$2,'PRODUCT_SHOWCASE','Moody Peony Wallpaper','Desc'${vals.map((_, k) => `, $${k + 3}`).join("")}) returning id`,
+        [WS, pid, ...vals],
+      );
+    await expect(db.query(`insert into pinterest_content (workspace_id, product_id, content_type, title, description) values ($1,$2,'SPAM','t','d')`, [WS, pid])).rejects.toThrow();
+    await expect(ins("title", ["t".repeat(101)])).rejects.toThrow();
+    await expect(db.query(`insert into pinterest_content (workspace_id, product_id, content_type, title, description) values ($1,$2,'SEASONAL','t',$3)`, [WS, pid, "d".repeat(801)])).rejects.toThrow();
+    await expect(ins("destination_url", ["http://www.etsy.com/listing/1"])).rejects.toThrow();
+    await expect(ins("status", ["APPROVED"])).rejects.toThrow();
+    const c = (await ins("mockup_asset_id, destination_url", [m, "https://www.etsy.com/listing/1234567"])).rows[0].id;
+    await db.query(`update pinterest_content set status = 'APPROVED', approved_at = now(), approved_by = $2 where id = $1`, [c, USER]);
+    await expect(db.query(`update pinterest_content set status = 'SCHEDULED' where id = $1`, [c])).rejects.toThrow();
+    await db.query(`update pinterest_content set status = 'SCHEDULED', scheduled_for = now() + interval '1 day' where id = $1`, [c]);
+    await expect(db.query(`update pinterest_content set status = 'PUBLISHED', published_at = now() where id = $1`, [c])).rejects.toThrow();
+    await expect(db.query(`update pinterest_content set status = 'PUBLISHED', published_at = now(), published_by = $2, publish_method = 'BOT' where id = $1`, [c, USER])).rejects.toThrow();
+    await db.query(`update pinterest_content set status = 'PUBLISHED', published_at = now(), published_by = $2, publish_method = 'MANUAL' where id = $1`, [c, USER]);
+
+    await db.query(`insert into pinterest_pin_metrics (workspace_id, content_id, period_start, period_end, impressions, source) values ($1,$2,'2026-12-01','2026-12-07',100,'CSV')`, [WS, c]);
+    const mrow = await db.query<{ saves: number | null }>(`select saves from pinterest_pin_metrics where content_id = $1`, [c]);
+    expect(mrow.rows[0].saves).toBeNull();
+    await expect(db.query(`insert into pinterest_pin_metrics (workspace_id, content_id, period_start, period_end, impressions, source) values ($1,$2,'2026-12-01','2026-12-07',5,'CSV')`, [WS, c])).rejects.toThrow();
+    await expect(db.query(`insert into pinterest_pin_metrics (workspace_id, content_id, period_start, period_end, saves, source) values ($1,$2,'2026-12-08','2026-12-01',1,'CSV')`, [WS, c])).rejects.toThrow();
+    await expect(db.query(`insert into pinterest_pin_metrics (workspace_id, content_id, period_start, period_end, saves, source) values ($1,$2,'2026-12-08','2026-12-09',-1,'CSV')`, [WS, c])).rejects.toThrow();
+
+    const b = (await db.query<{ id: string }>(`insert into pinterest_boards (workspace_id, name, topics) values ($1,'Moody Bedroom','{bedroom}') returning id`, [WS])).rows[0].id;
+    await expect(db.query(`insert into pinterest_boards (workspace_id, name) values ($1,'Moody Bedroom')`, [WS])).rejects.toThrow();
+    await db.query(`update pinterest_content set board_id = $2 where id = $1`, [c, b]);
+    await db.query(`DELETE FROM pinterest_boards WHERE id = $1`, [b]);
+    const after = await db.query<{ board_id: string | null }>(`select board_id from pinterest_content where id = $1`, [c]);
+    expect(after.rows[0].board_id).toBeNull();
+  });
 });

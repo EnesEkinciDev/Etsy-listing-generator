@@ -21,6 +21,7 @@ import type {
 import type { MockupAsset, MockupJob, MockupTemplate } from "@/lib/domain/mockup-records";
 import type { FigureSpec, FigureVariant } from "@/lib/domain/figures";
 import type { EtsyListing, ListingVersion } from "@/lib/domain/listing-records";
+import type { PinMetric, PinterestBoard, PinterestContent } from "@/lib/domain/pinterest";
 
 export interface EntityMap {
   dataSources: DataSource;
@@ -43,6 +44,9 @@ export interface EntityMap {
   figureVariants: FigureVariant;
   etsyListings: EtsyListing;
   listingVersions: ListingVersion;
+  pinterestBoards: PinterestBoard;
+  pinterestContent: PinterestContent;
+  pinMetrics: PinMetric;
 }
 export type EntityName = keyof EntityMap;
 
@@ -283,6 +287,36 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     numeric: [],
     arrays: ["secondaryKeywords", "tags", "altTexts", "galleryPlan", "variations", "pinterest", "seoStrategy", "differentiation"],
     unique: [["listingId", "version"]],
+    children: [{ entity: "pinterestContent", fk: "listingVersionId", mode: "setNull" }],
+  },
+  pinterestBoards: {
+    table: "pinterest_boards",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: [],
+    arrays: ["topics"],
+    unique: [["name"]],
+    children: [{ entity: "pinterestContent", fk: "boardId", mode: "setNull" }],
+  },
+  pinterestContent: {
+    table: "pinterest_content",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["designVersion"],
+    arrays: ["keywords"],
+    unique: [],
+    children: [{ entity: "pinMetrics", fk: "contentId", mode: "cascade" }],
+  },
+  pinMetrics: {
+    table: "pinterest_pin_metrics",
+    sortField: "periodEnd",
+    hasCreatedAt: false,
+    hasUpdatedAt: false,
+    numeric: ["impressions", "saves", "pinClicks", "outboundClicks"],
+    arrays: [],
+    unique: [["contentId", "periodStart", "periodEnd"]],
     children: [],
   },
 };

@@ -275,7 +275,7 @@ export default async function MockupProductPage({ params }: PageProps<"/mockup-s
                                     ["realism", "Oda gerçekçi (showroom değil)"],
                                     ["motif", "Motif korunmuş, bozulma yok"],
                                     ["occlusion", "Mobilya maskesi ve kenarlar doğru"],
-                                    ["square", "Kare kadrajda ana motif görünür"],
+                                    ["square", "Kare/dikey kadrajda ana motif görünür"],
                                   ] as const
                                 ).map(([k, label]) => (
                                   <label key={k} className="flex items-center gap-1.5">

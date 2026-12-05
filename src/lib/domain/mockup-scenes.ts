@@ -127,7 +127,7 @@ export interface RoomPromptInput {
   productType: ProductType;
   scene: SceneKey;
   style: StyleProfile;
-  format: "LANDSCAPE_4_3" | "SQUARE_1_1";
+  format: "LANDSCAPE_4_3" | "SQUARE_1_1" | "PORTRAIT_2_3";
 }
 
 export interface RoomPrompt {
@@ -146,7 +146,7 @@ export function generateRoomPrompt(i: RoomPromptInput): RoomPrompt {
   const styling = stylingFor(i.productId, i.scene, i.style);
   const mural = i.productType === "WALLPAPER_MURAL";
   const closeUp = i.scene === "ARCHITECTURAL_CLOSE_UP";
-  const aspect = i.format === "SQUARE_1_1" ? "square 1:1" : "landscape 4:3";
+  const aspect = i.format === "SQUARE_1_1" ? "square 1:1" : i.format === "PORTRAIT_2_3" ? "portrait 2:3" : "landscape 4:3";
   const prompt = [
     `Photorealistic interior photograph of a ${scene.label.toLowerCase()} in a lived-in American home.`,
     `The ${scene.feature} is completely blank: a flat, smooth, evenly painted matte warm-white wall with no wallpaper, no pattern, no artwork, no shelves, no mirrors and no wall decor.`,
@@ -183,7 +183,11 @@ export function generateRoomPrompt(i: RoomPromptInput): RoomPrompt {
     notes: [
       "Bu prompt yalnızca boş oda üretir. Desen, oda görseline sonradan ve değiştirilmeden yerleştirilir (Aşama 2).",
       "Üretilen oda görseli bir AI görselidir; gerçek kurulum fotoğrafı olarak sunulamaz.",
-      i.format === "SQUARE_1_1" ? "Kare formatta ana motifin görünür kaldığını ayrıca kontrol edin." : "Varsayılan galeri çıktısı 3200×2400 (4:3).",
+      i.format === "SQUARE_1_1"
+        ? "Kare formatta ana motifin görünür kaldığını ayrıca kontrol edin."
+        : i.format === "PORTRAIT_2_3"
+          ? "Pinterest için dikey oda: duvar kadrajın büyük kısmını kaplamalı, motif küçük önizlemede seçilebilmeli (1000×1500)."
+          : "Varsayılan galeri çıktısı 3200×2400 (4:3).",
     ],
   };
 }
@@ -201,5 +205,6 @@ export const MOCKUP_ROLE_LABELS: Record<MockupRole, string> = {
 export const MOCKUP_FORMATS = {
   LANDSCAPE_4_3: { label: "4:3 yatay (3200×2400)", width: 3200, height: 2400 },
   SQUARE_1_1: { label: "1:1 kare (2000×2000)", width: 2000, height: 2000 },
+  PORTRAIT_2_3: { label: "2:3 dikey Pinterest (1000×1500)", width: 1000, height: 1500 },
 } as const;
 export type MockupFormat = keyof typeof MOCKUP_FORMATS;
