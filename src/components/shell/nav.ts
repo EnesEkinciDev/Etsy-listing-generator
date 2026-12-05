@@ -18,5 +18,7 @@ export const NAV: NavItem[] = [
   { href: "/pinterest", label: "Pinterest", phase: 1 },
   { href: "/analytics", label: "Analitik", phase: 1 },
   { href: "/automations", label: "Otomasyonlar", phase: 8 },
+  { href: "/clients", label: "3D müşterileri", phase: 1 },
   { href: "/settings", label: "Ayarlar", phase: 1 },
+  { href: "/admin", label: "Yönetim", phase: 1 },
 ];

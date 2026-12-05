@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { audit, getRepository } from "@/lib/data";
@@ -51,6 +52,7 @@ async function readCsv(formData: FormData) {
 }
 
 export async function importOrdersAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("analytics");
   let rows: Record<string, string>[];
   try {
     rows = await readCsv(formData);
@@ -86,6 +88,7 @@ export async function importOrdersAction(_: ActionState, formData: FormData): Pr
 }
 
 export async function importMetricsAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("analytics");
   let rows: Record<string, string>[];
   try {
     rows = await readCsv(formData);

@@ -22,6 +22,7 @@ import type { MockupAsset, MockupJob, MockupTemplate } from "@/lib/domain/mockup
 import type { FigureSpec, FigureVariant } from "@/lib/domain/figures";
 import type { EtsyListing, ListingVersion } from "@/lib/domain/listing-records";
 import type { PinMetric, PinterestBoard, PinterestContent } from "@/lib/domain/pinterest";
+import type { ClientEarning, ClientOrder, FigureClient } from "@/lib/domain/client-orders";
 
 export interface EntityMap {
   dataSources: DataSource;
@@ -47,6 +48,9 @@ export interface EntityMap {
   pinterestBoards: PinterestBoard;
   pinterestContent: PinterestContent;
   pinMetrics: PinMetric;
+  figureClients: FigureClient;
+  clientOrders: ClientOrder;
+  clientEarnings: ClientEarning;
 }
 export type EntityName = keyof EntityMap;
 
@@ -317,6 +321,39 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     numeric: ["impressions", "saves", "pinClicks", "outboundClicks"],
     arrays: [],
     unique: [["contentId", "periodStart", "periodEnd"]],
+    children: [],
+  },
+  figureClients: {
+    table: "figure_clients",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: [],
+    arrays: [],
+    unique: [["name"]],
+    children: [
+      { entity: "clientOrders", fk: "clientId", mode: "cascade" },
+      { entity: "clientEarnings", fk: "clientId", mode: "cascade" },
+    ],
+  },
+  clientOrders: {
+    table: "client_orders",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["itemTotal", "quantity"],
+    arrays: [],
+    unique: [["clientId", "dedupeKey"]],
+    children: [],
+  },
+  clientEarnings: {
+    table: "client_earnings",
+    sortField: "periodMonth",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["grossSales", "etsyFees", "adSpend", "netEarnings", "ourShare"],
+    arrays: [],
+    unique: [["clientId", "periodMonth"]],
     children: [],
   },
 };

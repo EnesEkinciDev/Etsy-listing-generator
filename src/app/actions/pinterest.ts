@@ -7,6 +7,7 @@
  */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { requireAnyModule } from "@/lib/auth/access";
 import { requireUser } from "@/lib/auth/session";
 import { audit, getRepository, getStorage } from "@/lib/data";
 import type { NewEntity } from "@/lib/data/entities";
@@ -70,6 +71,7 @@ function guard(pin: PinterestContent, action: PinAction) {
 
 /** Etsy'ye elle yüklenen ilanın bağlantısı (API yok). Taslak pinlerin hedef bağlantısı güncellenir. */
 export async function saveEtsyLinkAction(productId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const raw = String(fd.get("etsyListing") ?? "").trim();
     const id = raw ? parseEtsyListingId(raw) : null;
@@ -102,6 +104,7 @@ const generateSchema = z.object({
 });
 
 export async function generatePinsAction(productId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const p = generateSchema.safeParse(formObject(fd));
     if (!p.success) return { error: firstIssue(p.error) };
@@ -185,6 +188,7 @@ const editSchema = z.object({
 
 /** Düzenleme onayı geçersiz kılar: içerik yeniden taslağa döner. */
 export async function savePinAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const p = editSchema.safeParse(formObject(fd));
     if (!p.success) return { error: firstIssue(p.error) };
@@ -239,6 +243,7 @@ export async function savePinAction(id: string, _: ActionState, fd: FormData): P
 
 /** Kullanıcı onayı: güncel verilerle yeniden doğrulanır. */
 export async function approvePinAction(id: string): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const user = await requireUser();
     const { repo, pin, product } = await loadPin(id);
@@ -276,6 +281,7 @@ function parseAt(raw: string): string | null {
 }
 
 export async function schedulePinAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const user = await requireUser();
     const at = parseAt(String(fd.get("at") ?? ""));
@@ -296,6 +302,7 @@ export async function schedulePinAction(id: string, _: ActionState, fd: FormData
 }
 
 export async function unschedulePinAction(id: string): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const { repo, pin } = await loadPin(id);
     guard(pin, "UNSCHEDULE");
@@ -311,6 +318,7 @@ export async function unschedulePinAction(id: string): Promise<ActionState> {
  * Başarılı gönderim pini "yayınlandı" yapmaz; yalnızca aktarım zamanı kaydedilir.
  */
 export async function handoffToMakeAction(id: string): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const make = await requireIntegration("make");
     if (!make.ok) return { error: make.message };
@@ -367,6 +375,7 @@ const publishedSchema = z.object({
 
 /** Yayın kullanıcı tarafından teyit edilir; pin bağlantısı zorunlu (performans takibi için). */
 export async function markPublishedAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const user = await requireUser();
     const p = publishedSchema.safeParse(formObject(fd));
@@ -396,6 +405,7 @@ export async function markPublishedAction(id: string, _: ActionState, fd: FormDa
 }
 
 export async function archivePinAction(id: string): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const { repo, pin } = await loadPin(id);
     guard(pin, "ARCHIVE");
@@ -416,6 +426,7 @@ const boardSchema = z.object({
 });
 
 export async function createBoardAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const p = boardSchema.safeParse(formObject(fd));
     if (!p.success) return { error: firstIssue(p.error) };
@@ -428,6 +439,7 @@ export async function createBoardAction(_: ActionState, fd: FormData): Promise<A
 }
 
 export async function deleteBoardAction(id: string): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const repo = await getRepository();
     await repo.remove("pinterestBoards", id);
@@ -497,6 +509,7 @@ async function saveMetrics(rows: z.infer<typeof pinMetricSchema>[], source: "MAN
 }
 
 export async function addPinMetricAction(contentId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const p = pinMetricSchema.safeParse({ ...formObject(fd), pin: contentId });
     if (!p.success) return { error: firstIssue(p.error) };
@@ -510,6 +523,7 @@ export async function addPinMetricAction(contentId: string, _: ActionState, fd: 
 }
 
 export async function importPinMetricsCsvAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("pinterest");
   return wrap(async () => {
     const file = fd.get("file");
     if (!(file instanceof File) || file.size === 0) return { error: "CSV dosyası seçin." };
