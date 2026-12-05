@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 /**
  * Design Studio + Print QC Server Action'ları (Faz 3).
  * - Product Brief her Design Version için ayrı saklanır.
@@ -31,6 +32,7 @@ async function currentVersion(repo: Repository, product: Product): Promise<Desig
 }
 
 export async function saveBriefAction(productId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("design-studio");
   const repo = await getRepository();
   const product = await repo.getProduct(productId);
   if (!product) return { error: "Ürün bulunamadı." };
@@ -86,6 +88,7 @@ export async function saveBriefAction(productId: string, _: ActionState, fd: For
 }
 
 export async function generatePromptAction(productId: string): Promise<ActionState> {
+  await requireAnyModule("design-studio");
   const repo = await getRepository();
   const product = await repo.getProduct(productId);
   if (!product) return { error: "Ürün bulunamadı." };
@@ -109,6 +112,7 @@ export async function generatePromptAction(productId: string): Promise<ActionSta
 }
 
 export async function newDesignVersionAction(productId: string) {
+  await requireAnyModule("design-studio");
   const repo = await getRepository();
   const product = await repo.getProduct(productId);
   if (!product) return;
@@ -132,6 +136,7 @@ export async function newDesignVersionAction(productId: string) {
 }
 
 export async function setDesignStatusAction(productId: string, versionId: string, status: "APPROVED" | "REJECTED") {
+  await requireAnyModule("design-studio");
   if (status !== "APPROVED" && status !== "REJECTED") return;
   const repo = await getRepository();
   const v = await repo.get("designVersions", versionId);
@@ -177,6 +182,7 @@ async function resolvePrintTargets(repo: Repository, product: Product) {
 }
 
 export async function runPrintQcAction(productId: string, artworkId: string): Promise<ActionState> {
+  await requireAnyModule("design-studio");
   const repo = await getRepository();
   const [product, asset] = await Promise.all([repo.getProduct(productId), repo.getArtwork(artworkId)]);
   if (!product || !asset || asset.productId !== productId) return { error: "Ürün veya artwork bulunamadı." };
@@ -210,6 +216,7 @@ export async function runPrintQcAction(productId: string, artworkId: string): Pr
 }
 
 export async function visualReviewAction(productId: string, artworkId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("design-studio");
   const decision = fd.get("decision");
   const note = String(fd.get("note") ?? "").trim().slice(0, 1000);
   if (decision !== "pass" && decision !== "fail") return { error: "Görsel kontrol sonucunu seçin." };
@@ -246,6 +253,7 @@ export async function visualReviewAction(productId: string, artworkId: string, _
  * Orijinal dosya değişmez; onaylı kopya kaynak SHA-256'yı kaydeder.
  */
 export async function approveForPrintAction(productId: string, artworkId: string): Promise<ActionState> {
+  await requireAnyModule("design-studio");
   const repo = await getRepository();
   const [product, asset] = await Promise.all([repo.getProduct(productId), repo.getArtwork(artworkId)]);
   if (!product || !asset || asset.productId !== productId) return { error: "Ürün veya artwork bulunamadı." };

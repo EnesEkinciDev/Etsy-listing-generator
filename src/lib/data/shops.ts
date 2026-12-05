@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import { requireUser } from "@/lib/auth/session";
 import { backendMode, env } from "@/lib/config/env";
@@ -65,6 +66,9 @@ export const listShops = cache(async (): Promise<Shop[]> => {
   if (res.error) throw new Error(`Veritabanı hatası: ${res.error.message}`);
   let rows = (res.data ?? []) as Record<string, unknown>[];
   if (rows.length === 0) {
+    // Müşteri portalı kullanıcıları hiçbir mağazanın üyesi değildir: kendilerine mağaza açılmaz, portala gider.
+    const portal = await sb.from("client_users").select("client_id").limit(1);
+    if (!portal.error && (portal.data ?? []).length > 0) redirect("/portal");
     const created = await sb.rpc("create_workspace", { p_name: "Vesper Fern Art Co." });
     if (created.error) throw new Error(created.error.message);
     rows = [{ id: created.data, name: "Vesper Fern Art Co.", created_at: new Date().toISOString() }];

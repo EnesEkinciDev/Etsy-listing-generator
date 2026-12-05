@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 /**
  * Listing & SEO Studio Server Action'ları (Faz 5).
  * Her düzenleme yeni bir ilan sürümü olarak saklanır; doğrulama raporu her
@@ -81,6 +82,7 @@ async function saveGenerated(repo: Repository, product: ProductRow, ctx: Listing
 const errorsOf = (report: { issues: { level: string; message: string }[] }) => report.issues.filter((i) => i.level === "error").map((i) => i.message);
 
 export async function generateListingAction(productId: string): Promise<ActionState> {
+  await requireAnyModule("listings");
   if (!idSchema.safeParse(productId).success) return { error: "Geçersiz ürün." };
   const repo = await getRepository();
   const product = await repo.getProduct(productId);
@@ -99,6 +101,7 @@ export async function generateListingAction(productId: string): Promise<ActionSt
  * doğrulanmamış iddia veya kural ihlali varsa sürüm DRAFT kalır.
  */
 export async function improveListingWithAiAction(productId: string): Promise<ActionState> {
+  await requireAnyModule("listings");
   if (!idSchema.safeParse(productId).success) return { error: "Geçersiz ürün." };
   const repo = await getRepository();
   const product = await repo.getProduct(productId);
@@ -144,6 +147,7 @@ const editSchema = z.object({
 });
 
 export async function saveListingAction(productId: string, versionId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("listings");
   const p = editSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   const repo = await getRepository();
@@ -183,6 +187,7 @@ export async function saveListingAction(productId: string, versionId: string, _:
 }
 
 export async function approveListingAction(productId: string, versionId: string): Promise<ActionState> {
+  await requireAnyModule("listings");
   const repo = await getRepository();
   const [product, v] = await Promise.all([repo.getProduct(productId), repo.get("listingVersions", versionId)]);
   if (!product || !v) return { error: "İlan bulunamadı." };

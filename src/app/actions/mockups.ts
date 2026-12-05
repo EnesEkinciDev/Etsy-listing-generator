@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 /**
  * Mockup Studio Server Action'ları (Faz 4, spec §15–17).
  * - Oda şablonu: boş oda görseli + duvar geometrisi + maskeler.
@@ -32,6 +33,7 @@ const studioPaths = (productId?: string) => {
 };
 
 export async function createTemplateAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("mockup-studio");
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Boş oda görseli seçin." };
   if (!ROOM_MIME.has(file.type)) return { error: "Yalnızca JPEG, PNG veya WEBP yüklenebilir." };
@@ -80,6 +82,7 @@ export async function createTemplateAction(_: ActionState, fd: FormData): Promis
 }
 
 export async function saveTemplateAction(templateId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("mockup-studio");
   const repo = await getRepository();
   const t = await repo.get("mockupTemplates", templateId);
   if (!t) return { error: "Şablon bulunamadı." };
@@ -112,6 +115,7 @@ export async function saveTemplateAction(templateId: string, _: ActionState, fd:
 }
 
 export async function deleteTemplateAction(templateId: string) {
+  await requireAnyModule("mockup-studio");
   const repo = await getRepository();
   if (!(await repo.get("mockupTemplates", templateId))) return;
   // Oda dosyası silinmez (depoda silme yok); geçmiş mockup'lar şablon anlık görüntüsünü korur
@@ -159,6 +163,7 @@ async function resolveMapping(repo: Repository, product: Product, params: { scal
 }
 
 export async function renderMockupAction(productId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("mockup-studio");
   let raw: unknown;
   try {
     raw = JSON.parse(String(fd.get("params") ?? "{}"));
@@ -276,6 +281,7 @@ export async function renderMockupAction(productId: string, _: ActionState, fd: 
 }
 
 export async function reviewMockupAction(productId: string, mockupId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("mockup-studio");
   const p = mockupReviewSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   const repo = await getRepository();
@@ -307,6 +313,7 @@ export async function reviewMockupAction(productId: string, mockupId: string, _:
 }
 
 export async function archiveMockupAction(productId: string, mockupId: string) {
+  await requireAnyModule("mockup-studio");
   const repo = await getRepository();
   const m = await repo.get("mockupAssets", mockupId);
   if (!m || m.productId !== productId) return;

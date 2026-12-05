@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 /**
  * Product Opportunity Engine (spec §11). Skor, kayıtlı kanıtlara dayanan
  * faktör girdileriyle hesaplanır; eksik faktör sıfır sayılmaz. Her hesaplama
@@ -53,6 +54,7 @@ async function typeError(t: string | null): Promise<string | null> {
 }
 
 export async function createOpportunityAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("opportunities", "settings");
   const p = opportunitySchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   const te = await typeError(p.data.productType);
@@ -65,6 +67,7 @@ export async function createOpportunityAction(_: ActionState, fd: FormData): Pro
 }
 
 export async function updateOpportunityAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("opportunities", "settings");
   const p = opportunitySchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   const te = await typeError(p.data.productType);
@@ -82,6 +85,7 @@ export async function updateOpportunityAction(id: string, _: ActionState, fd: Fo
 const factorValue = optNumber({ min: 0, max: 100, label: "Faktör değeri" });
 
 export async function scoreOpportunityAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("opportunities", "settings");
   const raw = formObject(fd);
   const inputs: Partial<Record<OpportunityFactor, StoredFactorInput>> = {};
   const errors: string[] = [];
@@ -130,6 +134,7 @@ export async function scoreOpportunityAction(id: string, _: ActionState, fd: For
 }
 
 export async function deleteOpportunityAction(id: string) {
+  await requireAnyModule("opportunities", "settings");
   const repo = await getRepository();
   const opp = await repo.get("opportunities", id);
   if (!opp) return;
@@ -145,6 +150,7 @@ export async function deleteOpportunityAction(id: string) {
  * VALIDATED) + Design Version 1 brief'i oluşturur. Ürün adı ve tipi zorunlu.
  */
 export async function convertOpportunityAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("opportunities", "settings");
   const name = String(fd.get("name") ?? "").trim();
   if (name.length < 2) return { error: "Ürün adı en az 2 karakter olmalı." };
   const repo = await getRepository();
@@ -239,6 +245,7 @@ export async function convertOpportunityAction(id: string, _: ActionState, fd: F
 }
 
 export async function saveScoreSettingsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("opportunities", "settings");
   const raw = formObject(fd);
   const weights = {} as ScoreWeights;
   for (const f of OPPORTUNITY_FACTORS) {
