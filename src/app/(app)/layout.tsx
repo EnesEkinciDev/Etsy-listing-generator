@@ -4,10 +4,15 @@ import { switchShopAction } from "@/app/actions/shops";
 import { requireUser } from "@/lib/auth/session";
 import { getActiveShop, listShops } from "@/lib/data/shops";
 import { hiddenNavFor } from "@/lib/domain/shops";
+import { getMemberAccess } from "@/lib/auth/access";
+import { isPathAllowed } from "@/lib/domain/access";
+import { NAV } from "@/components/shell/nav";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
-  const [shops, active] = await Promise.all([listShops(), getActiveShop()]);
+  const [shops, active, access] = await Promise.all([listShops(), getActiveShop(), getMemberAccess()]);
+  // Menüde yalnızca iş modeline uyan ve üyenin yetkili olduğu modüller görünür.
+  const hidden = [...hiddenNavFor(active.businessType), ...NAV.filter((n) => !isPathAllowed(access, n.href)).map((n) => n.href)];
   return (
     <div className="flex min-h-screen">
       <Sidebar
@@ -16,7 +21,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         logout={logoutAction}
         shops={shops.map((s) => ({ id: s.id, name: s.name, businessType: s.businessType }))}
         activeShopId={active.id}
-        hiddenNav={hiddenNavFor(active.businessType)}
+        hiddenNav={hidden}
         switchShop={switchShopAction}
       />
       <main className="min-w-0 flex-1 px-8 py-8">{children}</main>

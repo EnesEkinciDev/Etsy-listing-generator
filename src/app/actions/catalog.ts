@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 /**
  * Printseekers üretim kataloğu (spec §19). Doğrulanmış resmî bir Printseekers
  * API erişimi olmadığı için veriler manuel veya CSV ile girilir. Her satır
@@ -57,6 +58,7 @@ function toEntity(v: CatalogInput): NewEntity<"supplierCatalog"> {
 }
 
 export async function addCatalogItemAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("production");
   const p = supplierCatalogSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   try {
@@ -72,6 +74,7 @@ export async function addCatalogItemAction(_: ActionState, fd: FormData): Promis
 }
 
 export async function importCatalogCsvAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("production");
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "CSV dosyası seçin." };
   if (file.size > 10 * 1024 * 1024) return { error: "CSV 10 MB sınırını aşıyor." };
@@ -97,6 +100,7 @@ const verifySchema = z.object({
 });
 
 export async function verifyCatalogItemAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("production");
   const p = verifySchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   const repo = await getRepository();
@@ -108,6 +112,7 @@ export async function verifyCatalogItemAction(id: string, _: ActionState, fd: Fo
 }
 
 export async function deleteCatalogItemAction(id: string) {
+  await requireAnyModule("production");
   const repo = await getRepository();
   await repo.remove("supplierCatalog", id);
   await audit("catalog.delete", "supplier_catalog", id);

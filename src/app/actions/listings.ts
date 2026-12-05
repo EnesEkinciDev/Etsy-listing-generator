@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 /**
  * Listing & SEO Studio Server Action'ları (Faz 5).
  * Her düzenleme yeni bir ilan sürümü olarak saklanır; doğrulama raporu her
@@ -37,6 +38,7 @@ async function nextVersion(repo: Repository, listingId: string) {
 }
 
 export async function generateListingAction(productId: string): Promise<ActionState> {
+  await requireAnyModule("listings");
   const repo = await getRepository();
   const product = await repo.getProduct(productId);
   if (!product) return { error: "Ürün bulunamadı." };
@@ -87,6 +89,7 @@ const editSchema = z.object({
 });
 
 export async function saveListingAction(productId: string, versionId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("listings");
   const p = editSchema.safeParse(formObject(fd));
   if (!p.success) return { error: firstIssue(p.error) };
   const repo = await getRepository();
@@ -126,6 +129,7 @@ export async function saveListingAction(productId: string, versionId: string, _:
 }
 
 export async function approveListingAction(productId: string, versionId: string): Promise<ActionState> {
+  await requireAnyModule("listings");
   const repo = await getRepository();
   const [product, v] = await Promise.all([repo.getProduct(productId), repo.get("listingVersions", versionId)]);
   if (!product || !v) return { error: "İlan bulunamadı." };

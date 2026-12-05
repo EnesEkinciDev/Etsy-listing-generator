@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { audit, getRepository } from "@/lib/data";
@@ -36,6 +37,7 @@ const settingsSchema = z.object({
 });
 
 export async function saveFigureSettingsAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("products", "settings");
   const notFigure = await requireFigureShop();
   if (notFigure) return { error: notFigure };
   const parsed = settingsSchema.safeParse(formObject(formData));
@@ -80,6 +82,7 @@ const NEUTRAL_RIGHTS = {
 } as const;
 
 export async function saveFigureSpecAction(productId: string, _: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("products", "settings");
   const ctx = await requireFigureProduct(productId);
   if (ctx.error !== null) return { error: ctx.error };
   const parsed = specSchema.safeParse(formObject(formData));
@@ -129,6 +132,7 @@ const variantSchema = z
   });
 
 export async function saveFigureVariantAction(productId: string, _: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("products", "settings");
   const ctx = await requireFigureProduct(productId);
   if (ctx.error !== null) return { error: ctx.error };
   const parsed = variantSchema.safeParse(formObject(formData));
@@ -158,6 +162,7 @@ export async function saveFigureVariantAction(productId: string, _: ActionState,
 }
 
 export async function deleteFigureVariantAction(productId: string, variantId: string) {
+  await requireAnyModule("products", "settings");
   const ctx = await requireFigureProduct(productId);
   if (ctx.error !== null) return;
   const v = await ctx.repo.get("figureVariants", variantId);

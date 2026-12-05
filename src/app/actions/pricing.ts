@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/session";
 import { getRepository } from "@/lib/data";
@@ -30,6 +31,7 @@ const schema = z.object({
 });
 
 export async function calculatePriceAction(_: PricingState, formData: FormData): Promise<PricingState> {
+  await requireAnyModule("pricing");
   await requireUser();
   const values = Object.fromEntries([...formData.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
   const nonce = Date.now();

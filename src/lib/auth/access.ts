@@ -1,0 +1,57 @@
+import "server-only";
+import { redirect } from "next/navigation";
+import { cache } from "react";
+import { requireUser } from "@/lib/auth/session";
+import { backendMode } from "@/lib/config/env";
+import { getActiveShop } from "@/lib/data/shops";
+import { canUseModule, isAdmin, isModuleKey, type MemberAccess, type ModuleKey, type Role } from "@/lib/domain/access";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+/**
+ * Veri erişim katmanı (DAL) yetki kontrolleri. proxy.ts her istekte yol bazlı
+ * kontrol yapar; buradaki fonksiyonlar Server Action'larda ve sayfalarda ikinci
+ * (asıl) kontroldür — bir eylem başka bir sayfa adresinden çağrılsa bile çalışır.
+ */
+export const getMemberAccess = cache(async (): Promise<MemberAccess> => {
+  const user = await requireUser();
+  const shop = await getActiveShop();
+  if (backendMode() === "local") return { workspaceId: shop.id, role: "OWNER", modules: null };
+  const sb = await createSupabaseServerClient();
+  let res = await sb.from("workspace_members").select("role, modules").eq("workspace_id", shop.id).eq("user_id", user.id).maybeSingle();
+  if (res.error && /modules/.test(res.error.message)) {
+    // Ekip migration'ı henüz uygulanmamış: eski davranış (rol, tüm modüller).
+    res = (await sb.from("workspace_members").select("role").eq("workspace_id", shop.id).eq("user_id", user.id).maybeSingle()) as typeof res;
+  }
+  if (res.error || !res.data) redirect("/erisim-yok");
+  const row = res.data as { role: Role; modules?: string[] | null };
+  return { workspaceId: shop.id, role: row.role, modules: row.modules ? row.modules.filter(isModuleKey) : null };
+});
+
+export async function requireModule(m: ModuleKey): Promise<MemberAccess> {
+  const access = await getMemberAccess();
+  if (!canUseModule(access, m)) redirect("/erisim-yok");
+  return access;
+}
+
+export async function requireAdmin(): Promise<MemberAccess> {
+  const access = await getMemberAccess();
+  if (!isAdmin(access)) redirect("/erisim-yok");
+  return access;
+}
+
+/** Kullanıcının müşteri portalı bağlantıları (müşteri kullanıcısı değilse boş). */
+export const getPortalLinks = cache(async (): Promise<{ clientId: string; workspaceId: string }[]> => {
+  const user = await requireUser();
+  if (backendMode() === "local") return [];
+  const sb = await createSupabaseServerClient();
+  const { data, error } = await sb.from("client_users").select("client_id, workspace_id").eq("user_id", user.id);
+  if (error) return []; // migration yoksa portal yok
+  return (data ?? []).map((r) => ({ clientId: r.client_id as string, workspaceId: r.workspace_id as string }));
+});
+
+/** Paylaşılan Server Action'lar için: modüllerden en az birine yetki yeterlidir. */
+export async function requireAnyModule(...modules: ModuleKey[]): Promise<MemberAccess> {
+  const access = await getMemberAccess();
+  if (!modules.some((m) => canUseModule(access, m))) redirect("/erisim-yok");
+  return access;
+}

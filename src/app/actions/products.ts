@@ -1,4 +1,5 @@
 "use server";
+import { requireAnyModule } from "@/lib/auth/access";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import sharp, { type Metadata } from "sharp";
@@ -87,6 +88,7 @@ function fieldErrors(err: z.ZodError) {
 }
 
 export async function createProductAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("products", "design-studio");
   const parsed = parseProduct(formData);
   if (!parsed.success) return { error: "Formu kontrol edin.", fieldErrors: fieldErrors(parsed.error) };
   const typeError = await typeAllowed(parsed.data.productType);
@@ -118,6 +120,7 @@ export async function createProductAction(_: ActionState, formData: FormData): P
 }
 
 export async function updateProductAction(id: string, _: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("products", "design-studio");
   const parsed = parseProduct(formData);
   if (!parsed.success) return { error: "Formu kontrol edin.", fieldErrors: fieldErrors(parsed.error) };
   const typeError = await typeAllowed(parsed.data.productType);
@@ -141,6 +144,7 @@ const statusSchema = z.object({
 });
 
 export async function changeStatusAction(id: string, _: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("products", "design-studio");
   const parsed = statusSchema.safeParse({
     status: formData.get("status"),
     etsyListingId: formData.get("etsyListingId") ?? undefined,
@@ -219,6 +223,7 @@ const variantSchema = z.object({
 });
 
 export async function saveVariantAction(productId: string, _: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("products", "design-studio");
   const parsed = variantSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const v = parsed.data;
@@ -247,6 +252,7 @@ export async function saveVariantAction(productId: string, _: ActionState, formD
 }
 
 export async function deleteVariantAction(productId: string, variantId: string) {
+  await requireAnyModule("products", "design-studio");
   const repo = await getRepository();
   await repo.deleteVariant(variantId);
   await audit("variant.delete", "variant", variantId, { productId });
@@ -261,6 +267,7 @@ const MAX_BYTES = 200 * 1024 * 1024;
  * piksel boyutları kaydedilir. Aynı ürüne aynı hash tekrar yüklenmez.
  */
 export async function uploadArtworkAction(productId: string, _: ActionState, formData: FormData): Promise<ActionState> {
+  await requireAnyModule("products", "design-studio");
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Bir dosya seçin." };
   if (!ALLOWED_MIME.has(file.type)) return { error: "Yalnızca PNG, JPEG, TIFF veya WEBP yüklenebilir." };

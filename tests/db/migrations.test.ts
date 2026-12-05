@@ -299,4 +299,61 @@ describe("Supabase migration'ları", () => {
     await expect(db.query(`update etsy_listings set state = 'ACTIVE' where id = $1`, [l])).rejects.toThrow();
     await expect(db.query(`update etsy_listings set state = 'LIVE' where id = $1`, [l])).rejects.toThrow();
   });
+  it("Ekip + 3D müşteri portalı: modül yetkisi, müşteri yalnızca kendi kaydını görür, ekip alanlarını değiştiremez", async () => {
+    const CLIENT_USER = "66666666-6666-6666-6666-666666666666";
+    const OTHER_CLIENT_USER = "77777777-7777-7777-7777-777777777777";
+    const LIMITED = "88888888-8888-8888-8888-888888888888";
+    await db.query(`insert into auth.users (id, email) values ($1,'c1@example.com'),($2,'c2@example.com'),($3,'ed@example.com')`, [CLIENT_USER, OTHER_CLIENT_USER, LIMITED]);
+    await expect(db.query(`insert into workspace_members values ($1, $2, 'EDITOR', now(), array['nope'])`, [WS, LIMITED])).rejects.toThrow();
+    await db.query(`insert into workspace_members (workspace_id, user_id, role, modules) values ($1, $2, 'EDITOR', array['products'])`, [WS, LIMITED]);
+    const c1 = (await db.query<{ id: string }>(`insert into figure_clients (workspace_id, name) values ($1,'Client One') returning id`, [WS])).rows[0].id;
+    const c2 = (await db.query<{ id: string }>(`insert into figure_clients (workspace_id, name) values ($1,'Client Two') returning id`, [WS])).rows[0].id;
+    await db.query(`insert into client_users (client_id, user_id, workspace_id) values ($1,$2,$3),($4,$5,$3)`, [c1, CLIENT_USER, WS, c2, OTHER_CLIENT_USER]);
+    await db.query(`insert into client_orders (workspace_id, client_id, dedupe_key, external_order_id) values ($1,$2,'T:1','1'),($1,$3,'T:2','2')`, [WS, c1, c2]);
+    // workspace uyuşmazlığı reddedilir
+    const ws2 = (await db.query<{ id: string }>(`insert into workspaces (name) values ('Başka') returning id`)).rows[0].id;
+    await expect(db.query(`insert into client_orders (workspace_id, client_id, dedupe_key) values ($1,$2,'T:x')`, [ws2, c1])).rejects.toThrow();
+    // ay ilk gün olmalı
+    await expect(db.query(`insert into client_earnings (workspace_id, client_id, period_month) values ($1,$2,'2026-11-15')`, [WS, c1])).rejects.toThrow();
+
+    await db.exec(`create role portal_probe; grant usage on schema public to portal_probe; grant select, insert, update, delete on all tables in schema public to portal_probe;`);
+    await db.exec(`set role portal_probe`);
+    const as = (uid: string) => db.query(`select set_config('test.uid', $1, false)`, [uid]);
+
+    await as(CLIENT_USER);
+    const ownOrders = await db.query<{ n: number }>(`select count(*)::int n from client_orders`);
+    const ownClients = await db.query<{ n: number }>(`select count(*)::int n from figure_clients`);
+    const products = await db.query<{ n: number }>(`select count(*)::int n from products`);
+    // müşteri sipariş ekler: durum zorla RECEIVED, başka müşteriye ekleyemez, durumu güncelleyemez
+    await db.query(`insert into client_orders (workspace_id, client_id, dedupe_key, status, tracking_code) values ($1,$2,'T:3','SHIPPED','X')`, [WS, c1]);
+    await expect(db.query(`insert into client_orders (workspace_id, client_id, dedupe_key) values ($1,$2,'T:4')`, [WS, c2])).rejects.toThrow();
+    const upd = await db.query(`update client_orders set status = 'SHIPPED'`);
+    // kazanç: üretim payını yazamaz
+    await db.query(`insert into client_earnings (workspace_id, client_id, period_month, gross_sales, our_share) values ($1,$2,'2026-11-01',100,999)`, [WS, c1]);
+    await as(LIMITED);
+    const limitedSees = await db.query<{ n: number }>(`select count(*)::int n from client_orders`);
+    await as(USER);
+    const ownerSees = await db.query<{ n: number }>(`select count(*)::int n from client_orders`);
+    await db.query(`update client_earnings set our_share = 40 where client_id = $1`, [c1]);
+    await as(CLIENT_USER);
+    await db.query(`update client_earnings set our_share = 0, gross_sales = 120 where client_id = $1`, [c1]);
+    // sahip son OWNER rolünü düşüremez
+    await as(USER);
+    const lastOwner = db.query(`update workspace_members set role = 'EDITOR' where user_id = $1 and workspace_id = $2`, [USER, WS]);
+    await expect(lastOwner).rejects.toThrow();
+    await db.exec(`reset role`);
+    await db.exec(`select set_config('test.uid', '', false)`);
+
+    expect(ownOrders.rows[0].n).toBe(1);
+    expect(ownClients.rows[0].n).toBe(1);
+    expect(products.rows[0].n).toBe(0);
+    expect(upd.affectedRows ?? 0).toBe(0);
+    expect(limitedSees.rows[0].n).toBe(0);
+    expect(ownerSees.rows[0].n).toBe(3);
+    const t3 = await db.query<{ status: string; tracking_code: string | null; uploaded_by: string }>(`select status, tracking_code, uploaded_by from client_orders where dedupe_key = 'T:3'`);
+    expect(t3.rows[0]).toEqual({ status: "RECEIVED", tracking_code: null, uploaded_by: CLIENT_USER });
+    const e = await db.query<{ our_share: string; gross_sales: string }>(`select our_share, gross_sales from client_earnings where client_id = $1`, [c1]);
+    expect(Number(e.rows[0].our_share)).toBe(40);
+    expect(Number(e.rows[0].gross_sales)).toBe(120);
+  });
 });
