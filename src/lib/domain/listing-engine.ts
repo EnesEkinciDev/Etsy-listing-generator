@@ -1,7 +1,7 @@
 /**
  * Listing & SEO Studio motoru (spec §20). Kural tabanlıdır: aynı girdi → aynı
- * çıktı. Yapay zekâ çağırmaz; Claude anahtarı girildiğinde iyileştirme katmanı
- * eklenebilir ama doğrulama her zaman bu modülden geçer.
+ * çıktı. Yapay zekâ çağırmaz; isteğe bağlı AI iyileştirme katmanı `listing-ai.ts`
+ * içindedir ve onun çıktısı da her zaman bu modülün doğrulamasından geçer.
  *
  * Kurallar:
  * - Müşteri metni doğal ABD İngilizcesi, ölçüler inç.
@@ -64,7 +64,7 @@ const clean = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").t
 const uniq = <T,>(xs: T[]) => [...new Set(xs)];
 const lc = (s: string) => s.toLowerCase();
 
-function productNoun(t: ProductType): { short: string; long: string } {
+export function productNoun(t: ProductType): { short: string; long: string } {
   switch (t) {
     case "WALLPAPER_MURAL":
       return { short: "Wall Mural", long: "wallpaper mural" };
@@ -89,13 +89,13 @@ function pick<T>(seed: string, xs: T[]): T {
   return xs[h % xs.length];
 }
 
-const verifiedMaterials = (i: ListingInput) => i.materials.filter((m) => m.verification === "VERIFIED" && m.active);
+export const verifiedMaterials = (i: ListingInput) => i.materials.filter((m) => m.verification === "VERIFIED" && m.active);
 const verifiedSizes = (i: ListingInput) => i.sizes.filter((s) => s.verification === "VERIFIED" && s.active);
 /** Malzemelerin belgeyle doğrulanmış iddiaları (müşteri metninde kullanılabilir). */
 export const approvedClaims = (materials: Material[]) =>
   uniq(materials.filter((m) => m.verification === "VERIFIED").flatMap((m) => m.claims.filter((c) => c.verified).map((c) => lc(c.claim))));
 
-function scrubCompetitors(s: string, names: string[]) {
+export function scrubCompetitors(s: string, names: string[]) {
   let out = s;
   // Yalnızca satır içi boşluklar daraltılır; açıklamadaki bölüm satırları korunur
   for (const n of names) if (n.trim().length >= 3) out = out.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "").replace(/[ \t]{2,}/g, " ");
@@ -179,6 +179,13 @@ function fmtSize(s: ProductSize) {
   return s.heightIn ? `${s.widthIn} × ${s.heightIn} in` : `${s.widthIn} in wide`;
 }
 
+/** Açıklamanın ilk paragrafındaki ürün tipi cümlesi (AI katmanı da korur). */
+export function productTypeSentence(t: ProductType): string {
+  if (MURAL_TYPES.includes(t)) return "It is one continuous artwork printed to fit your wall, not a repeating pattern.";
+  if (t === "SAMPLE") return "This listing is for a sample so you can check color and texture before ordering.";
+  return "The pattern repeats seamlessly across panels for a continuous look on your wall.";
+}
+
 export function buildDescription(i: ListingInput): { text: string; notes: string[] } {
   const notes: string[] = [];
   const noun = productNoun(i.productType);
@@ -191,13 +198,7 @@ export function buildDescription(i: ListingInput): { text: string; notes: string
   const s: string[] = [];
 
   s.push(
-    `${i.name} is a ${clean(i.designStyle) ? `${clean(i.designStyle)} ` : ""}${noun.long}${motifs ? ` featuring ${motifs}` : ""}. ${
-      mural
-        ? "It is one continuous artwork printed to fit your wall, not a repeating pattern."
-        : sample
-          ? "This listing is for a sample so you can check color and texture before ordering."
-          : "The pattern repeats seamlessly across panels for a continuous look on your wall."
-    }`,
+    `${i.name} is a ${clean(i.designStyle) ? `${clean(i.designStyle)} ` : ""}${noun.long}${motifs ? ` featuring ${motifs}` : ""}. ${productTypeSentence(i.productType)}`,
   );
 
   const design: string[] = [];
