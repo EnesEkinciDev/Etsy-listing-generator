@@ -307,6 +307,7 @@ export const CSV_TEMPLATES = {
     "seo_keyword_clusters",
     "image_urls",
   ],
+  "pinterest-pin-metrics": ["pin", "period_start", "period_end", "impressions", "saves", "pin_clicks", "outbound_clicks"],
   pinterest: ["term", "region", "observed_at", "trend_index", "growth_pct", "category", "color_palette", "source_url", "is_estimate", "confidence"],
   "supplier-catalog": [
     "supplier",

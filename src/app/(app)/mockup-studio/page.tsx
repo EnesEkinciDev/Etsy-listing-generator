@@ -24,7 +24,7 @@ export default async function MockupStudioPage({ searchParams }: PageProps<"/moc
   const promptProduct = active.find((p) => p.id === sp.product) ?? null;
   const suggestions = promptProduct ? suggestScenes(promptProduct) : [];
   const scene = (SCENES.some((s) => s.key === sp.scene) ? sp.scene : suggestions[0]?.scene) as SceneKey | undefined;
-  const format: MockupFormat = sp.format === "SQUARE_1_1" ? "SQUARE_1_1" : "LANDSCAPE_4_3";
+  const format: MockupFormat = sp.format === "SQUARE_1_1" || sp.format === "PORTRAIT_2_3" ? sp.format : "LANDSCAPE_4_3";
   const style = promptProduct ? detectStyleProfile(promptProduct) : null;
   const roomPrompt = promptProduct && scene && style ? generateRoomPrompt({ productId: promptProduct.id, productType: promptProduct.productType, scene, style, format }) : null;
 

@@ -344,7 +344,7 @@ export interface ValidationContext {
   limits?: EtsyListingLimits;
 }
 
-const TRADEMARK_TERMS = /\b(disney|marvel|pokemon|pokémon|harry potter|star wars|hello kitty|william morris|liberty london|de gournay|house of hackney|schumacher|farrow\s*&?\s*ball)\b/i;
+export const TRADEMARK_TERMS = /\b(disney|marvel|pokemon|pokémon|harry potter|star wars|hello kitty|william morris|liberty london|de gournay|house of hackney|schumacher|farrow\s*&?\s*ball)\b/i;
 
 export function validateListing(d: ListingDraft, ctx: ValidationContext): { valid: boolean; issues: ListingIssue[]; tagLengths: { tag: string; length: number }[] } {
   const limits = ctx.limits ?? DEFAULT_ETSY_LIMITS;
