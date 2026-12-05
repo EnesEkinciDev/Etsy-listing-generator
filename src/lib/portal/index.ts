@@ -6,6 +6,7 @@ import { requireUser, type SessionUser } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
 import { entityToRow, rowToEntity } from "@/lib/data/entities";
 import type { ClientEarning, ClientOrder, FigureClient, NewClientOrder } from "@/lib/domain/client-orders";
+import type { ClientPriceRule } from "@/lib/domain/client-pricing";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -65,14 +66,38 @@ export async function listPortalEarnings(ctx: PortalContext): Promise<ClientEarn
   return (data ?? []).map((r) => rowToEntity("clientEarnings", r));
 }
 
-/** Var olan satırları (dedupe_key) atlayarak ekler. */
-export async function insertPortalOrders(ctx: PortalContext, rows: NewClientOrder[]): Promise<{ inserted: number; skipped: number }> {
-  if (rows.length === 0) return { inserted: 0, skipped: 0 };
+/** Müşterinin görebildiği etkin fiyat kuralları (kendisine özel + varsayılan). */
+export async function listPortalPriceRules(ctx: PortalContext): Promise<ClientPriceRule[]> {
+  const { data, error } = await ctx.sb
+    .from("client_price_rules")
+    .select("*")
+    .eq("workspace_id", ctx.workspaceId)
+    .eq("active", true)
+    .or(`client_id.is.null,client_id.eq.${ctx.client.id}`);
+  if (error) return []; // fiyat migration'ı henüz yoksa liste boş
+  return (data ?? []).map((r) => rowToEntity("clientPriceRules", r));
+}
+
+/**
+ * Var olan satırları (dedupe_key) atlayarak ekler. Tutarlar veritabanında
+ * fiyat listesinden hesaplanır (müşteri gönderdiği değerle değiştiremez).
+ */
+export async function insertPortalOrders(
+  ctx: PortalContext,
+  rows: NewClientOrder[],
+): Promise<{ inserted: number; skipped: number; due: number | null; unpriced: number }> {
+  if (rows.length === 0) return { inserted: 0, skipped: 0, due: null, unpriced: 0 };
   const payload = rows.map((r) => ({ ...entityToRow(r as unknown as Record<string, unknown>), workspace_id: ctx.workspaceId, client_id: ctx.client.id }));
-  const { data, error } = await ctx.sb.from("client_orders").upsert(payload, { onConflict: "client_id,dedupe_key", ignoreDuplicates: true }).select("id");
+  const { data, error } = await ctx.sb.from("client_orders").upsert(payload, { onConflict: "client_id,dedupe_key", ignoreDuplicates: true }).select("id, amount_due");
   if (error) throw new Error(`Siparişler kaydedilemedi: ${error.message}`);
   const inserted = data?.length ?? 0;
-  return { inserted, skipped: rows.length - inserted };
+  let due: number | null = null;
+  let unpriced = 0;
+  for (const r of data ?? []) {
+    if (r.amount_due === null) unpriced++;
+    else due = Math.round(((due ?? 0) + Number(r.amount_due)) * 100) / 100;
+  }
+  return { inserted, skipped: rows.length - inserted, due, unpriced };
 }
 
 export async function upsertPortalEarning(

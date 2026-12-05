@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 const ITEMS = [
   ["/portal", "Özet"],
   ["/portal/orders", "Siparişler"],
+  ["/portal/prices", "Fiyat listesi"],
   ["/portal/earnings", "Kazançlar"],
   ["/portal/guide", "Dosyayı nereden alırım?"],
 ] as const;

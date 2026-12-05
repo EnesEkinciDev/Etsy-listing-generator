@@ -5,6 +5,7 @@ import {
   importClientOrdersAction,
   inviteClientUserAction,
   removeClientUserAction,
+  repriceClientOrdersAction,
   saveClientEarningAction,
   updateClientAction,
   updateClientOrderAction,
@@ -12,6 +13,7 @@ import {
 import { EarningFields, currentMonth } from "@/components/clients/earning-fields";
 import { EtsyExportGuide } from "@/components/clients/etsy-export-guide";
 import { OrderUploadForm } from "@/components/clients/order-upload-form";
+import { PriceRulesCard } from "@/components/clients/price-rules";
 import { EarningsTable, MonthlySummaryCard, OrderStats, OrdersTable } from "@/components/clients/tables";
 import { ActionForm } from "@/components/settings-forms";
 import { Button, Card, CardHeader, Field, Input, Notice, PageHeader, Select, Textarea } from "@/components/ui";
@@ -23,7 +25,7 @@ import { isAdmin } from "@/lib/domain/access";
 import { CLIENT_ORDER_STATUS_LABELS, CLIENT_ORDER_STATUSES, formatMonth } from "@/lib/domain/client-orders";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "3D müşterisi" };
+export const metadata = { title: "Müşteri" };
 
 async function portalUsers(clientId: string) {
   if (backendMode() !== "supabase") return [];
@@ -38,11 +40,12 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
   const repo = await getRepository();
   const client = await repo.get("figureClients", id);
   if (!client) notFound();
-  const [orders, earnings, users, access] = await Promise.all([
+  const [orders, earnings, users, access, ownRules] = await Promise.all([
     repo.list("clientOrders", { where: { clientId: id }, limit: 100_000 }),
     repo.list("clientEarnings", { where: { clientId: id } }),
     portalUsers(id),
     getMemberAccess(),
+    repo.list("clientPriceRules", { where: { clientId: id }, limit: 10_000 }),
   ]);
   orders.sort((a, b) => (b.saleDate ?? "").localeCompare(a.saleDate ?? ""));
   const q = (await searchParams).month;
@@ -57,7 +60,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
         description={
           <>
             <Link className="text-teal underline" href="/clients">
-              3D müşterileri
+              Müşteriler
             </Link>{" "}
             · {client.etsyShopName ? `Etsy: ${client.etsyShopName}` : "Etsy mağazası girilmedi"}
           </>
@@ -66,7 +69,15 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
       <OrderStats orders={orders} />
 
       <Card>
-        <CardHeader title="Siparişler" description={`${orders.length} satır · durum ve takip kodu müşterinin portalında görünür`} />
+        <CardHeader
+          title="Siparişler"
+          description={`${orders.length} satır · durum, takip kodu ve ödenecek tutar müşterinin portalında görünür`}
+          action={
+            <ActionForm action={repriceClientOrdersAction.bind(null, id)} submitLabel="Fiyatları yeniden uygula" variant="secondary" className="flex flex-col items-end gap-1">
+              <span className="sr-only">Fiyat listesini mevcut siparişlere uygula</span>
+            </ActionForm>
+          }
+        />
         <OrdersTable
           orders={orders}
           showAddress
@@ -85,6 +96,13 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
                   </Select>
                   <Input name="trackingCode" defaultValue={o.trackingCode ?? ""} placeholder="Takip kodu" maxLength={120} aria-label="Takip kodu" />
                   <Input name="teamNote" defaultValue={o.teamNote ?? ""} placeholder="Not (müşteri görür)" maxLength={1000} aria-label="Not" />
+                  <Input
+                    name="manualAmount"
+                    inputMode="decimal"
+                    defaultValue={o.priceManual && o.amountDue !== null ? String(o.amountDue) : ""}
+                    placeholder="Elle tutar (boş = fiyat listesi)"
+                    aria-label="Elle tutar"
+                  />
                 </ActionForm>
                 <form action={deleteClientOrderAction.bind(null, o.id)} className="mt-2">
                   <Button variant="ghost" className="px-0 text-xs text-burgundy">
@@ -96,6 +114,13 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
           )}
         />
       </Card>
+
+      <PriceRulesCard
+        clientId={id}
+        rules={ownRules}
+        title="Bu müşteriye özel fiyatlar"
+        description="Varsayılan fiyat listesinin önüne geçer. Ekledikten sonra mevcut siparişler için “Fiyatları yeniden uygula”ya basın (elle girilen, kargolanan ve iptal satırlar değişmez)."
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

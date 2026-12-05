@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { optNumber, optText, zodFieldErrors } from "@/lib/forms";
 import { toPeriodMonth } from "@/lib/domain/client-orders";
-import { getPortal, insertPortalOrders, portalAudit, PORTAL_CLIENT_COOKIE, requirePortal, upsertPortalEarning } from "@/lib/portal";
+import { randomUUID } from "node:crypto";
+import { formatMoney } from "@/lib/domain/client-orders";
+import { priceOrder } from "@/lib/domain/client-pricing";
+import { getPortal, insertPortalOrders, listPortalPriceRules, portalAudit, PORTAL_CLIENT_COOKIE, requirePortal, upsertPortalEarning } from "@/lib/portal";
 import { parseOrderFile } from "@/lib/services/client-import";
 import type { ActionState } from "./products";
 
@@ -22,16 +25,104 @@ export async function portalUploadOrdersAction(_: ActionState, fd: FormData): Pr
   if (parsed.rows.length === 0) return { error: "Dosyada sipariş satırı yok." };
   let res;
   try {
+    const rules = await listPortalPriceRules(ctx);
     res = await insertPortalOrders(
       ctx,
-      parsed.rows.map((r) => ({ ...r, clientId: ctx.client.id, uploadedBy: ctx.user.id, origin: "IMPORTED" as const, status: "RECEIVED" as const, trackingCode: null, teamNote: null })),
+      parsed.rows.map((r) => ({
+        ...r,
+        ...priceOrder(rules, ctx.client.id, r),
+        priceManual: false,
+        clientId: ctx.client.id,
+        uploadedBy: ctx.user.id,
+        origin: "IMPORTED" as const,
+        status: "RECEIVED" as const,
+        trackingCode: null,
+        teamNote: null,
+      })),
     );
   } catch (e) {
     return { error: (e as Error).message };
   }
   await portalAudit(ctx, "client_portal.orders_import", { source: parsed.source, ...res });
   revalidatePath("/portal", "layout");
-  return { ok: `${res.inserted} yeni sipariş satırı eklendi${res.skipped ? `, ${res.skipped} satır zaten vardı (atlandı)` : ""}.` };
+  return { ok: `${res.inserted} yeni sipariş satırı eklendi${res.skipped ? `, ${res.skipped} satır zaten vardı (atlandı)` : ""}.${dueText(res.due, res.unpriced)}` };
+}
+
+const dueText = (due: number | null, unpriced: number) =>
+  (due !== null ? ` Bu yüklemede ödenecek tutar: ${formatMoney(due)}.` : "") +
+  (unpriced ? ` ${unpriced} satırın fiyatı listede yok; ekibimiz fiyatlandıracak.` : "");
+
+const manualOrderSchema = z.object({
+  ruleId: z.uuid({ error: "Fiyat listesinden bir ürün seçin." }),
+  quantity: optNumber({ min: 1, max: 999, int: true, label: "Adet" }).refine((v) => v !== null, "Adet gerekli."),
+  variations: optText(300),
+  orderRef: optText(60),
+  shipName: optText(120),
+  shipAddress1: optText(200),
+  shipAddress2: optText(200),
+  shipCity: optText(120),
+  shipState: optText(60),
+  shipZip: optText(20),
+  shipCountry: optText(60),
+});
+
+/** Müşteri: fiyat listesinden tek bir sipariş girer; tutar anında hesaplanır. */
+export async function portalCreateOrderAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  let ctx;
+  try {
+    ctx = await requirePortal();
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const p = manualOrderSchema.safeParse(Object.fromEntries(fd));
+  if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
+  const v = p.data;
+  const rules = await listPortalPriceRules(ctx);
+  const rule = rules.find((r) => r.id === v.ruleId);
+  if (!rule) return { error: "Seçilen ürün fiyat listesinde yok." };
+  const row = {
+    dedupeKey: v.orderRef ? `M:${v.orderRef}:${rule.id}:${v.variations ?? ""}` : `M:${randomUUID()}`,
+    sourceType: "MANUAL" as const,
+    externalOrderId: v.orderRef,
+    transactionId: null,
+    saleDate: new Date().toISOString().slice(0, 10),
+    itemName: rule.label,
+    variations: v.variations,
+    sku: rule.sku,
+    quantity: v.quantity,
+    itemTotal: null,
+    currency: rule.currency,
+    shipName: v.shipName,
+    shipAddress1: v.shipAddress1,
+    shipAddress2: v.shipAddress2,
+    shipCity: v.shipCity,
+    shipState: v.shipState,
+    shipZip: v.shipZip,
+    shipCountry: v.shipCountry,
+    dateShipped: null,
+  };
+  let res;
+  try {
+    res = await insertPortalOrders(ctx, [
+      {
+        ...row,
+        ...priceOrder(rules, ctx.client.id, row, rule.id),
+        priceManual: false,
+        clientId: ctx.client.id,
+        uploadedBy: ctx.user.id,
+        origin: "REAL",
+        status: "RECEIVED",
+        trackingCode: null,
+        teamNote: null,
+      },
+    ]);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  if (res.inserted === 0) return { error: "Bu sipariş numarasıyla aynı ürün zaten girilmiş." };
+  await portalAudit(ctx, "client_portal.order_create", { ruleId: rule.id, quantity: v.quantity, due: res.due });
+  revalidatePath("/portal", "layout");
+  return { ok: `Sipariş alındı.${dueText(res.due, res.unpriced)}` };
 }
 
 const money = optNumber({ min: 0, max: 10_000_000 });

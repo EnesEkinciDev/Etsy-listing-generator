@@ -7,7 +7,7 @@ import { getPortal } from "@/lib/portal";
 
 export const metadata = { title: { default: "Müşteri portalı", template: "%s · Müşteri portalı" } };
 
-/** 3D müşteri portalı: ekip panelinden ayrı, sade kabuk. Erişim RLS ile müşterinin kendi kaydına sınırlıdır. */
+/** Müşteri portalı: ekip panelinden ayrı, sade kabuk. Erişim RLS ile müşterinin kendi kaydına sınırlıdır. */
 export default async function PortalLayout({ children }: LayoutProps<"/portal">) {
   const portal = await getPortal();
   return (
@@ -42,7 +42,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
       <main className="mx-auto max-w-6xl px-6 py-8">
         {portal.kind === "local" ? (
           <Notice tone="amber" title="Müşteri portalı yalnızca Supabase modunda çalışır">
-            Yerel (JSON) modda tek yönetici vardır. Müşteri verilerini panelde <Link className="underline" href="/clients">3D müşterileri</Link> sayfasından yönetin.
+            Yerel (JSON) modda tek yönetici vardır. Müşteri verilerini panelde <Link className="underline" href="/clients">Müşteriler</Link> sayfasından yönetin.
           </Notice>
         ) : portal.kind === "none" ? (
           <Notice tone="amber" title="Bu hesap bir müşteri kaydına bağlı değil">

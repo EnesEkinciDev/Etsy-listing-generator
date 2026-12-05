@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Badge, Card, CardHeader, EmptyState, Stat } from "@/components/ui";
+import { dueSummary } from "@/lib/domain/client-pricing";
 import {
   CLIENT_ORDER_SOURCE_LABELS,
   CLIENT_ORDER_STATUS_LABELS,
@@ -25,8 +26,14 @@ export function OrderStatusBadge({ status }: { status: ClientOrderStatus }) {
 
 export function OrderStats({ orders }: { orders: ClientOrder[] }) {
   const c = statusCounts(orders);
+  const due = dueSummary(orders);
   return (
-    <div className="grid gap-4 sm:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-5">
+      <Stat
+        label="Ödenecek toplam"
+        value={formatMoney(due.total)}
+        sub={due.unpricedLines ? `${due.unpricedLines} satır fiyat bekliyor` : "iptaller hariç"}
+      />
       <Stat label="Alındı" value={c.RECEIVED} />
       <Stat label="Üretimde" value={c.IN_PRODUCTION} />
       <Stat label="Kargolandı" value={c.SHIPPED} />
@@ -60,7 +67,8 @@ export function OrdersTable({
             <th className="px-4 py-2">Sipariş</th>
             <th className="px-4 py-2">Ürün</th>
             <th className="px-4 py-2 text-right">Adet</th>
-            <th className="px-4 py-2 text-right">Tutar</th>
+            <th className="px-4 py-2 text-right">Etsy tutarı</th>
+            <th className="px-4 py-2 text-right">Ödenecek</th>
             <th className="px-4 py-2">Alıcı / teslimat</th>
             <th className="px-4 py-2">Durum</th>
           </tr>
@@ -79,7 +87,19 @@ export function OrdersTable({
                 {o.sku && <p className="font-mono text-[11px] text-muted">{o.sku}</p>}
               </td>
               <td className="px-4 py-2 text-right">{o.quantity ?? "—"}</td>
-              <td className="whitespace-nowrap px-4 py-2 text-right">{formatMoney(o.itemTotal, o.currency)}</td>
+              <td className="whitespace-nowrap px-4 py-2 text-right text-muted">{formatMoney(o.itemTotal, o.currency)}</td>
+              <td className="whitespace-nowrap px-4 py-2 text-right" data-due>
+                {o.amountDue === null ? (
+                  <Badge tone="amber">Fiyat bekleniyor</Badge>
+                ) : (
+                  <>
+                    <span className="font-medium">{formatMoney(o.amountDue, o.currency)}</span>
+                    <p className="text-[11px] text-muted">
+                      {o.priceManual ? "elle girildi" : o.unitPrice !== null ? `${o.quantity ?? 1} × ${formatMoney(o.unitPrice, o.currency)}` : ""}
+                    </p>
+                  </>
+                )}
+              </td>
               <td className="px-4 py-2 text-xs">
                 <p>{o.shipName ?? "—"}</p>
                 {showAddress ? (
@@ -110,8 +130,8 @@ export function MonthlySummaryCard({ orders }: { orders: ClientOrder[] }) {
   return (
     <Card>
       <CardHeader
-        title="Siparişlerden aylık özet"
-        description="Yüklenen sipariş dosyalarındaki tutarların toplamı (iptaller hariç). Etsy ücretleri düşülmemiştir; resmî kazanç için aylık özet tablosuna bakın."
+        title="Aylık sipariş özeti"
+        description="İptaller hariç. “Ödenecek” fiyat listesine göre üretim bedelidir; “Etsy tutarı” dosyadaki satış tutarıdır (Etsy ücretleri düşülmemiş)."
       />
       {months.length === 0 ? (
         <p className="px-5 py-4 text-sm text-muted">Sipariş yüklenince burada aylık toplamlar görünür.</p>
@@ -122,7 +142,8 @@ export function MonthlySummaryCard({ orders }: { orders: ClientOrder[] }) {
               <th className="px-4 py-2">Ay</th>
               <th className="px-4 py-2 text-right">Sipariş</th>
               <th className="px-4 py-2 text-right">Ürün adedi</th>
-              <th className="px-4 py-2 text-right">Dosyadaki tutar</th>
+              <th className="px-4 py-2 text-right">Etsy tutarı</th>
+              <th className="px-4 py-2 text-right">Ödenecek</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -131,7 +152,11 @@ export function MonthlySummaryCard({ orders }: { orders: ClientOrder[] }) {
                 <td className="px-4 py-2 capitalize">{formatMonth(m.month)}</td>
                 <td className="px-4 py-2 text-right">{m.orders}</td>
                 <td className="px-4 py-2 text-right">{m.items}</td>
-                <td className="px-4 py-2 text-right">{formatMoney(m.total)}</td>
+                <td className="px-4 py-2 text-right text-muted">{formatMoney(m.total)}</td>
+                <td className="px-4 py-2 text-right font-medium">
+                  {formatMoney(m.due)}
+                  {m.unpriced > 0 && <p className="text-[11px] font-normal text-[#7a5300]">{m.unpriced} satır fiyatsız</p>}
+                </td>
               </tr>
             ))}
           </tbody>

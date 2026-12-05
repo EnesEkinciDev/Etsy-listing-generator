@@ -30,6 +30,7 @@ Fiyatlar 2026-12-04'te supabase.com/pricing ve vercel.com/docs/plans/pro sayfala
    7. `20261207000001_mockup_engine.sql` (Faz 4: oda şablonları, mockup işleri/çıktıları, AI oda ve kaynak hash kısıtları)
    8. `20261208000001_listing_studio.sql` (Faz 5: ilan sürümü tag/başlık/durum kuralları, onay için geçerli doğrulama raporu, ürün başına tek ilan, yayın için kullanıcı şartı)
    9. `20261210000001_team_and_client_portal.sql` (ekip modül yetkileri, 3D müşterileri, müşteri siparişleri/kazançları, müşteri portalı RLS'i)
+   10. `20261211000001_client_pricing.sql` (müşteri fiyat listesi; sipariş eklenirken ödenecek tutar veritabanında hesaplanır)
 
    Mevcut bir projeyi güncellerken yalnızca henüz çalıştırılmamış dosyaları çalıştırın; yeni migration **kod production'a çıkmadan önce** uygulanmalıdır.
 

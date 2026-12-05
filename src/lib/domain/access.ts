@@ -21,7 +21,7 @@ export const MODULES = [
   { key: "analytics", label: "Analitik", href: "/analytics" },
   { key: "automations", label: "Otomasyonlar", href: "/automations" },
   { key: "settings", label: "Ayarlar", href: "/settings" },
-  { key: "clients", label: "3D müşterileri", href: "/clients" },
+  { key: "clients", label: "Müşteriler", href: "/clients" },
 ] as const;
 
 export type ModuleKey = (typeof MODULES)[number]["key"];

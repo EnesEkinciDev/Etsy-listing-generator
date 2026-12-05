@@ -5,8 +5,8 @@ import { requireAdmin, requireModule } from "@/lib/auth/access";
 import { inviteOrFindUser } from "@/lib/auth/invite";
 import { backendMode } from "@/lib/config/env";
 import { audit, getRepository } from "@/lib/data";
-import { getActiveShop } from "@/lib/data/shops";
-import { CLIENT_ORDER_STATUSES, toPeriodMonth } from "@/lib/domain/client-orders";
+import { CLIENT_ORDER_STATUSES, formatMoney, toPeriodMonth } from "@/lib/domain/client-orders";
+import { priceOrder } from "@/lib/domain/client-pricing";
 import { checkbox, optNumber, optText, reqText, formObject, zodFieldErrors } from "@/lib/forms";
 import { parseOrderFile } from "@/lib/services/client-import";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -19,14 +19,8 @@ const clientSchema = z.object({
   notes: optText(2000),
 });
 
-async function figureShopOnly(): Promise<string | null> {
-  return (await getActiveShop()).businessType === "FIGURE_3D" ? null : "3D müşterileri yalnızca 3D figür mağazasında yönetilir. Sol menüden mağazayı değiştirin.";
-}
-
 export async function createClientAction(_: ActionState, fd: FormData): Promise<ActionState> {
   await requireModule("clients");
-  const wrong = await figureShopOnly();
-  if (wrong) return { error: wrong };
   const p = clientSchema.safeParse(formObject(fd));
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
   const repo = await getRepository();
@@ -104,21 +98,38 @@ export async function importClientOrdersAction(clientId: string, _: ActionState,
   if (parsed.errors.length) return { error: `${parsed.errors.length} sorun bulundu; hiçbir satır alınmadı.`, details: parsed.errors.slice(0, 10) };
   const existing = new Set((await repo.list("clientOrders", { where: { clientId }, limit: 100_000 })).map((o) => o.dedupeKey));
   const fresh = parsed.rows.filter((r) => !existing.has(r.dedupeKey));
+  let due: number | null = null;
   if (fresh.length) {
-    await repo.insert(
+    const rules = await repo.list("clientPriceRules", { limit: 10_000 });
+    const inserted = await repo.insert(
       "clientOrders",
-      fresh.map((r) => ({ ...r, clientId, uploadedBy: null, origin: "IMPORTED" as const, status: "RECEIVED" as const, trackingCode: null, teamNote: null })),
+      fresh.map((r) => ({
+        ...r,
+        ...priceOrder(rules, clientId, r),
+        priceManual: false,
+        clientId,
+        uploadedBy: null,
+        origin: "IMPORTED" as const,
+        status: "RECEIVED" as const,
+        trackingCode: null,
+        teamNote: null,
+      })),
     );
+    for (const o of inserted) if (o.amountDue !== null) due = Math.round(((due ?? 0) + o.amountDue) * 100) / 100;
   }
   await audit("client.orders_import", "figure_client", clientId, { source: parsed.source, inserted: fresh.length, skipped: parsed.rows.length - fresh.length });
   revalidatePath(`/clients/${clientId}`);
-  return { ok: `${fresh.length} yeni sipariş satırı eklendi${parsed.rows.length - fresh.length ? `, ${parsed.rows.length - fresh.length} satır zaten vardı` : ""}.` };
+  return {
+    ok: `${fresh.length} yeni sipariş satırı eklendi${parsed.rows.length - fresh.length ? `, ${parsed.rows.length - fresh.length} satır zaten vardı` : ""}.${due !== null ? ` Ödenecek: ${formatMoney(due)}.` : ""}`,
+  };
 }
 
 const orderUpdateSchema = z.object({
   status: z.enum(CLIENT_ORDER_STATUSES, { error: "Durum seçin." }),
   trackingCode: optText(120),
   teamNote: optText(1000),
+  /** Boş = fiyat listesinden otomatik; dolu = elle tutar. */
+  manualAmount: optNumber({ min: 0, max: 1_000_000, label: "Tutar" }),
 });
 
 export async function updateClientOrderAction(orderId: string, _: ActionState, fd: FormData): Promise<ActionState> {
@@ -126,13 +137,23 @@ export async function updateClientOrderAction(orderId: string, _: ActionState, f
   const p = orderUpdateSchema.safeParse(formObject(fd));
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
   const repo = await getRepository();
+  const current = await repo.get("clientOrders", orderId);
+  if (!current) return { error: "Sipariş bulunamadı." };
+  const { manualAmount, ...rest } = p.data;
+  let pricing;
+  if (manualAmount !== null) pricing = { priceManual: true, amountDue: manualAmount, unitPrice: null, priceRuleId: null };
+  else if (current.priceManual) {
+    // Elle tutar kaldırıldı: fiyat listesine dön.
+    const rules = await repo.list("clientPriceRules", { limit: 10_000 });
+    pricing = { priceManual: false, ...priceOrder(rules, current.clientId, current) };
+  } else pricing = {};
   let order;
   try {
-    order = await repo.update("clientOrders", orderId, p.data);
+    order = await repo.update("clientOrders", orderId, { ...rest, ...pricing });
   } catch (e) {
     return { error: (e as Error).message };
   }
-  await audit("client.order_update", "client_order", orderId, { status: p.data.status, clientId: order.clientId });
+  await audit("client.order_update", "client_order", orderId, { status: p.data.status, clientId: order.clientId, manualAmount });
   revalidatePath(`/clients/${order.clientId}`);
   return { ok: "Kaydedildi." };
 }
@@ -187,3 +208,79 @@ export async function saveClientEarningAction(clientId: string, _: ActionState, 
   revalidatePath(`/clients/${clientId}`);
   return { ok: "Kazanç kaydedildi." };
 }
+
+// ───────────────────────────── Fiyat listesi ─────────────────────────────
+
+const ruleSchema = z
+  .object({
+    label: reqText("Ürün adı", 160),
+    sku: optText(80),
+    keyword: optText(120),
+    variationKeyword: optText(120),
+    unitPrice: optNumber({ min: 0, max: 1_000_000, label: "Birim fiyat" }).refine((v) => v !== null, "Birim fiyat gerekli."),
+    note: optText(500),
+  })
+  .refine((v) => v.sku !== null || v.keyword !== null, { message: "SKU veya ürün adında geçen bir kelime girin.", path: ["keyword"] });
+
+/** Ekip: fiyat kuralı ekler. clientId null = tüm müşteriler için varsayılan. */
+export async function savePriceRuleAction(clientId: string | null, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireModule("clients");
+  const p = ruleSchema.safeParse(formObject(fd));
+  if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
+  const repo = await getRepository();
+  if (clientId && !(await repo.get("figureClients", clientId))) return { error: "Müşteri bulunamadı." };
+  const [rule] = await repo.insert("clientPriceRules", [{ ...p.data, unitPrice: p.data.unitPrice!, clientId, currency: "USD", active: true }]);
+  await audit("client.price_rule_create", "client_price_rule", rule.id, { clientId, label: rule.label, unitPrice: rule.unitPrice });
+  revalidatePath("/clients", "layout");
+  return { ok: "Fiyat eklendi. Mevcut siparişlere uygulamak için “Fiyatları yeniden uygula”ya basın." };
+}
+
+export async function updatePriceRuleAction(ruleId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireModule("clients");
+  const p = ruleSchema.safeParse(formObject(fd));
+  if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
+  const active = fd.get("active") === "on";
+  const repo = await getRepository();
+  try {
+    await repo.update("clientPriceRules", ruleId, { ...p.data, unitPrice: p.data.unitPrice!, active });
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  await audit("client.price_rule_update", "client_price_rule", ruleId, { unitPrice: p.data.unitPrice, active });
+  revalidatePath("/clients", "layout");
+  return { ok: "Kaydedildi." };
+}
+
+export async function deletePriceRuleAction(ruleId: string): Promise<void> {
+  await requireModule("clients");
+  const repo = await getRepository();
+  const rule = await repo.get("clientPriceRules", ruleId);
+  if (!rule) return;
+  await repo.remove("clientPriceRules", ruleId);
+  await audit("client.price_rule_delete", "client_price_rule", ruleId, { label: rule.label });
+  revalidatePath("/clients", "layout");
+}
+
+/**
+ * Ekip: fiyat listesini müşterinin mevcut siparişlerine yeniden uygular.
+ * Elle tutar girilmiş ve iptal/kargolanmış satırlara dokunmaz.
+ */
+export async function repriceClientOrdersAction(clientId: string, prev: ActionState, fd: FormData): Promise<ActionState> {
+  void prev;
+  void fd;
+  await requireModule("clients");
+  const repo = await getRepository();
+  const [rules, orders] = await Promise.all([repo.list("clientPriceRules", { limit: 10_000 }), repo.list("clientOrders", { where: { clientId }, limit: 100_000 })]);
+  let changed = 0;
+  for (const o of orders) {
+    if (o.priceManual || o.status === "CANCELLED" || o.status === "SHIPPED") continue;
+    const next = priceOrder(rules, clientId, o, o.sourceType === "MANUAL" ? o.priceRuleId : null);
+    if (next.amountDue === o.amountDue && next.priceRuleId === o.priceRuleId && next.unitPrice === o.unitPrice) continue;
+    await repo.update("clientOrders", o.id, next);
+    changed++;
+  }
+  await audit("client.reprice", "figure_client", clientId, { changed });
+  revalidatePath(`/clients/${clientId}`);
+  return { ok: changed ? `${changed} satırın tutarı güncellendi.` : "Değişen tutar yok." };
+}
+

@@ -225,7 +225,7 @@ describe("Mağaza iş modeli", () => {
     expect(productTypesFor("FIGURE_3D")).toEqual(["FIGURE", "FIGURE_SET", "CUSTOM_FIGURE"]);
     expect(productTypesFor("WALLPAPER_POD")).not.toContain("FIGURE");
     expect(hiddenNavFor("FIGURE_3D")).toContain("/design-studio");
-    expect(hiddenNavFor("WALLPAPER_POD")).toEqual(["/clients"]);
+    expect(hiddenNavFor("WALLPAPER_POD")).toEqual([]);
   });
   it("SKU ön eki önerisi ve figür varsayılanları", () => {
     expect(suggestSkuPrefix("MinorDeitiesUS")).toBe("MD");
