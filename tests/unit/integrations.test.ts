@@ -37,7 +37,7 @@ describe("anahtar şifreleme", () => {
 
 describe("entegrasyon kataloğu", () => {
   it("Claude ve Etsy alanları tanımlı", () => {
-    expect(INTEGRATIONS.find((i) => i.key === "anthropic")?.fields.map((f) => f.name)).toEqual(["ANTHROPIC_API_KEY"]);
+    expect(INTEGRATIONS.find((i) => i.key === "anthropic")?.fields.map((f) => f.name)).toEqual(["ANTHROPIC_API_KEY", "ANTHROPIC_MODEL"]);
     expect(INTEGRATIONS.find((i) => i.key === "etsy")?.fields.map((f) => f.name)).toEqual(["ETSY_API_KEY", "ETSY_SHARED_SECRET", "ETSY_SHOP_ID"]);
   });
   it("gizli değerleri maskeler, gizli olmayanı gösterir", () => {

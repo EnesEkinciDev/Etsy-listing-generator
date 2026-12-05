@@ -8,7 +8,10 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { audit, getRepository } from "@/lib/data";
 import type { Repository } from "@/lib/data/repository";
-import { buildAltTexts, generateListing, validateListing, type ListingDraft } from "@/lib/domain/listing-engine";
+import { extractJsonObject } from "@/lib/ai/providers";
+import { generateText } from "@/lib/ai/text";
+import { buildListingPrompt, mergeAiListing, parseAiListing } from "@/lib/domain/listing-ai";
+import { buildAltTexts, generateListing, validateListing, type GeneratedListing, type ListingDraft } from "@/lib/domain/listing-engine";
 import type { EtsyListing, ListingVersion } from "@/lib/domain/listing-records";
 import { isFigureType } from "@/lib/domain/shops";
 import { LIFECYCLE_STATUSES, type LifecycleStatus } from "@/lib/domain/types";
@@ -22,6 +25,7 @@ const paths = (productId: string) => {
   revalidatePath(`/products/${productId}`);
 };
 const FIGURE_MSG = "Figür ilanları ürün sayfasındaki İlan sekmesinde hazırlanır.";
+const idSchema = z.string().min(1).max(100);
 const idx = (s: LifecycleStatus) => LIFECYCLE_STATUSES.indexOf(s);
 
 async function ensureListing(repo: Repository, productId: string): Promise<EtsyListing> {
@@ -36,16 +40,14 @@ async function nextVersion(repo: Repository, listingId: string) {
   return (latest?.version ?? 0) + 1;
 }
 
-export async function generateListingAction(productId: string): Promise<ActionState> {
-  const repo = await getRepository();
-  const product = await repo.getProduct(productId);
-  if (!product) return { error: "Ürün bulunamadı." };
-  if (isFigureType(product.productType)) return { error: FIGURE_MSG };
-  const ctx = await loadListingContext(repo, product);
-  const gen = generateListing(ctx.input);
+type ListingCtx = Awaited<ReturnType<typeof loadListingContext>>;
+type ProductRow = NonNullable<Awaited<ReturnType<Repository["getProduct"]>>>;
+
+/** Üretilen ilanı doğrular ve yeni sürüm olarak kaydeder. */
+async function saveGenerated(repo: Repository, product: ProductRow, ctx: ListingCtx, gen: GeneratedListing, generator: string, extraStrategy: string[] = []) {
   const altTexts = buildAltTexts(ctx.input, ctx.gallery.map((g) => g.slot));
   const report = validateListing({ title: gen.title, tags: gen.tags, description: gen.description, altTexts, primaryKeyword: gen.primaryKeyword }, ctx.validationContext);
-  const listing = await ensureListing(repo, productId);
+  const listing = await ensureListing(repo, product.id);
   const version = await nextVersion(repo, listing.id);
   const [v] = await repo.insert("listingVersions", [
     {
@@ -65,17 +67,72 @@ export async function generateListingAction(productId: string): Promise<ActionSt
       category: gen.categoryRecommendations[0] ?? null,
       variations: gen.variationRecommendations,
       pinterest: gen.pinterest,
-      seoStrategy: [...gen.seoStrategy, ...gen.notes.map((n) => `Not: ${n}`)],
+      seoStrategy: [...gen.seoStrategy, ...extraStrategy, ...gen.notes.map((n) => `Not: ${n}`)],
       differentiation: gen.differentiation,
       personalization: gen.personalization,
-      generator: "rules-v1",
+      generator,
       approvedAt: null,
     },
   ]);
   await repo.update("etsyListings", listing.id, { currentVersion: version });
-  await audit("listing.generate", "listing_version", v.id, { productId, version, valid: report.valid, errors: report.issues.filter((i) => i.level === "error").length });
+  return { v, version, report };
+}
+
+const errorsOf = (report: { issues: { level: string; message: string }[] }) => report.issues.filter((i) => i.level === "error").map((i) => i.message);
+
+export async function generateListingAction(productId: string): Promise<ActionState> {
+  if (!idSchema.safeParse(productId).success) return { error: "Geçersiz ürün." };
+  const repo = await getRepository();
+  const product = await repo.getProduct(productId);
+  if (!product) return { error: "Ürün bulunamadı." };
+  if (isFigureType(product.productType)) return { error: FIGURE_MSG };
+  const ctx = await loadListingContext(repo, product);
+  const { v, version, report } = await saveGenerated(repo, product, ctx, generateListing(ctx.input), "rules-v1");
+  await audit("listing.generate", "listing_version", v.id, { productId, version, valid: report.valid, errors: errorsOf(report).length });
   paths(productId);
-  return report.valid ? { ok: `İlan v${version} oluşturuldu ve doğrulandı.` } : { error: `İlan v${version} oluşturuldu; doğrulama hataları var.`, details: report.issues.filter((i) => i.level === "error").map((i) => i.message) };
+  return report.valid ? { ok: `İlan v${version} oluşturuldu ve doğrulandı.` } : { error: `İlan v${version} oluşturuldu; doğrulama hataları var.`, details: errorsOf(report) };
+}
+
+/**
+ * Kural taslağını AI ile iyileştirir (başlık, 13 tag, açıklama girişi).
+ * Sağlayıcılara yalnızca ürün bilgisi gider. Çıktı aynı doğrulamadan geçer;
+ * doğrulanmamış iddia veya kural ihlali varsa sürüm DRAFT kalır.
+ */
+export async function improveListingWithAiAction(productId: string): Promise<ActionState> {
+  if (!idSchema.safeParse(productId).success) return { error: "Geçersiz ürün." };
+  const repo = await getRepository();
+  const product = await repo.getProduct(productId);
+  if (!product) return { error: "Ürün bulunamadı." };
+  if (isFigureType(product.productType)) return { error: FIGURE_MSG };
+  const ctx = await loadListingContext(repo, product);
+  const draft = generateListing(ctx.input);
+  const prompt = buildListingPrompt(ctx.input, draft, ctx.validationContext.approvedClaims);
+  let parsed: ReturnType<typeof parseAiListing> | null = null;
+  const result = await generateText({ ...prompt, maxTokens: 4000, json: true }, (text) => {
+    try {
+      parsed = parseAiListing(extractJsonObject(text), ctx.input, draft);
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    }
+  });
+  if (!result.ok) {
+    if ("noProvider" in result) return { error: "AI metin sağlayıcısı anahtarı girilmedi. Ayarlar → Entegrasyonlar'dan Google Gemini (ücretsiz) veya başka bir sağlayıcı ekleyin." };
+    await audit("listing.generate_ai_failed", "product", productId, { attempts: result.attempts.map((a) => ({ provider: a.provider, model: a.model, error: a.error })) });
+    return { error: "Hiçbir AI sağlayıcısı yanıt veremedi.", details: result.attempts.map((a) => `${a.provider} (${a.model}): ${a.error}`) };
+  }
+  const merged = mergeAiListing(draft, parsed!, ctx.input);
+  const generator = `ai:${result.provider}:${result.model}`.slice(0, 120);
+  const fallbacks = result.attempts.filter((a) => !a.ok).map((a) => `${a.provider}: ${a.error}`);
+  const { v, version, report } = await saveGenerated(repo, product, ctx, merged, generator, [
+    `AI iyileştirme: ${result.provider} / ${result.model}. Başlık, tag'ler ve açıklama girişi AI; diğer bölümler doğrulanmış veriden.`,
+    ...fallbacks.map((f) => `Atlanan sağlayıcı: ${f}`),
+  ]);
+  await audit("listing.generate_ai", "listing_version", v.id, { productId, version, provider: result.provider, model: result.model, valid: report.valid, skipped: fallbacks.length });
+  paths(productId);
+  return report.valid
+    ? { ok: `İlan v${version} ${result.provider} ile oluşturuldu ve doğrulandı.` }
+    : { error: `İlan v${version} ${result.provider} ile oluşturuldu; doğrulama hataları var.`, details: errorsOf(report) };
 }
 
 const editSchema = z.object({

@@ -1,0 +1,246 @@
+/**
+ * Çoklu AI metin sağlayıcı katmanı (saf mantık, ağ çağrısı enjekte edilir).
+ *
+ * Gemini, Groq, OpenRouter, Mistral ve Cloudflare Workers AI aynı
+ * "OpenAI uyumlu" chat/completions biçimini kullanır; tek istemci yeter.
+ * Claude (Anthropic) resmi SDK ile çağrılır; çağrı fonksiyonu dışarıdan verilir
+ * (bkz. `text.ts`). Sıra: kullanıcının seçtiği sağlayıcı sırası; anahtarı olmayan
+ * atlanır, limit/hata alan için bir sonrakine geçilir.
+ *
+ * Gizlilik: bu katmana yalnızca ürün bilgisi gönderilir. Müşteri, sipariş veya
+ * kişisel veri gönderilmez (Gemini ücretsiz katmanı girdileri ürün geliştirmede kullanabilir).
+ */
+import { DEFAULT_TEXT_MODELS } from "@/lib/integrations/catalog";
+
+export const TEXT_PROVIDERS = ["gemini", "groq", "openrouter", "mistral", "cloudflare", "anthropic"] as const;
+export type TextProviderId = (typeof TEXT_PROVIDERS)[number];
+export const DEFAULT_PROVIDER_ORDER: TextProviderId[] = ["gemini", "groq", "mistral", "openrouter", "cloudflare", "anthropic"];
+
+export interface ProviderSpec {
+  id: TextProviderId;
+  label: string;
+  /** Ücretsiz katmanı var mı (Claude ücretlidir). */
+  free: boolean;
+  /** Gerekli alanlar (entegrasyon kataloğundaki adlarla). */
+  requiredFields: string[];
+  modelField: string;
+  defaultModel: string;
+  kind: "openai" | "anthropic";
+}
+
+export const PROVIDER_SPECS: Record<TextProviderId, ProviderSpec> = {
+  gemini: { id: "gemini", label: "Google Gemini", free: true, requiredFields: ["GEMINI_API_KEY"], modelField: "GEMINI_MODEL", defaultModel: DEFAULT_TEXT_MODELS.gemini, kind: "openai" },
+  groq: { id: "groq", label: "Groq", free: true, requiredFields: ["GROQ_API_KEY"], modelField: "GROQ_MODEL", defaultModel: DEFAULT_TEXT_MODELS.groq, kind: "openai" },
+  openrouter: { id: "openrouter", label: "OpenRouter", free: true, requiredFields: ["OPENROUTER_API_KEY"], modelField: "OPENROUTER_MODEL", defaultModel: DEFAULT_TEXT_MODELS.openrouter, kind: "openai" },
+  mistral: { id: "mistral", label: "Mistral", free: true, requiredFields: ["MISTRAL_API_KEY"], modelField: "MISTRAL_MODEL", defaultModel: DEFAULT_TEXT_MODELS.mistral, kind: "openai" },
+  cloudflare: {
+    id: "cloudflare",
+    label: "Cloudflare Workers AI",
+    free: true,
+    requiredFields: ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"],
+    modelField: "CLOUDFLARE_AI_MODEL",
+    defaultModel: DEFAULT_TEXT_MODELS.cloudflare,
+    kind: "openai",
+  },
+  anthropic: { id: "anthropic", label: "Claude", free: false, requiredFields: ["ANTHROPIC_API_KEY"], modelField: "ANTHROPIC_MODEL", defaultModel: DEFAULT_TEXT_MODELS.anthropic, kind: "anthropic" },
+};
+
+/** Sağlayıcı alanlarının tümü (anahtar çözümlemesi için). */
+export const PROVIDER_FIELD_NAMES = [...new Set(Object.values(PROVIDER_SPECS).flatMap((s) => [...s.requiredFields, s.modelField]))];
+
+export function parseProviderOrder(raw: string | null | undefined): TextProviderId[] {
+  if (!raw?.trim()) return [...DEFAULT_PROVIDER_ORDER];
+  const ids = raw
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter((s): s is TextProviderId => (TEXT_PROVIDERS as readonly string[]).includes(s));
+  const uniq = [...new Set(ids)];
+  return uniq.length ? uniq : [...DEFAULT_PROVIDER_ORDER];
+}
+
+export interface ResolvedProvider {
+  spec: ProviderSpec;
+  model: string;
+  /** Alan adı → değer (gizli). Asla loglanmaz veya arayüze gönderilmez. */
+  values: Record<string, string>;
+}
+
+/** Sırayı ve elde olan değerleri birleştirir; anahtarı eksik sağlayıcıları ayırır. */
+export function resolveProviders(order: TextProviderId[], values: Record<string, string | null | undefined>): { ready: ResolvedProvider[]; missing: TextProviderId[] } {
+  const ready: ResolvedProvider[] = [];
+  const missing: TextProviderId[] = [];
+  for (const id of order) {
+    const spec = PROVIDER_SPECS[id];
+    const v: Record<string, string> = {};
+    let ok = true;
+    for (const f of spec.requiredFields) {
+      const x = values[f]?.trim();
+      if (x) v[f] = x;
+      else ok = false;
+    }
+    if (!ok) {
+      missing.push(id);
+      continue;
+    }
+    ready.push({ spec, model: values[spec.modelField]?.trim() || spec.defaultModel, values: v });
+  }
+  return { ready, missing };
+}
+
+export interface TextRequest {
+  system: string;
+  user: string;
+  maxTokens: number;
+  /** Yanıtın tek bir JSON nesnesi olması isteniyor mu. */
+  json?: boolean;
+}
+
+export function openAiEndpoint(p: ResolvedProvider): { url: string; headers: Record<string, string> } {
+  const v = p.values;
+  switch (p.spec.id) {
+    case "gemini":
+      return { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", headers: { Authorization: `Bearer ${v.GEMINI_API_KEY}` } };
+    case "groq":
+      return { url: "https://api.groq.com/openai/v1/chat/completions", headers: { Authorization: `Bearer ${v.GROQ_API_KEY}` } };
+    case "openrouter":
+      return {
+        url: "https://openrouter.ai/api/v1/chat/completions",
+        // X-Title: OpenRouter panelinde uygulamayı tanımlamak için (kişisel bilgi değil)
+        headers: { Authorization: `Bearer ${v.OPENROUTER_API_KEY}`, "X-Title": "Studio OS" },
+      };
+    case "mistral":
+      return { url: "https://api.mistral.ai/v1/chat/completions", headers: { Authorization: `Bearer ${v.MISTRAL_API_KEY}` } };
+    case "cloudflare":
+      return {
+        url: `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(v.CLOUDFLARE_ACCOUNT_ID)}/ai/v1/chat/completions`,
+        headers: { Authorization: `Bearer ${v.CLOUDFLARE_API_TOKEN}` },
+      };
+    default:
+      throw new Error(`${p.spec.label} OpenAI uyumlu değil.`);
+  }
+}
+
+export function buildOpenAiBody(p: ResolvedProvider, req: TextRequest) {
+  return {
+    model: p.model,
+    messages: [
+      { role: "system", content: req.system },
+      { role: "user", content: req.user },
+    ],
+    max_tokens: req.maxTokens,
+    ...(req.json ? { response_format: { type: "json_object" } } : {}),
+  };
+}
+
+export class ProviderError extends Error {
+  constructor(
+    readonly provider: TextProviderId,
+    message: string,
+    readonly status: number | null = null,
+  ) {
+    super(message);
+  }
+}
+
+/** HTTP hata kodunu kısa Türkçe açıklamaya çevirir (anahtar veya yanıt gövdesi içermez). */
+export function describeStatus(status: number | null): string {
+  if (status === null) return "bağlantı kurulamadı veya zaman aşımı";
+  if (status === 401 || status === 403) return "anahtar geçersiz veya yetkisiz";
+  if (status === 400) return "istek reddedildi (HTTP 400): anahtar veya model adı geçersiz olabilir";
+  if (status === 404) return "model veya uç nokta bulunamadı";
+  if (status === 429) return "kota/limit doldu";
+  if (status >= 500) return "sağlayıcı geçici hata verdi";
+  return `istek reddedildi (HTTP ${status})`;
+}
+
+export function parseOpenAiResponse(json: unknown): string {
+  const choices = (json as { choices?: { message?: { content?: unknown } }[] })?.choices;
+  const content = choices?.[0]?.message?.content;
+  if (typeof content === "string" && content.trim()) return content;
+  // Bazı sağlayıcılar içerik parçaları dizisi döndürür
+  if (Array.isArray(content)) {
+    const text = content.map((c) => (typeof c === "string" ? c : typeof c?.text === "string" ? c.text : "")).join("");
+    if (text.trim()) return text;
+  }
+  throw new Error("Yanıtta metin yok.");
+}
+
+/** Model yanıtından ilk JSON nesnesini çıkarır (``` çitlerini ve ön/son metni yok sayar). */
+export function extractJsonObject(text: string): unknown {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const body = fenced ? fenced[1] : text;
+  const start = body.indexOf("{");
+  const end = body.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("Yanıtta JSON nesnesi yok.");
+  return JSON.parse(body.slice(start, end + 1));
+}
+
+export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+}>;
+
+export type AnthropicCall = (p: ResolvedProvider, req: TextRequest, signal: AbortSignal) => Promise<string>;
+
+export interface ChainDeps {
+  fetch: FetchLike;
+  anthropic?: AnthropicCall;
+  timeoutMs?: number;
+}
+
+export interface ChainAttempt {
+  provider: TextProviderId;
+  model: string;
+  ok: boolean;
+  error?: string;
+}
+
+export type ChainResult =
+  | { ok: true; text: string; provider: TextProviderId; model: string; attempts: ChainAttempt[] }
+  | { ok: false; attempts: ChainAttempt[] };
+
+async function callOne(p: ResolvedProvider, req: TextRequest, deps: ChainDeps, signal: AbortSignal): Promise<string> {
+  if (p.spec.kind === "anthropic") {
+    if (!deps.anthropic) throw new ProviderError(p.spec.id, "Claude istemcisi yok.");
+    return deps.anthropic(p, req, signal);
+  }
+  const { url, headers } = openAiEndpoint(p);
+  let res: Awaited<ReturnType<FetchLike>>;
+  try {
+    res = await deps.fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(buildOpenAiBody(p, req)), signal });
+  } catch {
+    throw new ProviderError(p.spec.id, describeStatus(null));
+  }
+  if (!res.ok) throw new ProviderError(p.spec.id, describeStatus(res.status), res.status);
+  try {
+    return parseOpenAiResponse(await res.json());
+  } catch (e) {
+    throw new ProviderError(p.spec.id, (e as Error).message, res.status);
+  }
+}
+
+/**
+ * Sağlayıcıları sırayla dener. `validate` verilirse yanıt geçersiz sayıldığında
+ * (ör. JSON bozuk) da sıradakine geçilir.
+ */
+export async function runTextChain(providers: ResolvedProvider[], req: TextRequest, deps: ChainDeps, validate?: (text: string) => string | null): Promise<ChainResult> {
+  const attempts: ChainAttempt[] = [];
+  for (const p of providers) {
+    const signal = AbortSignal.timeout(deps.timeoutMs ?? 60_000);
+    try {
+      const text = await callOne(p, req, deps, signal);
+      const problem = validate?.(text) ?? null;
+      if (problem) {
+        attempts.push({ provider: p.spec.id, model: p.model, ok: false, error: problem });
+        continue;
+      }
+      attempts.push({ provider: p.spec.id, model: p.model, ok: true });
+      return { ok: true, text, provider: p.spec.id, model: p.model, attempts };
+    } catch (e) {
+      const msg = e instanceof ProviderError ? e.message : "beklenmeyen hata";
+      attempts.push({ provider: p.spec.id, model: p.model, ok: false, error: msg });
+    }
+  }
+  return { ok: false, attempts };
+}
