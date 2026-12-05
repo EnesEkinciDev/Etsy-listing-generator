@@ -20,6 +20,7 @@ import type {
 } from "@/lib/domain/research";
 import type { MockupAsset, MockupJob, MockupTemplate } from "@/lib/domain/mockup-records";
 import type { FigureSpec, FigureVariant } from "@/lib/domain/figures";
+import type { EtsyListing, ListingVersion } from "@/lib/domain/listing-records";
 
 export interface EntityMap {
   dataSources: DataSource;
@@ -40,6 +41,8 @@ export interface EntityMap {
   mockupAssets: MockupAsset;
   figureSpecs: FigureSpec;
   figureVariants: FigureVariant;
+  etsyListings: EtsyListing;
+  listingVersions: ListingVersion;
 }
 export type EntityName = keyof EntityMap;
 
@@ -260,6 +263,26 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     numeric: ["materialQty", "printHours", "prepHours", "paintHours", "extraCost", "packagingCost", "shippingCost", "shippingCharged", "price"],
     arrays: [],
     unique: [["productId", "sizeId", "finish"]],
+    children: [],
+  },
+  etsyListings: {
+    table: "etsy_listings",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: [],
+    arrays: [],
+    unique: [["productId"]],
+    children: [{ entity: "listingVersions", fk: "listingId", mode: "cascade" }],
+  },
+  listingVersions: {
+    table: "listing_versions",
+    sortField: "version",
+    hasCreatedAt: true,
+    hasUpdatedAt: false,
+    numeric: [],
+    arrays: ["secondaryKeywords", "tags", "altTexts", "galleryPlan", "variations", "pinterest", "seoStrategy", "differentiation"],
+    unique: [["listingId", "version"]],
     children: [],
   },
 };

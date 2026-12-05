@@ -27,13 +27,14 @@ const FIGURE_TABS = [
   ["analytics", "Analitik", 7],
   ["activity", "Aktivite", 1],
 ] as const;
+import { LISTING_VERSION_STATUS_LABELS } from "@/lib/domain/listing-records";
 
 const TABS = [
   ["overview", "Genel", 1],
   ["research", "Araştırma", 1],
   ["design", "Tasarım", 1],
   ["mockups", "Mockup", 1],
-  ["listing", "İlan", 5],
+  ["listing", "İlan", 1],
   ["variants", "Varyasyonlar", 1],
   ["pricing", "Fiyat", 1],
   ["pinterest", "Pinterest", 6],
@@ -56,7 +57,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
   const shop = await getActiveShop();
   const fig = figure ? await figureReadiness(repo, product) : null;
 
-  const [collections, variants, materials, sizes, artwork, activity, fees, brand, opportunities, qcResults, mockups] = await Promise.all([
+  const [collections, variants, materials, sizes, artwork, activity, fees, brand, opportunities, qcResults, mockups, listings] = await Promise.all([
     repo.listCollections(),
     repo.listVariants(id),
     repo.listMaterials(),
@@ -68,7 +69,9 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
     tab === "research" ? repo.list("opportunities", { where: { productId: id } }) : Promise.resolve([]),
     tab === "qc" ? repo.list("qcResults", { where: { productId: id }, limit: 100 }) : Promise.resolve([]),
     tab === "mockups" ? repo.list("mockupAssets", { where: { productId: id }, limit: 100 }) : Promise.resolve([]),
+    !figure && tab === "listing" ? repo.list("etsyListings", { where: { productId: id }, limit: 1 }) : Promise.resolve([]),
   ]);
+  const listingVersions = listings[0] ? await repo.list("listingVersions", { where: { listingId: listings[0].id }, limit: 20 }) : [];
   const matName = new Map(materials.map((m) => [m.id, m]));
   const sizeName = new Map(sizes.map((s) => [s.id, s]));
   const phase = tabs.find(([k]) => k === tab)![2];
@@ -228,6 +231,36 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
                     </div>
                   </li>
                 ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {!figure && tab === "listing" && (
+        <Card>
+          <CardHeader
+            title="Etsy ilanı"
+            description="Başlık, tag, açıklama, galeri planı ve export paketi Listing Studio'dadır. Etsy'ye yükleme sizin onayınızla ve elle yapılır."
+            action={
+              <Link href={`/listings/${id}`} className="text-sm text-teal hover:underline" data-testid="open-listing-studio">
+                Listing Studio&apos;da aç →
+              </Link>
+            }
+          />
+          {listingVersions.length === 0 ? (
+            <EmptyState title="Henüz ilan sürümü yok" />
+          ) : (
+            <ul className="divide-y divide-line text-sm">
+              {listingVersions.map((v) => (
+                <li key={v.id} className="flex flex-wrap items-center gap-2 px-5 py-3">
+                  <Link className="text-teal hover:underline" href={`/listings/${id}?v=${v.id}`}>
+                    v{v.version}
+                  </Link>
+                  <Badge tone={v.status === "APPROVED" ? "green" : v.status === "VALIDATED" ? "teal" : "amber"}>{LISTING_VERSION_STATUS_LABELS[v.status]}</Badge>
+                  <span className="text-xs text-muted">Design v{v.designVersion}</span>
+                  <span className="min-w-0 flex-1 truncate">{v.title}</span>
+                </li>
+              ))}
             </ul>
           )}
         </Card>

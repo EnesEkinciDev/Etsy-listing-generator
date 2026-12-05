@@ -555,6 +555,94 @@ try {
   await page.goto(`${BASE}/products`);
   const vfRows = (await page.locator("tbody").textContent()) ?? "";
   check("Vesper Fern'e geri dönülür; figür ürünü görünmez", vfRows.includes("VF-") && !vfRows.includes("Apollo"));
+
+  {
+  // ───────────── Faz 5: Listing & SEO Studio, galeri, export ─────────────
+  await page.goto(`${BASE}/listings/${pid}`);
+  await submit("İlan oluştur");
+  await page.getByTestId("validation-report").waitFor({ timeout: 15_000 });
+  await page.reload();
+  const title = await page.inputValue("#l-title");
+  const tags = (await page.inputValue("#l-tags")).split(",").map((t) => t.trim()).filter(Boolean);
+  check("İlan üretilir: başlık ≤140, ≤13 tag, her tag ≤20", title.length > 0 && [...title].length <= 140 && tags.length > 0 && tags.length <= 13 && tags.every((t) => [...t].length <= 20), `${tags.length} tag`);
+  const desc = await page.inputValue("#l-desc");
+  check("Açıklama oda görsellerinin dijital mockup olduğunu söyler", /mockup/i.test(desc));
+  check("Seamless ilanda başlıkta 'mural' geçmez", !/\bmural\b/i.test(title));
+  const slot = (s) => page.locator(`[data-testid=gallery-plan] [data-slot=${s}]`).getAttribute("data-slot-status");
+  check("Galeri: hero onaylı mockup'tan hazır", (await slot("HERO")) === "READY");
+  check("Galeri: gerçek baskı detayı yapay görselle doldurulmaz", (await slot("DETAIL")) === "MISSING");
+  check("Galeri: düz desen önizlemesi üretilir", (await slot("FLAT")) === "GENERATED");
+  const flat = await page.request.get(`${BASE}/api/listings/${pid}/cards/FLAT`);
+  const flatMeta = await sharp(await flat.body()).metadata();
+  check("Düz önizleme 3200×2400 JPEG", flat.status() === 200 && flatMeta.width === 3200 && flatMeta.height === 2400);
+  check("Doğrulanmış ölçü yokken ölçü kartı üretilmez", (await slot("SIZE_GUIDE")) === "MISSING" && (await page.request.get(`${BASE}/api/listings/${pid}/cards/SIZE_GUIDE`)).status() >= 400);
+  await shot("18-listing-studio");
+
+  // Kurallara aykırı düzenleme: 21 karakterlik tag reddedilir
+  await page.fill("#l-tags", [...tags.slice(0, 12), "a tag that is too long"].join(", "));
+  await submit("Yeni sürüm olarak kaydet");
+  await okText("Tag kuralı: en fazla 13 tag");
+  check("20 karakteri aşan tag kaydedilmez", true);
+  // Doğrulanmamış iddia + rakip/marka: sürüm kaydedilir ama doğrulama hata verir
+  await page.fill("#l-tags", tags.join(", "));
+  await page.fill("#l-desc", `${desc}\n\nWaterproof and eco-friendly.`);
+  await submit("Yeni sürüm olarak kaydet");
+  await okText("ama doğrulama hataları var");
+  await page.reload();
+  check("Doğrulanmamış iddia hata olarak raporlanır", ((await page.getByTestId("validation-report").textContent()) ?? "").includes("Doğrulanmamış iddia"));
+  check("Hatalı sürüm export edilemez", (await page.getByTestId("listing-export").count()) === 0);
+  const draftVersion = await page.locator("[data-testid=listing-status]").textContent();
+  check("Hatalı sürüm taslak kalır", (draftVersion ?? "").includes("Taslak"));
+  check("Doğrulanmış malzeme/ölçü yokken ilan onaylanamaz", ((await page.getByTestId("validation-report").textContent()) ?? "").includes("Doğrulanmış malzeme yok"));
+
+  // Katalogda malzemeyi ve bir panel ölçüsünü doğrula, ürüne o varyasyonu ekle
+  await page.goto(`${BASE}/settings/production`);
+  const matForm = page.locator("form:has(input[name=supplierMaterialId])").first();
+  await matForm.locator("select[name=verification]").selectOption("VERIFIED");
+  await matForm.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await okText("Malzeme kaydedildi.");
+  await page.selectOption("#kind", "PANEL");
+  await page.fill("#label", "E2E Panel 24 in");
+  await page.fill("#widthIn", "24");
+  await page.locator("form:has(#label) select[name=verification]").selectOption("VERIFIED");
+  await page.locator("form:has(#label) input[name=source]").fill("Printseekers ürün tablosu (e2e)");
+  await submit("Ölçüyü ekle");
+  await okText("Ölçü kaydedildi.");
+  await page.goto(`${BASE}/products/${pid}?tab=variants`);
+  await page.selectOption("#sizeId", { label: "Panel · E2E Panel 24 in" });
+  await page.fill("#price", "89");
+  await page.click("form:has(#materialId) button[type=submit]");
+  await page.getByText("Varyasyon kaydedildi.").waitFor();
+
+  await page.goto(`${BASE}/listings/${pid}`);
+  await submit("Veriden yeniden oluştur");
+  await okText("oluşturuldu ve doğrulandı");
+  await page.reload();
+  const tags2 = (await page.inputValue("#l-tags")).split(",").map((t) => t.trim()).filter(Boolean);
+  check("Seyrek brief'te bile 13 tag üretilir", tags2.length === 13, `${tags2.length} tag`);
+  check("Açıklamada doğrulanmış panel ölçüsü yer alır", (await page.inputValue("#l-desc")).includes("24"));
+  check("Ölçü rehberi kartı artık üretilir", (await slot("SIZE_GUIDE")) === "GENERATED" && (await slot("MATERIAL_GUIDE")) === "GENERATED");
+  const card = await page.request.get(`${BASE}/api/listings/${pid}/cards/SIZE_GUIDE`);
+  check("Ölçü rehberi kartı 3200×2400 gerçek metinle", card.status() === 200 && (await sharp(await card.body()).metadata()).width === 3200);
+  const valHref = await page.getByTestId("listing-export").getAttribute("href");
+  const draftZip = await page.request.get(`${BASE}${valHref}`);
+  check("Onaysız (doğrulanmış) sürüm export'u DRAFT adlı", draftZip.status() === 200 && (draftZip.headers()["content-disposition"] ?? "").includes("_DRAFT"));
+  await submit("İlanı onayla");
+  // Onaydan sonra onay formu kalkar; durum rozetini bekle
+  await page.locator("[data-testid=listing-status]", { hasText: "Onaylandı" }).waitFor({ timeout: 15_000 });
+  await page.reload();
+  check("İlan onaylandı", ((await page.getByTestId("listing-status").textContent()) ?? "").includes("Onaylandı"));
+  const zip = await page.request.get(`${BASE}${await page.getByTestId("listing-export").getAttribute("href")}`);
+  const zbuf = await zip.body();
+  const names = [...zbuf.toString("latin1").matchAll(/(listing\.json|listing\.txt|README\.txt|images\/\d\d_[a-z_]+(?:_DRAFT)?\.(?:jpg|alt\.txt))/g)].map((m) => m[1]);
+  check("Onaylı ilan export: ZIP listing.json + README + görseller + alt text", zip.status() === 200 && zbuf.readUInt32LE(0) === 0x04034b50 && names.includes("listing.json") && names.includes("README.txt") && names.some((n) => n.endsWith(".jpg")) && names.some((n) => n.endsWith(".alt.txt")) && !(zip.headers()["content-disposition"] ?? "").includes("_DRAFT"));
+  check("Export README eksik gerçek fotoğrafı bildirir", zbuf.toString("utf8").includes("DETAIL"));
+  await shot("19-listing-approved");
+  await page.goto(`${BASE}/listings`);
+  await shot("20-listings");
+  await page.goto(`${BASE}/products/${pid}?tab=listing`);
+  check("Ürün sayfası İlan sekmesi sürümleri listeler", (await page.getByTestId("open-listing-studio").count()) === 1 && (await page.getByText(/^v\d+$/).count()) >= 3);
+  }
 } catch (e) {
   check("Beklenmeyen hata", false, String(e));
   await shot("zz-failure");
