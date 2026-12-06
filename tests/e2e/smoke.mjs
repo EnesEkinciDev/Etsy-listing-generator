@@ -545,6 +545,59 @@ try {
   await okText("Durum güncellendi.");
   check("Lisans bilgisi olmadan, maliyet + ilan hazırsa READY_TO_PUBLISH geçer", true);
 
+  // ───────────── 3D boy listesi, boy maliyeti, müşteri siparişleri ─────────────
+  await page.goto(`${BASE}/sizes`);
+  check("Boy listesi varsayılan boylarla gelir", (await page.locator("[data-size='12 inch / 30.5 cm']").count()) === 1);
+  await page.fill("#new-height", "9");
+  await submit("Boyu ekle");
+  await okText("9 inch / 22.9 cm eklendi");
+  await page.reload();
+  const row9 = page.locator("[data-size='9 inch / 22.9 cm']");
+  await row9.locator("summary").click();
+  const painted = row9.locator("[data-cost-form=PAINTED]");
+  for (const [n, v] of [["materialCost", "6"], ["printCost", "3"], ["prepCost", "5"], ["paintCost", "25"], ["packagingCost", "2"], ["shippingCost", "9"], ["clientPrice", "70"]])
+    await painted.locator(`input[name=${n}]`).fill(v);
+  await painted.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await okText("Maliyet ve müşteri fiyatı kaydedildi.");
+  await page.reload();
+  const cell9 = (await page.locator("[data-size='9 inch / 22.9 cm'] [data-cost=PAINTED]").textContent()) ?? "";
+  check("Boy maliyeti toplanır ($50), müşteri fiyatı ve kâr görünür", cell9.includes("$50.00") && cell9.includes("$70.00") && cell9.includes("Kâr $20.00"), cell9);
+  const cell9u = (await page.locator("[data-size='9 inch / 22.9 cm'] [data-cost=UNPAINTED]").textContent()) ?? "";
+  check("Boş maliyet 0 sayılmaz (eksik kalem)", cell9u.includes("kalem eksik"));
+  await shot("35-sizes");
+
+  await page.goto(`${BASE}/clients`);
+  await page.fill("#client-name", "Olympus Prints");
+  await submit("Müşteriyi ekle");
+  await okText("Müşteri eklendi.");
+  await page.reload();
+  await page.locator("[data-client='Olympus Prints'] a").first().click();
+  await page.waitForURL(/\/clients\/[0-9a-f-]{36}$/);
+  const sizedCsv = path.join(tmp, "sized-orders.csv");
+  writeFileSync(
+    sizedCsv,
+    "order_id,sale_date,item_name,variations,quantity\n9001,2026-12-05,Athena Statue,\"Size: 9 inch, Finish: Painted\",2\n9002,2026-12-05,Hermes Statue,Size: 10 inch,1\n",
+  );
+  await page.locator("[data-testid=order-upload] input[type=file]").setInputFiles(sizedCsv);
+  await submit("Siparişleri yükle");
+  await okText("2 yeni sipariş satırı eklendi");
+  await page.goto(`${BASE}/client-orders`);
+  const inbox = (await page.getByTestId("client-orders").textContent()) ?? "";
+  check("Müşteri siparişleri: tüm müşteriler tek listede, boy tanınır ve boy fiyatı uygulanır ($140)", inbox.includes("Olympus Prints") && inbox.includes("9 inch / 22.9 cm") && inbox.includes("$140.00"), inbox.slice(0, 300));
+  await page.selectOption("#f-status", "OPEN");
+  await page.selectOption("#f-finish", "PAINTED");
+  await page.getByRole("button", { name: "Filtrele", exact: true }).click();
+  await page.waitForURL(/finish=PAINTED/);
+  const filteredRows = await page.locator("[data-testid=client-orders] tbody tr").count();
+  check("Sipariş filtresi (açık + boyalı)", filteredRows === 1);
+  await page.locator("[data-testid=client-orders] summary").first().click();
+  await page.locator("[data-testid=client-orders] select[name=status]").first().selectOption("IN_PRODUCTION");
+  await page.locator("[data-testid=client-orders]").getByRole("button", { name: "Kaydet", exact: true }).first().click();
+  await okText("Kaydedildi.");
+  await page.goto(`${BASE}/client-orders?status=IN_PRODUCTION`);
+  check("Durum güncellemesi listeye yansır", (await page.locator("[data-testid=client-orders] tbody tr").count()) === 1);
+  await shot("36-client-orders");
+
   await page.goto(`${BASE}/settings/integrations`);
   const etsyCard = (await page.locator("[data-integration=etsy]").textContent()) ?? "";
   check("Etsy mağaza ID mağazaya özel, keystring ortak", etsyCard.includes("Bu mağazaya özel") && etsyCard.includes("Tüm mağazalarda ortak"));

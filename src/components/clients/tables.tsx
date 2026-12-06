@@ -1,4 +1,6 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { FINISH_LABELS } from "@/lib/domain/figures";
 import { Badge, Card, CardHeader, EmptyState, Stat } from "@/components/ui";
 import { dueSummary } from "@/lib/domain/client-pricing";
 import {
@@ -51,11 +53,17 @@ export function OrdersTable({
   renderActions,
   showAddress = false,
   emptyText,
+  sizeLabels = {},
+  clients,
 }: {
   orders: ClientOrder[];
   renderActions?: (o: ClientOrder) => ReactNode;
   showAddress?: boolean;
   emptyText: ReactNode;
+  /** Boy kimliği → etiket (boyutlu siparişlerde ürün altında gösterilir). */
+  sizeLabels?: Record<string, string>;
+  /** Verilirse (tüm müşterilerin siparişleri) müşteri sütunu gösterilir: kimlik → ad. */
+  clients?: Record<string, string>;
 }) {
   if (orders.length === 0) return <EmptyState title="Henüz sipariş yok">{emptyText}</EmptyState>;
   return (
@@ -64,6 +72,7 @@ export function OrdersTable({
         <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
           <tr>
             <th className="px-4 py-2">Tarih</th>
+            {clients && <th className="px-4 py-2">Müşteri</th>}
             <th className="px-4 py-2">Sipariş</th>
             <th className="px-4 py-2">Ürün</th>
             <th className="px-4 py-2 text-right">Adet</th>
@@ -77,12 +86,25 @@ export function OrdersTable({
           {orders.map((o) => (
             <tr key={o.id} className="align-top" data-order={o.externalOrderId ?? ""}>
               <td className="whitespace-nowrap px-4 py-2">{o.saleDate ?? "—"}</td>
+              {clients && (
+                <td className="px-4 py-2 font-medium">
+                  <Link className="hover:underline" href={`/clients/${o.clientId}`}>
+                    {clients[o.clientId] ?? "—"}
+                  </Link>
+                </td>
+              )}
               <td className="px-4 py-2">
                 <span className="font-mono text-xs">{o.externalOrderId ?? "—"}</span>
                 <p className="text-[11px] text-muted">{CLIENT_ORDER_SOURCE_LABELS[o.sourceType]}</p>
               </td>
               <td className="max-w-xs px-4 py-2">
                 <p>{o.itemName ?? <span className="text-muted">(Orders dosyası: ürün adı yok)</span>}</p>
+                {(o.sizeId || o.finish) && (
+                  <p className="mt-0.5 flex flex-wrap gap-1">
+                    {o.sizeId && <Badge tone="teal">{sizeLabels[o.sizeId] ?? "Boy"}</Badge>}
+                    {o.finish && <Badge>{FINISH_LABELS[o.finish]}</Badge>}
+                  </p>
+                )}
                 {o.variations && <p className="text-xs text-muted">{o.variations}</p>}
                 {o.sku && <p className="font-mono text-[11px] text-muted">{o.sku}</p>}
               </td>

@@ -15,14 +15,21 @@ export default async function ClientsPage() {
   await requireModule("clients");
   const access = await getMemberAccess();
   const repo = await getRepository();
-  const [clients, orders, rules] = await Promise.all([
+  const [clients, orders, rules, sizes] = await Promise.all([
     repo.list("figureClients"),
     repo.list("clientOrders", { limit: 100_000 }),
     repo.list("clientPriceRules", { where: { clientId: null }, limit: 10_000 }),
+    repo.listSizes(),
   ]);
+  const figureSizes = sizes.filter((s) => s.kind === "FIGURE_HEIGHT" && s.active).sort((a, b) => a.widthIn - b.widthIn);
   return (
     <div className="max-w-6xl space-y-6">
       <PageHeader
+        action={
+          <LinkButton href="/client-orders" variant="secondary">
+            Tüm siparişler
+          </LinkButton>
+        }
         title="Müşteriler"
         description="Üretim yaptığımız müşteriler: siparişlerini Etsy dosyasıyla ya da fiyat listesinden kendi portallarından girer ve ödeyecekleri tutarı görür; ekip üretim durumunu buradan günceller."
       />
@@ -79,9 +86,14 @@ export default async function ClientsPage() {
       <PriceRulesCard
         clientId={null}
         rules={rules}
+        sizes={figureSizes.map((s) => ({ id: s.id, label: s.label }))}
         canEdit={hasPermission(access, "price-management")}
         title="Varsayılan fiyat listesi"
-        description="Tüm müşterilere uygulanır. Bir müşteriye farklı fiyat vermek için müşteri sayfasından özel fiyat ekleyin; özel fiyat varsayılanın önüne geçer."
+        description={
+          figureSizes.length
+            ? "Tüm müşterilere uygulanır. Boy fiyatlarını en kolay “Boyutlar & maliyet” sayfasından girersiniz; burada ürün adına (SKU/kelime) özel fiyat ekleyin. Müşteriye özel fiyat varsayılanın önüne geçer."
+            : "Tüm müşterilere uygulanır. Bir müşteriye farklı fiyat vermek için müşteri sayfasından özel fiyat ekleyin; özel fiyat varsayılanın önüne geçer."
+        }
       />
       <Card>
         <CardHeader title="Müşteri ekle" />

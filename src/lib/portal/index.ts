@@ -78,6 +78,33 @@ export async function listPortalPriceRules(ctx: PortalContext): Promise<ClientPr
   return (data ?? []).map((r) => rowToEntity("clientPriceRules", r));
 }
 
+export interface PortalSize {
+  id: string;
+  label: string;
+  heightIn: number | null;
+  widthIn: number;
+  active: boolean;
+}
+
+/** Mağazanın etkin 3D figür boyları (sipariş formu). Maliyetler müşteriye gösterilmez (RLS). */
+export async function listPortalSizes(ctx: PortalContext): Promise<PortalSize[]> {
+  const { data, error } = await ctx.sb
+    .from("product_sizes")
+    .select("id, label, width_in, height_in, active")
+    .eq("workspace_id", ctx.workspaceId)
+    .eq("kind", "FIGURE_HEIGHT")
+    .eq("active", true)
+    .order("width_in");
+  if (error) return []; // boyut migration'ı henüz yoksa liste boş
+  return (data ?? []).map((r) => ({
+    id: r.id as string,
+    label: r.label as string,
+    widthIn: Number(r.width_in),
+    heightIn: r.height_in === null ? null : Number(r.height_in),
+    active: r.active as boolean,
+  }));
+}
+
 /**
  * Var olan satırları (dedupe_key) atlayarak ekler. Tutarlar veritabanında
  * fiyat listesinden hesaplanır (müşteri gönderdiği değerle değiştiremez).

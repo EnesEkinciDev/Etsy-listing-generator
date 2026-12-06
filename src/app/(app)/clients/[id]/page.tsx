@@ -1,28 +1,27 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  deleteClientOrderAction,
   importClientOrdersAction,
   inviteClientUserAction,
   removeClientUserAction,
   repriceClientOrdersAction,
   saveClientEarningAction,
   updateClientAction,
-  updateClientOrderAction,
 } from "@/app/actions/clients";
 import { EarningFields, currentMonth } from "@/components/clients/earning-fields";
 import { EtsyExportGuide } from "@/components/clients/etsy-export-guide";
 import { OrderUploadForm } from "@/components/clients/order-upload-form";
+import { OrderUpdateForm } from "@/components/clients/order-update-form";
 import { PriceRulesCard } from "@/components/clients/price-rules";
 import { EarningsTable, MonthlySummaryCard, OrderStats, OrdersTable } from "@/components/clients/tables";
 import { ActionForm } from "@/components/settings-forms";
-import { Button, Card, CardHeader, Field, Input, Notice, PageHeader, Select, Textarea } from "@/components/ui";
+import { Button, Card, CardHeader, Field, Input, Notice, PageHeader, Textarea } from "@/components/ui";
 import { getMemberAccess, requireModule } from "@/lib/auth/access";
 import { inviteAvailable } from "@/lib/auth/invite";
 import { backendMode } from "@/lib/config/env";
 import { getRepository } from "@/lib/data";
 import { hasPermission, isAdmin } from "@/lib/domain/access";
-import { CLIENT_ORDER_STATUS_LABELS, CLIENT_ORDER_STATUSES, formatMonth } from "@/lib/domain/client-orders";
+import { formatMonth } from "@/lib/domain/client-orders";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Müşteri" };
@@ -40,13 +39,16 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
   const repo = await getRepository();
   const client = await repo.get("figureClients", id);
   if (!client) notFound();
-  const [orders, earnings, users, access, ownRules] = await Promise.all([
+  const [orders, earnings, users, access, ownRules, sizes] = await Promise.all([
     repo.list("clientOrders", { where: { clientId: id }, limit: 100_000 }),
     repo.list("clientEarnings", { where: { clientId: id } }),
     portalUsers(id),
     getMemberAccess(),
     repo.list("clientPriceRules", { where: { clientId: id }, limit: 10_000 }),
+    repo.listSizes(),
   ]);
+  const figureSizes = sizes.filter((s) => s.kind === "FIGURE_HEIGHT");
+  const sizeLabels = Object.fromEntries(figureSizes.map((s) => [s.id, s.label]));
   orders.sort((a, b) => (b.saleDate ?? "").localeCompare(a.saleDate ?? ""));
   const q = (await searchParams).month;
   const month = typeof q === "string" && /^\d{4}-\d{2}$/.test(q) ? q : currentMonth();
@@ -83,44 +85,15 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
           orders={orders}
           showAddress
           emptyText="Müşteri portalından dosya yüklendiğinde ya da aşağıdan siz yüklediğinizde burada görünür."
-          renderActions={(o) => (
-            <details>
-              <summary className="cursor-pointer text-xs text-teal">Güncelle</summary>
-              <div className="mt-2 w-64">
-                <ActionForm action={updateClientOrderAction.bind(null, o.id)} submitLabel="Kaydet" resetOnSuccess={false} className="grid gap-2">
-                  <Select name="status" defaultValue={o.status} aria-label="Durum">
-                    {CLIENT_ORDER_STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {CLIENT_ORDER_STATUS_LABELS[s]}
-                      </option>
-                    ))}
-                  </Select>
-                  <Input name="trackingCode" defaultValue={o.trackingCode ?? ""} placeholder="Takip kodu" maxLength={120} aria-label="Takip kodu" />
-                  <Input name="teamNote" defaultValue={o.teamNote ?? ""} placeholder="Not (müşteri görür)" maxLength={1000} aria-label="Not" />
-                  {canPrice && (
-                  <Input
-                    name="manualAmount"
-                    inputMode="decimal"
-                    defaultValue={o.priceManual && o.amountDue !== null ? String(o.amountDue) : ""}
-                    placeholder="Elle tutar (boş = fiyat listesi)"
-                    aria-label="Elle tutar"
-                  />
-                  )}
-                </ActionForm>
-                <form action={deleteClientOrderAction.bind(null, o.id)} className="mt-2">
-                  <Button variant="ghost" className="px-0 text-xs text-burgundy">
-                    Satırı sil
-                  </Button>
-                </form>
-              </div>
-            </details>
-          )}
+          sizeLabels={sizeLabels}
+          renderActions={(o) => <OrderUpdateForm order={o} canPrice={canPrice} />}
         />
       </Card>
 
       <PriceRulesCard
         clientId={id}
         rules={ownRules}
+        sizes={figureSizes.filter((s) => s.active).map((s) => ({ id: s.id, label: s.label }))}
         canEdit={canPrice}
         title="Bu müşteriye özel fiyatlar"
         description="Varsayılan fiyat listesinin önüne geçer. Ekledikten sonra mevcut siparişler için “Fiyatları yeniden uygula”ya basın (elle girilen, kargolanan ve iptal satırlar değişmez)."

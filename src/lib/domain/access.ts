@@ -92,6 +92,9 @@ const OPEN_PATHS = ["/erisim-yok", "/sifre-belirle", "/api/csv-templates"];
 
 /** API rotaları → modül. Listede olmayan API rotaları herkese açık değildir: en yakın modül seçilir. */
 const API_MODULES: [string, ModuleKey][] = [
+  // Müşteri üretimi sayfaları (modül href'i /clients altında değil)
+  ["/client-orders", "clients"],
+  ["/sizes", "clients"],
   ["/api/listings", "listings"],
   ["/api/export", "listings"],
   ["/api/mockups", "mockup-studio"],
