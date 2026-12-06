@@ -25,6 +25,7 @@ import type { PinMetric, PinterestBoard, PinterestContent } from "@/lib/domain/p
 import type { ClientEarning, ClientOrder, FigureClient } from "@/lib/domain/client-orders";
 import type { ClientPriceRule } from "@/lib/domain/client-pricing";
 import type { FigureSizeCost } from "@/lib/domain/figure-sizes";
+import type { FigureMaterial, MaterialUsage } from "@/lib/domain/figure-materials";
 import type { AiPrompt } from "@/lib/domain/ai-prompts";
 import type { FigureListingAi } from "@/lib/domain/figure-listing-ai";
 
@@ -59,6 +60,8 @@ export interface EntityMap {
   aiPrompts: AiPrompt;
   figureListingAi: FigureListingAi;
   figureSizeCosts: FigureSizeCost;
+  figureMaterials: FigureMaterial;
+  figureMaterialUsage: MaterialUsage;
 }
 export type EntityName = keyof EntityMap;
 
@@ -403,6 +406,26 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     numeric: ["materialCost", "printCost", "prepCost", "paintCost", "packagingCost", "shippingCost", "otherCost", "printHours"],
     arrays: [],
     unique: [["sizeId", "finish"]],
+    children: [],
+  },
+  figureMaterials: {
+    table: "figure_materials",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["packSize", "packPrice"],
+    arrays: [],
+    unique: [["name"]],
+    children: [],
+  },
+  figureMaterialUsage: {
+    table: "figure_size_material_usage",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["quantity"],
+    arrays: [],
+    unique: [["sizeId", "finish", "materialId"]],
     children: [],
   },
 };
