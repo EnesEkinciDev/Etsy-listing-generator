@@ -95,6 +95,7 @@ const API_MODULES: [string, ModuleKey][] = [
   // Müşteri üretimi sayfaları (modül href'i /clients altında değil)
   ["/client-orders", "clients"],
   ["/sizes", "clients"],
+  ["/materials", "clients"],
   ["/api/listings", "listings"],
   ["/api/export", "listings"],
   ["/api/mockups", "mockup-studio"],

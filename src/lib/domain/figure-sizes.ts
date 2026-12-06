@@ -10,6 +10,7 @@
  * - Boyasız bitişte boyama maliyeti gerçekten yoktur.
  * Saf mantık; UI/DB bağımsız.
  */
+import type { UsageCost } from "./figure-materials";
 import type { FigureFinish, PrintMaterial } from "./figures";
 
 export interface FigureSizeCost {
@@ -56,11 +57,27 @@ export interface SizeCostBreakdown {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export function sizeCostBreakdown(c: Pick<FigureSizeCost, "finish" | SizeCostKey> | null, finish: FigureFinish): SizeCostBreakdown {
+/**
+ * Boy × bitiş maliyet dökümü. `usage` verilir ve kullanım satırı varsa "Malzeme" kalemi
+ * malzeme listesinden (miktar × birim fiyat) hesaplanır; elle girilen malzeme tutarı yok sayılır.
+ */
+export function sizeCostBreakdown(
+  c: Pick<FigureSizeCost, "finish" | SizeCostKey> | null,
+  finish: FigureFinish,
+  usage?: Pick<UsageCost, "hasUsage" | "total" | "missing">,
+): SizeCostBreakdown {
   const missing: string[] = [];
   const notes: string[] = [];
   const lines = SIZE_COST_FIELDS.map((f) => {
     let amount: number | null = c ? c[f.key] : null;
+    if (f.key === "materialCost" && usage?.hasUsage) {
+      if (usage.total === null) {
+        missing.push(`Malzeme fiyatı (${usage.missing.join(", ")})`);
+        return { key: f.key, label: f.label, amount: null };
+      }
+      notes.push("Malzeme tutarı malzeme listesinden hesaplandı.");
+      return { key: f.key, label: f.label, amount: usage.total };
+    }
     if ("paintedOnly" in f && f.paintedOnly && finish === "UNPAINTED") amount = 0;
     else if (amount === null && !f.required) {
       amount = 0;

@@ -677,4 +677,37 @@ describe("Supabase migration'ları", () => {
     // karar verilmiş başvuruda tarih zorunlu
     await expect(db.query(`update client_applications set status='REJECTED', reviewed_at=null where id=$1`, [wallApp])).rejects.toThrow();
   });
+
+  it("3D malzemeler: ekip yazar, müşteri göremez, kullanılan malzeme silinemez, başka mağazanın malzemesi bağlanamaz", async () => {
+    const CU = "f0f0f0f0-f0f0-f0f0-f0f0-f0f0f0f0f0f0";
+    await db.query(`insert into auth.users (id, email) values ($1,'mat-client@example.com')`, [CU]);
+    const c = (await db.query<{ id: string }>(`insert into figure_clients (workspace_id, name) values ($1,'Mat Client') returning id`, [WS])).rows[0].id;
+    await db.query(`insert into client_users (client_id, user_id, workspace_id) values ($1,$2,$3)`, [c, CU, WS]);
+    const size = (await db.query<{ id: string }>(`insert into product_sizes (workspace_id, kind, label, width_in, height_in) values ($1,'FIGURE_HEIGHT','6 inch mat',6,6) returning id`, [WS])).rows[0].id;
+    await expect(db.query(`insert into figure_materials (workspace_id, name, unit, pack_size) values ($1,'Bad','ml',0)`, [WS])).rejects.toThrow();
+    await expect(db.query(`insert into figure_materials (workspace_id, name, unit) values ($1,'Bad unit','kg')`, [WS])).rejects.toThrow();
+    const m = (await db.query<{ id: string }>(`insert into figure_materials (workspace_id, name, category, unit, pack_size, pack_price) values ($1,'Grey resin','RESIN','ml',1000,30) returning id`, [WS])).rows[0].id;
+    await db.query(`insert into figure_size_material_usage (workspace_id, size_id, finish, material_id, quantity) values ($1,$2,'PAINTED',$3,120)`, [WS, size, m]);
+    await expect(db.query(`insert into figure_size_material_usage (workspace_id, size_id, finish, material_id, quantity) values ($1,$2,'UNPAINTED',$3,0)`, [WS, size, m])).rejects.toThrow();
+    const ws2 = (await db.query<{ id: string }>(`insert into workspaces (name) values ('Mat WS2') returning id`)).rows[0].id;
+    const m2 = (await db.query<{ id: string }>(`insert into figure_materials (workspace_id, name, unit) values ($1,'Other resin','ml') returning id`, [ws2])).rows[0].id;
+    await expect(db.query(`insert into figure_size_material_usage (workspace_id, size_id, finish, material_id, quantity) values ($1,$2,'UNPAINTED',$3,1)`, [WS, size, m2])).rejects.toThrow();
+    await expect(db.query(`delete from figure_materials where id = $1`, [m])).rejects.toThrow();
+
+    await db.exec(`create role mat_probe; grant usage on schema public to mat_probe; grant select, insert, update, delete on all tables in schema public to mat_probe;`);
+    await db.exec(`set role mat_probe`);
+    await db.query(`select set_config('test.uid', $1, false)`, [CU]);
+    const clientSeesMaterials = await db.query<{ n: number }>(`select count(*)::int n from figure_materials`);
+    const clientSeesUsage = await db.query<{ n: number }>(`select count(*)::int n from figure_size_material_usage`);
+    const clientInsert = await db.query(`insert into figure_materials (workspace_id, name, unit) values ($1,'Client mat','ml')`, [WS]).then(() => "ok", () => "denied");
+    await db.query(`select set_config('test.uid', $1, false)`, [USER]);
+    const ownerSees = await db.query<{ n: number }>(`select count(*)::int n from figure_materials`);
+    await db.exec(`reset role`);
+    await db.exec(`select set_config('test.uid', '', false)`);
+
+    expect(clientSeesMaterials.rows[0].n).toBe(0);
+    expect(clientSeesUsage.rows[0].n).toBe(0);
+    expect(clientInsert).toBe("denied");
+    expect(ownerSees.rows[0].n).toBe(1);
+  });
 });

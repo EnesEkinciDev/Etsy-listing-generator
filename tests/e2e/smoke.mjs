@@ -566,6 +566,29 @@ try {
   check("Boş maliyet 0 sayılmaz (eksik kalem)", cell9u.includes("kalem eksik"));
   await shot("35-sizes");
 
+  await page.goto(`${BASE}/materials`);
+  await page.fill("#name-new", "Grey ABS-like Resin");
+  await page.selectOption("#cat-new", "RESIN");
+  await page.selectOption("#unit-new", "ml");
+  await page.fill("#size-new", "1000");
+  await page.fill("#price-new", "30");
+  await submit("Malzemeyi ekle");
+  await okText("Grey ABS-like Resin eklendi.");
+  await page.reload();
+  check("Malzeme birim fiyatı paket fiyatından hesaplanır ($0.0300 / ml)", ((await page.locator("[data-material='Grey ABS-like Resin'] [data-unit-cost]").textContent()) ?? "").includes("$0.0300 / ml"));
+  await shot("37-materials");
+  await page.goto(`${BASE}/sizes`);
+  const r9 = page.locator("[data-size='9 inch / 22.9 cm']");
+  await r9.locator("summary").first().click();
+  const use9 = r9.locator("[data-usage=PAINTED]");
+  await use9.locator("select[name=materialId]").selectOption({ label: "Grey ABS-like Resin (ml, $0.0300 / ml)" });
+  await use9.locator("input[name=quantity]").fill("300");
+  await use9.getByRole("button", { name: "Ekle", exact: true }).click();
+  await okText("Grey ABS-like Resin eklendi.");
+  await page.reload();
+  const cell9m = (await page.locator("[data-size='9 inch / 22.9 cm'] [data-cost=PAINTED]").textContent()) ?? "";
+  check("Malzeme kullanımı boy maliyetine yansır (300 ml × $0.03 = $9 → toplam $53)", cell9m.includes("$53.00") && cell9m.includes("Kâr $17.00"), cell9m);
+
   await page.goto(`${BASE}/clients`);
   await page.fill("#client-name", "Olympus Prints");
   await submit("Müşteriyi ekle");
