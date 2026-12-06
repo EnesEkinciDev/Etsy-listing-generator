@@ -4,6 +4,7 @@
  * indirilen CSV'ler (ya da Excel'de açılıp .xlsx kaydedilmiş hâlleri) içe aktarılır.
  * Saf mantık; UI/DB bağımsız.
  */
+import type { FigureFinish } from "./figures";
 import type { DataOrigin } from "./types";
 
 export const CLIENT_ORDER_STATUSES = ["RECEIVED", "IN_PRODUCTION", "SHIPPED", "CANCELLED"] as const;
@@ -64,6 +65,9 @@ export interface ClientOrder {
   priceRuleId: string | null;
   /** Ekip tutarı elle girdiyse true; yeniden fiyatlandırma bu satırı değiştirmez. */
   priceManual: boolean;
+  /** Boyut listesinden seçilen boy (3D figür) ve bitiş. Etsy dosyasında varyasyondan tahmin edilir. */
+  sizeId: string | null;
+  finish: FigureFinish | null;
   origin: DataOrigin;
   uploadedBy: string | null;
   createdAt: string;
@@ -173,7 +177,7 @@ export function detectSource(headers: string[]): ClientOrderSource | null {
 
 export interface ParseResult {
   source: ClientOrderSource | null;
-  rows: Omit<NewClientOrder, "clientId" | "uploadedBy" | "origin" | "status" | "trackingCode" | "teamNote" | "unitPrice" | "amountDue" | "priceRuleId" | "priceManual">[];
+  rows: Omit<NewClientOrder, "clientId" | "uploadedBy" | "origin" | "status" | "trackingCode" | "teamNote" | "unitPrice" | "amountDue" | "priceRuleId" | "priceManual" | "sizeId" | "finish">[];
   errors: string[];
 }
 

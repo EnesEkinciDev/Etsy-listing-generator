@@ -532,4 +532,58 @@ describe("Supabase migration'ları", () => {
     expect(otherUpd.affectedRows ?? 0).toBe(0);
     expect(otherRead.rows[0].instructions).toBe("Prompter writes a new playful voice here.");
   });
+
+  it("3D boyları: boy maliyeti müşteriye kapalı, boy fiyatı siparişte hesaplanır, müşteri etkin boyları görür", async () => {
+    const CU = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+    await db.query(`insert into auth.users (id, email) values ($1,'size-client@example.com')`, [CU]);
+    const c = (await db.query<{ id: string }>(`insert into figure_clients (workspace_id, name) values ($1,'Size Client') returning id`, [WS])).rows[0].id;
+    await db.query(`insert into client_users (client_id, user_id, workspace_id) values ($1,$2,$3)`, [c, CU, WS]);
+    const size = async (label: string, h: number, active = true) =>
+      (await db.query<{ id: string }>(`insert into product_sizes (workspace_id, kind, label, width_in, height_in, active) values ($1,'FIGURE_HEIGHT',$2,$3,$3,$4) returning id`, [WS, label, h, active])).rows[0].id;
+    const s12 = await size("12 inch / 30.5 cm", 12);
+    const s8 = await size("8 inch / 20.3 cm", 8);
+    await size("99 inch (pasif)", 99, false);
+    await db.query(`insert into figure_size_costs (workspace_id, size_id, finish, material_cost, print_cost) values ($1,$2,'PAINTED',5,3)`, [WS, s12]);
+    // boyasızda boyama maliyeti olmaz; aynı boy+bitiş iki kez olmaz; başka mağazanın boyu reddedilir
+    await expect(db.query(`insert into figure_size_costs (workspace_id, size_id, finish, paint_cost) values ($1,$2,'UNPAINTED',4)`, [WS, s12])).rejects.toThrow();
+    await expect(db.query(`insert into figure_size_costs (workspace_id, size_id, finish) values ($1,$2,'PAINTED')`, [WS, s12])).rejects.toThrow();
+    const ws2 = (await db.query<{ id: string }>(`insert into workspaces (name) values ('Size WS2') returning id`)).rows[0].id;
+    await expect(db.query(`insert into figure_size_costs (workspace_id, size_id, finish) values ($1,$2,'PAINTED')`, [ws2, s8])).rejects.toThrow();
+    // boy kuralı: SKU/kelime olmadan geçerli; bitiş boy ister
+    const rule = (label: string, sizeId: string | null, finish: string | null, price: number, clientId: string | null = null, keyword: string | null = null) =>
+      db.query<{ id: string }>(`insert into client_price_rules (workspace_id, label, client_id, keyword, size_id, finish, unit_price) values ($1,$2,$3,$4,$5,$6,$7) returning id`, [WS, label, clientId, keyword, sizeId, finish, price]);
+    await expect(rule("Bitiş tek başına", null, "PAINTED", 1)).rejects.toThrow();
+    const p12 = (await rule("12 boyalı", s12, "PAINTED", 60)).rows[0].id;
+    const any12 = (await rule("12 her ikisi", s12, null, 40)).rows[0].id;
+    const own8 = (await rule("8 özel", s8, null, 25, c)).rows[0].id;
+    const zeus12 = (await rule("Zeus 12", s12, null, 99, null, "zeus")).rows[0].id;
+
+    await db.exec(`create role size_probe; grant usage on schema public to size_probe; grant select, insert, update, delete on all tables in schema public to size_probe;`);
+    await db.exec(`set role size_probe`);
+    await db.query(`select set_config('test.uid', $1, false)`, [CU]);
+    const seesCosts = await db.query<{ n: number }>(`select count(*)::int n from figure_size_costs`);
+    const seesSizes = await db.query<{ label: string }>(`select label from product_sizes order by width_in`);
+    type Priced = { amount_due: string | null; price_rule_id: string | null; size_id: string | null };
+    const order = (key: string, item: string, sizeId: string | null, finish: string | null, qty: number) =>
+      db.query<Priced>(
+        `insert into client_orders (workspace_id, client_id, dedupe_key, item_name, size_id, finish, quantity) values ($1,$2,$3,$4,$5,$6,$7) returning amount_due, price_rule_id, size_id`,
+        [WS, c, key, item, sizeId, finish, qty],
+      );
+    const a = await order("SZ:1", "Athena", s12, "PAINTED", 2);
+    const b = await order("SZ:2", "Athena", s12, "UNPAINTED", 1);
+    const d = await order("SZ:3", "Athena", s8, "PAINTED", 1);
+    const e = await order("SZ:4", "Zeus statue", s12, "PAINTED", 1);
+    const f = await order("SZ:5", "Athena", null, null, 1);
+    await db.exec(`reset role`);
+    await db.exec(`select set_config('test.uid', '', false)`);
+
+    expect(seesCosts.rows[0].n).toBe(0);
+    expect(seesSizes.rows.map((r) => r.label)).toEqual(["8 inch / 20.3 cm", "12 inch / 30.5 cm"]);
+    expect(a.rows[0]).toMatchObject({ price_rule_id: p12, size_id: s12 });
+    expect(Number(a.rows[0].amount_due)).toBe(120);
+    expect(b.rows[0].price_rule_id).toBe(any12);
+    expect(d.rows[0].price_rule_id).toBe(own8);
+    expect(e.rows[0].price_rule_id).toBe(zeus12);
+    expect(f.rows[0]).toMatchObject({ price_rule_id: null, amount_due: null });
+  });
 });

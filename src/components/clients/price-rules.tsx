@@ -1,12 +1,42 @@
 import { deletePriceRuleAction, savePriceRuleAction, updatePriceRuleAction } from "@/app/actions/clients";
 import { ActionForm } from "@/components/settings-forms";
-import { Badge, Button, Card, CardHeader, Field, Input } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, Field, Input, Select } from "@/components/ui";
 import { formatMoney } from "@/lib/domain/client-orders";
 import type { ClientPriceRule } from "@/lib/domain/client-pricing";
+import { FIGURE_FINISHES, FINISH_LABELS } from "@/lib/domain/figures";
 
-function RuleFields({ rule, k }: { rule?: ClientPriceRule; k: string }) {
+export interface SizeOption {
+  id: string;
+  label: string;
+}
+
+function RuleFields({ rule, k, sizes }: { rule?: ClientPriceRule; k: string; sizes: SizeOption[] }) {
   return (
     <>
+      {sizes.length > 0 && (
+        <>
+          <Field label="Boy (3D, isteğe bağlı)" htmlFor={`size-${k}`} hint="Boy seçerseniz SKU/kelime gerekmez: bu boydaki tüm siparişlere uygulanır.">
+            <Select id={`size-${k}`} name="sizeId" defaultValue={rule?.sizeId ?? ""}>
+              <option value="">Boydan bağımsız</option>
+              {sizes.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Bitiş" htmlFor={`finish-${k}`}>
+            <Select id={`finish-${k}`} name="finish" defaultValue={rule?.finish ?? ""}>
+              <option value="">Her ikisi</option>
+              {FIGURE_FINISHES.map((f) => (
+                <option key={f} value={f}>
+                  {FINISH_LABELS[f]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </>
+      )}
       <Field label="Ürün adı (müşteri görür)" htmlFor={`label-${k}`} hint="ör. Kratos figür, 12 inch, boyalı">
         <Input id={`label-${k}`} name="label" required maxLength={160} defaultValue={rule?.label ?? ""} />
       </Field>
@@ -29,6 +59,16 @@ function RuleFields({ rule, k }: { rule?: ClientPriceRule; k: string }) {
   );
 }
 
+function ruleTarget(r: ClientPriceRule, sizes: SizeOption[]) {
+  const parts = [
+    r.sku ? `SKU = ${r.sku}` : r.keyword ? `ad içinde “${r.keyword}”` : null,
+    r.sizeId ? `boy ${sizes.find((s) => s.id === r.sizeId)?.label ?? "(pasif boy)"}` : null,
+    r.finish ? FINISH_LABELS[r.finish].toLocaleLowerCase("tr") : null,
+    r.variationKeyword ? `varyasyon “${r.variationKeyword}”` : null,
+  ];
+  return parts.filter(Boolean).join(" · ");
+}
+
 /**
  * Fiyat listesi kartı. clientId null → tüm müşteriler için varsayılan fiyatlar;
  * dolu → yalnızca o müşteriye özel fiyatlar (varsayılanın önüne geçer).
@@ -39,7 +79,10 @@ export function PriceRulesCard({
   title,
   description,
   canEdit,
+  sizes = [],
 }: {
+  /** 3D boy listesi (figür mağazası); boşsa boy alanları gösterilmez. */
+  sizes?: SizeOption[];
   clientId: string | null;
   rules: ClientPriceRule[];
   title: string;
@@ -61,8 +104,7 @@ export function PriceRulesCard({
                 <span className="font-medium">{r.label}</span>
                 <span className="tabular-nums">{formatMoney(r.unitPrice, r.currency)}</span>
                 <span className="text-xs text-muted">
-                  {r.sku ? `SKU = ${r.sku}` : `ad içinde “${r.keyword}”`}
-                  {r.variationKeyword ? ` · varyasyon “${r.variationKeyword}”` : ""}
+                  {ruleTarget(r, sizes)}
                 </span>
                 {!r.active && <Badge>Pasif</Badge>}
               </div>
@@ -72,14 +114,13 @@ export function PriceRulesCard({
                 <span className="font-medium">{r.label}</span>
                 <span className="tabular-nums">{formatMoney(r.unitPrice, r.currency)}</span>
                 <span className="text-xs text-muted">
-                  {r.sku ? `SKU = ${r.sku}` : `ad içinde “${r.keyword}”`}
-                  {r.variationKeyword ? ` · varyasyon “${r.variationKeyword}”` : ""}
+                  {ruleTarget(r, sizes)}
                 </span>
                 {!r.active && <Badge>Pasif</Badge>}
               </summary>
               <div className="mt-3">
                 <ActionForm action={updatePriceRuleAction.bind(null, r.id)} resetOnSuccess={false} className="grid gap-3 md:grid-cols-3">
-                  <RuleFields rule={r} k={r.id} />
+                  <RuleFields rule={r} k={r.id} sizes={sizes} />
                   <label className="flex items-center gap-2 text-sm">
                     <input type="checkbox" name="active" defaultChecked={r.active} /> Aktif
                   </label>
@@ -99,7 +140,7 @@ export function PriceRulesCard({
         <div className="border-t border-line p-5">
           <p className="mb-3 text-sm font-medium">Fiyat ekle</p>
           <ActionForm action={savePriceRuleAction.bind(null, clientId)} submitLabel="Fiyatı ekle" className="grid gap-3 md:grid-cols-3">
-            <RuleFields k={`new-${k}`} />
+            <RuleFields k={`new-${k}`} sizes={sizes} />
           </ActionForm>
         </div>
       ) : (

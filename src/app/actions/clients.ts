@@ -7,7 +7,9 @@ import { backendMode } from "@/lib/config/env";
 import { audit, getRepository } from "@/lib/data";
 import { CLIENT_ORDER_STATUSES, formatMoney, toPeriodMonth } from "@/lib/domain/client-orders";
 import { priceOrder } from "@/lib/domain/client-pricing";
-import { checkbox, optNumber, optText, reqText, formObject, zodFieldErrors } from "@/lib/forms";
+import { attachSizeAndFinish } from "@/lib/domain/figure-sizes";
+import { FIGURE_FINISHES } from "@/lib/domain/figures";
+import { checkbox, enumOrNull, optNumber, optText, reqText, formObject, zodFieldErrors } from "@/lib/forms";
 import { parseOrderFile } from "@/lib/services/client-import";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActionState } from "./products";
@@ -97,7 +99,11 @@ export async function importClientOrdersAction(clientId: string, _: ActionState,
   const parsed = await parseOrderFile(fd.get("file"));
   if (parsed.errors.length) return { error: `${parsed.errors.length} sorun bulundu; hiçbir satır alınmadı.`, details: parsed.errors.slice(0, 10) };
   const existing = new Set((await repo.list("clientOrders", { where: { clientId }, limit: 100_000 })).map((o) => o.dedupeKey));
-  const fresh = parsed.rows.filter((r) => !existing.has(r.dedupeKey));
+  const sizes = (await repo.listSizes()).filter((s) => s.kind === "FIGURE_HEIGHT");
+  const fresh = attachSizeAndFinish(
+    parsed.rows.filter((r) => !existing.has(r.dedupeKey)),
+    sizes,
+  );
   let due: number | null = null;
   if (fresh.length) {
     const rules = await repo.list("clientPriceRules", { limit: 10_000 });
@@ -163,6 +169,7 @@ export async function updateClientOrderAction(orderId: string, _: ActionState, f
   }
   await audit("client.order_update", "client_order", orderId, { status: p.data.status, clientId: order.clientId, manualAmount });
   revalidatePath(`/clients/${order.clientId}`);
+  revalidatePath("/client-orders");
   return { ok: "Kaydedildi." };
 }
 
@@ -174,6 +181,7 @@ export async function deleteClientOrderAction(orderId: string): Promise<void> {
   await repo.remove("clientOrders", orderId);
   await audit("client.order_delete", "client_order", orderId, { clientId: order.clientId, externalOrderId: order.externalOrderId });
   revalidatePath(`/clients/${order.clientId}`);
+  revalidatePath("/client-orders");
 }
 
 const money = optNumber({ min: 0, max: 10_000_000 });
@@ -225,10 +233,22 @@ const ruleSchema = z
     sku: optText(80),
     keyword: optText(120),
     variationKeyword: optText(120),
+    sizeId: z.preprocess((v) => (v === "" || v === undefined ? null : v), z.uuid({ error: "Geçersiz boy." }).nullable()),
+    finish: enumOrNull(FIGURE_FINISHES, "Bitiş"),
     unitPrice: optNumber({ min: 0, max: 1_000_000, label: "Birim fiyat" }).refine((v) => v !== null, "Birim fiyat gerekli."),
     note: optText(500),
   })
-  .refine((v) => v.sku !== null || v.keyword !== null, { message: "SKU veya ürün adında geçen bir kelime girin.", path: ["keyword"] });
+  .refine((v) => v.sku !== null || v.keyword !== null || v.sizeId !== null, {
+    message: "SKU, ürün adında geçen bir kelime veya bir boy seçin.",
+    path: ["keyword"],
+  })
+  .refine((v) => v.finish === null || v.sizeId !== null, { message: "Bitiş seçmek için önce boy seçin.", path: ["finish"] });
+
+async function sizeBelongsToShop(sizeId: string | null) {
+  if (sizeId === null) return true;
+  const repo = await getRepository();
+  return (await repo.listSizes()).some((s) => s.id === sizeId && s.kind === "FIGURE_HEIGHT");
+}
 
 /** Ekip: fiyat kuralı ekler. clientId null = tüm müşteriler için varsayılan. */
 export async function savePriceRuleAction(clientId: string | null, _: ActionState, fd: FormData): Promise<ActionState> {
@@ -239,9 +259,11 @@ export async function savePriceRuleAction(clientId: string | null, _: ActionStat
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
   const repo = await getRepository();
   if (clientId && !(await repo.get("figureClients", clientId))) return { error: "Müşteri bulunamadı." };
+  if (!(await sizeBelongsToShop(p.data.sizeId))) return { error: "Boy bulunamadı." };
   const [rule] = await repo.insert("clientPriceRules", [{ ...p.data, unitPrice: p.data.unitPrice!, clientId, currency: "USD", active: true }]);
   await audit("client.price_rule_create", "client_price_rule", rule.id, { clientId, label: rule.label, unitPrice: rule.unitPrice });
   revalidatePath("/clients", "layout");
+  revalidatePath("/sizes");
   return { ok: "Fiyat eklendi. Mevcut siparişlere uygulamak için “Fiyatları yeniden uygula”ya basın." };
 }
 
@@ -252,6 +274,7 @@ export async function updatePriceRuleAction(ruleId: string, _: ActionState, fd: 
   const p = ruleSchema.safeParse(formObject(fd));
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
   const active = fd.get("active") === "on";
+  if (!(await sizeBelongsToShop(p.data.sizeId))) return { error: "Boy bulunamadı." };
   const repo = await getRepository();
   try {
     await repo.update("clientPriceRules", ruleId, { ...p.data, unitPrice: p.data.unitPrice!, active });
@@ -260,6 +283,7 @@ export async function updatePriceRuleAction(ruleId: string, _: ActionState, fd: 
   }
   await audit("client.price_rule_update", "client_price_rule", ruleId, { unitPrice: p.data.unitPrice, active });
   revalidatePath("/clients", "layout");
+  revalidatePath("/sizes");
   return { ok: "Kaydedildi." };
 }
 
@@ -272,6 +296,7 @@ export async function deletePriceRuleAction(ruleId: string): Promise<void> {
   await repo.remove("clientPriceRules", ruleId);
   await audit("client.price_rule_delete", "client_price_rule", ruleId, { label: rule.label });
   revalidatePath("/clients", "layout");
+  revalidatePath("/sizes");
 }
 
 /**
@@ -294,6 +319,7 @@ export async function repriceClientOrdersAction(clientId: string, prev: ActionSt
   }
   await audit("client.reprice", "figure_client", clientId, { changed });
   revalidatePath(`/clients/${clientId}`);
+  revalidatePath("/client-orders");
   return { ok: changed ? `${changed} satırın tutarı güncellendi.` : "Değişen tutar yok." };
 }
 

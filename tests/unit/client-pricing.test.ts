@@ -10,6 +10,8 @@ const rule = (p: Partial<ClientPriceRule>): ClientPriceRule => ({
   sku: null,
   keyword: null,
   variationKeyword: null,
+  sizeId: null,
+  finish: null,
   unitPrice: 10,
   currency: "USD",
   active: true,
