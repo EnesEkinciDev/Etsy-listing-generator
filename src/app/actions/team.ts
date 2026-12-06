@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/access";
 import { inviteOrFindUser } from "@/lib/auth/invite";
+import { grantStudioAccess } from "@/lib/auth/portal-access";
+import { isPlatformAdmin } from "@/lib/services/applications";
 import { requireUser } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
 import { audit } from "@/lib/data";
@@ -100,5 +102,52 @@ export async function removeMemberAction(userId: string): Promise<void> {
   const { error } = await sb.from("workspace_members").delete().eq("workspace_id", access.workspaceId).eq("user_id", userId);
   if (error) throw new Error(/en az bir sahip/.test(error.message) ? "Mağazada en az bir sahip kalmalı." : `Çıkarılamadı: ${error.message}`);
   await audit("team.remove", "user", userId);
+  revalidatePath("/admin");
+}
+
+const studioInviteSchema = z.object({
+  email: z.email("Geçerli bir e-posta girin.").max(254).transform((v) => v.trim().toLowerCase()),
+  makeAdmin: z.preprocess((v) => v === "on", z.boolean()),
+});
+
+/**
+ * Platform yöneticisi: kişiyi HİÇBİR mağazaya eklemeden davet eder. Kişi girişte
+ * kendi mağazasını kurar ve kendi Etsy/API anahtarlarını girer (/kurulum).
+ */
+export async function inviteStudioUserAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  if (backendMode() !== "supabase") return { error: "Kullanıcı daveti yalnızca Supabase modunda çalışır (yerel mod tek yöneticilidir)." };
+  if (!(await isPlatformAdmin())) return { error: "Mağazasız davet yalnızca platform yöneticisine açıktır." };
+  const p = studioInviteSchema.safeParse(formObject(fd));
+  if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
+  const me = await requireUser();
+  let r;
+  try {
+    r = await grantStudioAccess(p.data.email, { isAdmin: p.data.makeAdmin, invitedBy: me.id });
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  await audit("platform.invite", "user", r.userId, { email: p.data.email, admin: p.data.makeAdmin, emailSent: r.invited });
+  revalidatePath("/admin");
+  return {
+    ok: r.invited
+      ? `${p.data.email} adresine davet gönderildi. Şifresini belirleyip girince kendi mağazasını kuracak.`
+      : `${p.data.email} zaten kayıtlı; artık kendi mağazasını kurabilir.`,
+  };
+}
+
+/** Platform yöneticisi: mağazasız hesabın yöneticiliğini değiştirir ya da iznini kaldırır (açılmış mağazalara dokunmaz). */
+export async function updateStudioUserAction(userId: string, fd: FormData): Promise<void> {
+  await requireAdmin();
+  if (backendMode() !== "supabase" || !z.uuid().safeParse(userId).success) return;
+  if (!(await isPlatformAdmin())) throw new Error("Yalnızca platform yöneticisi.");
+  const sb = await createSupabaseServerClient();
+  const op = String(fd.get("op"));
+  const res =
+    op === "remove"
+      ? await sb.from("platform_accounts").delete().eq("user_id", userId)
+      : await sb.from("platform_accounts").update({ is_admin: op === "admin" }).eq("user_id", userId);
+  if (res.error) throw new Error(res.error.message);
+  await audit("platform.update", "user", userId, { op });
   revalidatePath("/admin");
 }

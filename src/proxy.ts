@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { applyRemember, REMEMBER_COOKIE, rememberFromCookie } from "@/lib/auth/remember";
 import { isModuleKey, isPathAllowed, isPermissionKey, landingPath, pickActiveWorkspace, requirementFor, type Role } from "@/lib/domain/access";
 
 /**
@@ -11,7 +12,7 @@ import { isModuleKey, isPathAllowed, isPermissionKey, landingPath, pickActiveWor
  * mağazadaki modül yetkisine bakılır; yetkisiz yollar /erisim-yok'a gider.
  * Server Action'lar ayrıca kendi içinde requireModule() ile korunur.
  */
-const PUBLIC_PATHS = ["/login", "/api/health", "/auth/confirm"];
+const PUBLIC_PATHS = ["/login", "/api/health", "/auth/confirm", "/basvuru"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -22,13 +23,14 @@ export async function proxy(request: NextRequest) {
 
   if (url && anon) {
     let response = NextResponse.next({ request });
+    const remember = rememberFromCookie(request.cookies.get(REMEMBER_COOKIE)?.value);
     const supabase = createServerClient(url, anon, {
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (list) => {
           for (const { name, value } of list) request.cookies.set(name, value);
           response = NextResponse.next({ request });
-          for (const { name, value, options } of list) response.cookies.set(name, value, options);
+          for (const { name, value, options } of list) response.cookies.set(name, value, applyRemember(options, remember));
         },
       },
     });

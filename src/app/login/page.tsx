@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Notice } from "@/components/ui";
 import { getSessionUser, localAuthConfigured } from "@/lib/auth/session";
@@ -32,6 +33,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           </Notice>
         ) : (
           <LoginForm mode={mode} />
+        )}
+        {(mode === "supabase" || localAuthConfigured()) && (
+          <p className="mt-6 border-t border-line pt-4 text-sm">
+            Hesabınız yok mu?{" "}
+            <Link className="text-teal underline" href="/basvuru">
+              Müşteri olarak başvurun
+            </Link>
+          </p>
         )}
         <p className="mt-6 text-xs text-muted">{mode === "local" ? "Yerel mod: veriler .data/ klasöründe JSON olarak tutulur." : "Supabase Auth ile korunuyor."}</p>
       </div>

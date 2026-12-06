@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { LocalRepository } from "./local-repository";
 import type { Repository } from "./repository";
 import { SupabaseRepository } from "./supabase-repository";
-import { getActiveShop, listShops, localShopFile } from "./shops";
+import { findLocalShopByType, getActiveShop, listShops, localShopFile } from "./shops";
 import type { Shop } from "@/lib/domain/shops";
 import { LocalStorage, SupabaseStorage, type StorageAdapter } from "@/lib/storage";
 import path from "node:path";
@@ -30,21 +30,34 @@ export const getRepositoryForShop = cache(async (shopId: string): Promise<Reposi
   return shop ? repositoryFor(shop) : null;
 });
 
+function localRepository(shop: Shop): LocalRepository {
+  let repo = locals.get(shop.id);
+  if (!repo) {
+    repo = new LocalRepository(env().DATA_DIR, {
+      fileName: localShopFile(shop.id),
+      businessType: shop.businessType,
+      skuPrefix: shop.skuPrefix,
+      shopName: shop.name,
+    });
+    locals.set(shop.id, repo);
+  }
+  return repo;
+}
+
+/**
+ * Yalnızca yerel modda, oturumsuz herkese açık başvuru formu için: iş modeline
+ * göre ilk mağazanın deposu. Supabase modunda başvuru submit_client_application()
+ * veritabanı fonksiyonuyla eklenir; bu fonksiyon kullanılmaz.
+ */
+export async function localRepositoryForPublicApplication(businessType: Shop["businessType"]): Promise<LocalRepository | null> {
+  if (backendMode() !== "local") return null;
+  const shop = await findLocalShopByType(businessType);
+  return shop ? localRepository(shop) : null;
+}
+
 async function repositoryFor(shop: Shop): Promise<Repository> {
   const user = await requireUser();
-  if (backendMode() === "local") {
-    let repo = locals.get(shop.id);
-    if (!repo) {
-      repo = new LocalRepository(env().DATA_DIR, {
-        fileName: localShopFile(shop.id),
-        businessType: shop.businessType,
-        skuPrefix: shop.skuPrefix,
-        shopName: shop.name,
-      });
-      locals.set(shop.id, repo);
-    }
-    return repo;
-  }
+  if (backendMode() === "local") return localRepository(shop);
   const sb = await createSupabaseServerClient();
   const repo = new SupabaseRepository(sb, shop.id, user.id);
   await repo.ensureDefaults(shop.businessType, shop.name);

@@ -2,9 +2,10 @@ import Link from "next/link";
 import { createClientAction } from "@/app/actions/clients";
 import { PriceRulesCard } from "@/components/clients/price-rules";
 import { ActionForm } from "@/components/settings-forms";
-import { Badge, Card, CardHeader, EmptyState, Field, Input, LinkButton, PageHeader, Textarea } from "@/components/ui";
+import { Badge, Card, CardHeader, EmptyState, Field, Input, LinkButton, Notice, PageHeader, Textarea } from "@/components/ui";
 import { getMemberAccess, requireModule } from "@/lib/auth/access";
-import { hasPermission } from "@/lib/domain/access";
+import { hasPermission, isAdmin } from "@/lib/domain/access";
+import { listApplications } from "@/lib/services/applications";
 import { getRepository } from "@/lib/data";
 import { formatMoney, statusCounts } from "@/lib/domain/client-orders";
 import { dueSummary } from "@/lib/domain/client-pricing";
@@ -15,11 +16,12 @@ export default async function ClientsPage() {
   await requireModule("clients");
   const access = await getMemberAccess();
   const repo = await getRepository();
-  const [clients, orders, rules, sizes] = await Promise.all([
+  const [clients, orders, rules, sizes, pendingApps] = await Promise.all([
     repo.list("figureClients"),
     repo.list("clientOrders", { limit: 100_000 }),
     repo.list("clientPriceRules", { where: { clientId: null }, limit: 10_000 }),
     repo.listSizes(),
+    isAdmin(access) ? listApplications(1000).then((l) => l.filter((a) => a.status === "PENDING" && a.kind === "PRODUCTION_CLIENT")).catch(() => []) : [],
   ]);
   const figureSizes = sizes.filter((s) => s.kind === "FIGURE_HEIGHT" && s.active).sort((a, b) => a.widthIn - b.widthIn);
   return (
@@ -33,6 +35,22 @@ export default async function ClientsPage() {
         title="Müşteriler"
         description="Üretim yaptığımız müşteriler: siparişlerini Etsy dosyasıyla ya da fiyat listesinden kendi portallarından girer ve ödeyecekleri tutarı görür; ekip üretim durumunu buradan günceller."
       />
+      {pendingApps.length > 0 ? (
+        <Notice tone="gold" title={`${pendingApps.length} yeni müşteri başvurusu bekliyor`}>
+          <Link className="underline" href="/admin/basvurular">
+            Başvuruları inceleyin
+          </Link>
+          ; onayladığınızda müşteri kaydı açılır ve portal daveti gider.
+        </Notice>
+      ) : isAdmin(access) && (
+        <p className="text-sm text-muted">
+          Yeni müşteriler <code>/basvuru</code> sayfasından başvurur; başvuruları{" "}
+          <Link className="text-teal underline" href="/admin/basvurular">
+            Başvurular
+          </Link>{" "}
+          sayfasında onaylarsınız.
+        </p>
+      )}
       <Card>
         <CardHeader title="Müşteriler" description={`${clients.length} müşteri`} />
         {clients.length === 0 ? (

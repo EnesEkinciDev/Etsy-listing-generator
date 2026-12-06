@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { NAV_GROUPS } from "./nav";
+import { activeNavHref, NAV_GROUPS } from "./nav";
 
 export interface SidebarShop {
   id: string;
@@ -18,6 +18,7 @@ export function Sidebar({
   activeShopId,
   hiddenNav,
   switchShop,
+  badges = {},
 }: {
   userLabel: string;
   mode: "local" | "supabase";
@@ -26,9 +27,16 @@ export function Sidebar({
   activeShopId: string;
   hiddenNav: string[];
   switchShop: (f: FormData) => Promise<void>;
+  /** Menü adresi → sayı rozeti (ör. bekleyen başvurular). */
+  badges?: Record<string, number>;
 }) {
   const pathname = usePathname();
   const active = shops.find((s) => s.id === activeShopId);
+  const groups = NAV_GROUPS[active?.businessType ?? "WALLPAPER_POD"];
+  const currentHref = activeNavHref(
+    groups.flatMap((g) => g.items.map((i) => i.href)).filter((h) => !hiddenNav.includes(h)),
+    pathname,
+  );
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-charcoal text-ivory">
       <div className="px-5 pb-4 pt-6">
@@ -59,7 +67,7 @@ export function Sidebar({
         </noscript>
       </form>
       <nav className="flex-1 space-y-3 overflow-y-auto px-2 pb-4" aria-label="Ana menü">
-        {NAV_GROUPS[active?.businessType ?? "WALLPAPER_POD"].map((group) => {
+        {groups.map((group) => {
           const items = group.items.filter((item) => !hiddenNav.includes(item.href));
           if (items.length === 0) return null;
           return (
@@ -74,7 +82,7 @@ export function Sidebar({
               )}
               <div className="space-y-0.5">
                 {items.map((item) => {
-                  const current = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(item.href + "/");
+                  const current = item.href === currentHref;
                   return (
                     <Link
                       key={item.href}
@@ -88,6 +96,11 @@ export function Sidebar({
                     >
                       <span className={cn(current && "border-l-2 border-gold pl-2")}>{item.label}</span>
                       {item.soon && <span className="text-[10px] text-[#8d867a]">Yakında</span>}
+                      {!!badges[item.href] && (
+                        <span className="rounded-full bg-gold px-1.5 text-[10px] font-semibold text-charcoal" aria-label={`${badges[item.href]} bekleyen`}>
+                          {badges[item.href]}
+                        </span>
+                      )}
                     </Link>
                   );
                 })}

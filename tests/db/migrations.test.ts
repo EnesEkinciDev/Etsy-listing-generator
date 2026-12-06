@@ -586,6 +586,97 @@ describe("Supabase migration'ları", () => {
     expect(e.rows[0].price_rule_id).toBe(zeus12);
     expect(f.rows[0]).toMatchObject({ price_rule_id: null, amount_due: null });
   });
+  it("Müşteri başvuruları: anonim yalnızca fonksiyonla başvurur, tekrar engellenir, sahip karar verir; müşteri yalnızca kendi mağaza bilgisini günceller", async () => {
+    // Başvuru, iş modeline uyan EN ESKİ mağazaya düşer (önceki testler figür mağazası açmış olabilir).
+    await db.query(`insert into workspaces (name, business_type, sku_prefix) values ('Figür yeni', 'FIGURE_3D', 'MD')`);
+    const FIG_WS = (await db.query<{ id: string }>(`select id from workspaces where business_type='FIGURE_3D' order by created_at limit 1`)).rows[0].id;
+    await db.query(`insert into workspace_members (workspace_id, user_id, role) values ($1, $2, 'OWNER') on conflict do nothing`, [FIG_WS, USER]);
+    const ED = "abababab-abab-abab-abab-abababababab";
+    const CU = "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd";
+    await db.query(`insert into auth.users (id, email) values ($1,'app-ed@example.com'),($2,'app-client@example.com')`, [ED, CU]);
+    await db.query(`insert into workspace_members (workspace_id, user_id, role, modules) values ($1, $2, 'EDITOR', array['clients'])`, [FIG_WS, ED]);
+    const cl = (await db.query<{ id: string }>(`insert into figure_clients (workspace_id, name) values ($1,'Portal Shop') returning id`, [FIG_WS])).rows[0].id;
+    const other = (await db.query<{ id: string }>(`insert into figure_clients (workspace_id, name) values ($1,'Other Shop') returning id`, [FIG_WS])).rows[0].id;
+    await db.query(`insert into client_users (client_id, user_id, workspace_id) values ($1,$2,$3)`, [cl, CU, FIG_WS]);
+
+    // Migration mevcut sahipleri platform yöneticisi yapar; testte sahip migration'dan sonra eklendiği için elle.
+    await db.query(`insert into platform_accounts (user_id, is_admin) values ($1, true) on conflict (user_id) do update set is_admin = true`, [USER]);
+    await db.exec(`create role anon_probe; grant usage on schema public to anon_probe; grant select, insert, update, delete on all tables in schema public to anon_probe;
+      grant execute on function submit_client_application(text,text,text,text,text,text,text,text,text,text) to anon_probe;
+      grant execute on function create_first_shop(text,text,text) to anon_probe;
+      grant execute on function portal_update_shop(uuid,text,text,text,text) to anon_probe;
+      grant execute on function portal_complete_onboarding(uuid) to anon_probe;`);
+    await db.exec(`set role anon_probe`);
+    const as = (uid: string) => db.query(`select set_config('test.uid', $1, false)`, [uid]);
+    await as("");
+    const submit = (email: string, type = "FIGURE_3D", kind = "PRODUCTION_CLIENT") =>
+      db.query<{ id: string }>(`select submit_client_application($3,$1,'Ayşe Y',$2,null,'MythicMinis','https://www.etsy.com/shop/MythicMinis',null,'11–50',null) id`, [type, email, kind]);
+    const appId = (await submit(" Ayse@Example.com ")).rows[0].id;
+    const wallApp = (await submit("wall@example.com", "WALLPAPER_POD")).rows[0].id;
+    // aynı e-postayla ikinci bekleyen başvuru, doğrudan tablo yazma ve okuma yok
+    await expect(submit("ayse@example.com")).rejects.toThrow(/BASVURU_TEKRAR/);
+    // aynı kişi Studio OS kullanıcısı olarak ayrıca başvurabilir (mağazasız)
+    const studioApp = (await submit("ayse@example.com", "FIGURE_3D", "STUDIO_USER")).rows[0].id;
+    await expect(submit("x@example.com", "FIGURE_3D", "HACK")).rejects.toThrow(/BASVURU_TUR/);
+    await expect(db.query(`insert into client_applications (workspace_id, contact_name, email, etsy_shop_name) values ($1,'X Y','x@example.com','Shop')`, [FIG_WS])).rejects.toThrow();
+    const anonSees = await db.query<{ n: number }>(`select count(*)::int n from client_applications`);
+    // ekip üyesi (Müşteriler modülü olsa da) başvuruları görmez, karar veremez
+    await as(ED);
+    const edSees = await db.query<{ n: number }>(`select count(*)::int n from client_applications`);
+    // platform hesabı olmayan kullanıcı ilk mağazasını açamaz; eski create_workspace kapalı
+    await expect(db.query(`select create_first_shop('Sneaky','FIGURE_3D','SN')`)).rejects.toThrow(/MAGAZA_IZIN_YOK/);
+    await expect(db.query(`select create_workspace('Sneaky')`)).rejects.toThrow();
+    const edUpd = await db.query(`update client_applications set status='APPROVED', reviewed_at=now() where id=$1`, [appId]);
+    // müşteri portalı: yalnızca kendi kaydını, yalnızca izinli alanları günceller
+    await as(CU);
+    await db.query(`select portal_update_shop($1,'Ayşe','+90 555','MythicMinis','https://www.etsy.com/shop/MythicMinis')`, [cl]);
+    await db.query(`select portal_complete_onboarding($1)`, [cl]);
+    await expect(db.query(`select portal_update_shop($1,'x',null,'Hack',null)`, [other])).rejects.toThrow(/erişiminiz yok/);
+    const directUpd = await db.query(`update figure_clients set name='Renamed' where id=$1`, [cl]);
+    const clientSeesApps = await db.query<{ n: number }>(`select count(*)::int n from client_applications`);
+    // sahip karar verir; mağazasız başvuruyu platform yöneticisi (mevcut sahipler) görür
+    await as(USER);
+    const ownerUpd = await db.query(`update client_applications set status='APPROVED', reviewed_at=now(), client_id=$2 where id=$1`, [appId, cl]);
+    const ownerSeesStudio = await db.query<{ n: number }>(`select count(*)::int n from client_applications where id=$1`, [studioApp]);
+    // platform yöneticisi mağazasız davet eder → davet edilen kendi mağazasını açar, sahibi olur, başkasınınkini görmez
+    const NEWBIE = "efefefef-efef-efef-efef-efefefefefef";
+    await db.exec(`reset role`);
+    await db.query(`insert into auth.users (id, email) values ($1,'newbie@example.com')`, [NEWBIE]);
+    await db.exec(`set role anon_probe`);
+    await as(USER);
+    await db.query(`insert into platform_accounts (user_id, email, invited_by) values ($1,'newbie@example.com',$2)`, [NEWBIE, USER]);
+    await as(ED);
+    await expect(db.query(`insert into platform_accounts (user_id) values ($1)`, [ED])).rejects.toThrow();
+    await as(NEWBIE);
+    const ownWs = (await db.query<{ id: string }>(`select create_first_shop('MythicMinis','FIGURE_3D','MM') id`)).rows[0].id;
+    const newbieSees = await db.query<{ id: string }>(`select id from workspaces`);
+    const newbieApps = await db.query<{ n: number }>(`select count(*)::int n from client_applications`);
+    await db.exec(`reset role`);
+    await db.exec(`select set_config('test.uid', '', false)`);
+
+    expect(anonSees.rows[0].n).toBe(0);
+    expect(edSees.rows[0].n).toBe(0); // yalnızca sahip görür
+    expect(edUpd.affectedRows ?? 0).toBe(0);
+    expect(clientSeesApps.rows[0].n).toBe(0);
+    expect(directUpd.affectedRows ?? 0).toBe(0);
+    expect(ownerUpd.affectedRows).toBe(1);
+    expect(ownerSeesStudio.rows[0].n).toBe(1);
+    expect(newbieSees.rows.map((r) => r.id)).toEqual([ownWs]);
+    expect(newbieApps.rows[0].n).toBe(0);
+    const studio = await db.query<{ workspace_id: string | null; kind: string }>(`select workspace_id, kind from client_applications where id=$1`, [studioApp]);
+    expect(studio.rows[0]).toEqual({ workspace_id: null, kind: "STUDIO_USER" });
+    const app = await db.query<{ email: string; workspace_id: string; status: string }>(`select email, workspace_id, status from client_applications where id=$1`, [appId]);
+    expect(app.rows[0]).toEqual({ email: "ayse@example.com", workspace_id: FIG_WS, status: "APPROVED" });
+    const wall = await db.query<{ workspace_id: string }>(`select workspace_id from client_applications where id=$1`, [wallApp]);
+    expect(wall.rows[0].workspace_id).not.toBe(FIG_WS);
+    const c = await db.query<{ name: string; etsy_shop_name: string; phone: string; onboarded_at: string | null }>(`select name, etsy_shop_name, phone, onboarded_at from figure_clients where id=$1`, [cl]);
+    expect(c.rows[0]).toMatchObject({ name: "Portal Shop", etsy_shop_name: "MythicMinis", phone: "+90 555" });
+    expect(c.rows[0].onboarded_at).not.toBeNull();
+    const o = await db.query<{ etsy_shop_name: string | null }>(`select etsy_shop_name from figure_clients where id=$1`, [other]);
+    expect(o.rows[0].etsy_shop_name).toBeNull();
+    // karar verilmiş başvuruda tarih zorunlu
+    await expect(db.query(`update client_applications set status='REJECTED', reviewed_at=null where id=$1`, [wallApp])).rejects.toThrow();
+  });
 
   it("3D malzemeler: ekip yazar, müşteri göremez, kullanılan malzeme silinemez, başka mağazanın malzemesi bağlanamaz", async () => {
     const CU = "f0f0f0f0-f0f0-f0f0-f0f0-f0f0f0f0f0f0";

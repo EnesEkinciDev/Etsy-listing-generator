@@ -8,6 +8,7 @@ const ITEMS = [
   ["/portal/orders", "Siparişler"],
   ["/portal/prices", "Fiyat listesi"],
   ["/portal/earnings", "Kazançlar"],
+  ["/portal/magaza", "Mağaza bilgilerim"],
   ["/portal/guide", "Dosyayı nereden alırım?"],
 ] as const;
 

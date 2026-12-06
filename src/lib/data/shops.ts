@@ -51,6 +51,12 @@ export function localShopFile(id: string) {
   return `local-db.${id}.json`;
 }
 
+/** Yerel mod: iş modeline göre ilk mağaza (oturum gerektirmez; yalnızca herkese açık başvuru için). */
+export async function findLocalShopByType(type: BusinessType): Promise<Shop | null> {
+  const all = [DEFAULT_LOCAL_SHOP, ...(await readRegistry())];
+  return all.find((s) => s.businessType === type) ?? null;
+}
+
 // ───────────────────────────── Ortak API ─────────────────────────────
 
 export const listShops = cache(async (): Promise<Shop[]> => {
@@ -64,14 +70,13 @@ export const listShops = cache(async (): Promise<Shop[]> => {
     res = (await sb.from("workspaces").select("id, name, created_at").order("created_at")) as typeof res;
   }
   if (res.error) throw new Error(`Veritabanı hatası: ${res.error.message}`);
-  let rows = (res.data ?? []) as Record<string, unknown>[];
+  const rows = (res.data ?? []) as Record<string, unknown>[];
   if (rows.length === 0) {
     // Müşteri portalı kullanıcıları hiçbir mağazanın üyesi değildir: kendilerine mağaza açılmaz, portala gider.
     const portal = await sb.from("client_users").select("client_id").limit(1);
     if (!portal.error && (portal.data ?? []).length > 0) redirect("/portal");
-    const created = await sb.rpc("create_workspace", { p_name: "Vesper Fern Art Co." });
-    if (created.error) throw new Error(created.error.message);
-    rows = [{ id: created.data, name: "Vesper Fern Art Co.", created_at: new Date().toISOString() }];
+    // Mağazası olmayan hesap (mağazasız davet edilen kullanıcı ya da ilk kurulum): kendi mağazasını kurar.
+    redirect("/kurulum");
   }
   return rows.map((r) => ({
     id: r.id as string,
@@ -96,6 +101,29 @@ export interface NewShopInput {
   name: string;
   businessType: BusinessType;
   skuPrefix: string;
+}
+
+/**
+ * İlk mağaza (Supabase): mağazasız davet edilen kullanıcı ya da sistemin ilk kurulumu.
+ * Yetki veritabanında: create_first_shop() yalnızca platform hesabına (veya hiç mağaza
+ * yokken) izin verir.
+ */
+export async function createFirstShop(input: NewShopInput): Promise<string> {
+  await requireUser();
+  const sb = await createSupabaseServerClient();
+  const created = await sb.rpc("create_first_shop", { p_name: input.name, p_business_type: input.businessType, p_sku_prefix: input.skuPrefix });
+  if (created.error) throw new Error(created.error.message);
+  return created.data as string;
+}
+
+/** Kullanıcının üye olduğu mağaza sayısı (listShops'un aksine yönlendirmez). */
+export async function countMyShops(): Promise<number> {
+  await requireUser();
+  if (backendMode() === "local") return 1;
+  const sb = await createSupabaseServerClient();
+  const { count, error } = await sb.from("workspaces").select("id", { count: "exact", head: true });
+  if (error) throw new Error(`Veritabanı hatası: ${error.message}`);
+  return count ?? 0;
 }
 
 export async function createShop(input: NewShopInput): Promise<Shop> {
