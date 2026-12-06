@@ -125,3 +125,14 @@ describe("3D figür AI ilanı", () => {
     expect(() => parseFigureAiListing({ title: "x" }, ctx, draft)).toThrow(/beklenen biçimde/);
   });
 });
+
+describe("Prompt yönetimi sayfa yetkisi", () => {
+  it("/prompts yalnızca sahip veya yetkili düzenleyiciye açık", async () => {
+    const { isPathAllowed, requirementFor } = await import("@/lib/domain/access");
+    expect(requirementFor("/prompts")).toEqual({ kind: "permission", permission: "prompt-management" });
+    expect(isPathAllowed({ role: "OWNER", modules: [] }, "/prompts")).toBe(true);
+    expect(isPathAllowed({ role: "EDITOR", modules: null }, "/prompts")).toBe(false);
+    expect(isPathAllowed({ role: "EDITOR", modules: ["products"], permissions: ["prompt-management"] }, "/prompts")).toBe(true);
+    expect(isPathAllowed({ role: "VIEWER", modules: null, permissions: ["prompt-management"] }, "/prompts")).toBe(false);
+  });
+});

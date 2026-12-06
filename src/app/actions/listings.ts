@@ -110,7 +110,7 @@ export async function improveListingWithAiAction(productId: string): Promise<Act
   if (isFigureType(product.productType)) return { error: FIGURE_MSG };
   const ctx = await loadListingContext(repo, product);
   const draft = generateListing(ctx.input);
-  // Talimat: Yönetim → AI promptları (mağaza sahibi düzenler); kilitli kurallar her zaman eklenir.
+  // Talimat: AI promptları sayfası (Prompt yönetimi yetkisi); kilitli kurallar her zaman eklenir.
   const instructions = await getListingInstructions(repo, "WALLPAPER_POD");
   const prompt = buildListingPrompt(ctx.input, draft, ctx.validationContext.approvedClaims, instructions);
   let parsed: ReturnType<typeof parseAiListing> | null = null;

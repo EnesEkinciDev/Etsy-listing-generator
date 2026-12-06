@@ -46,6 +46,11 @@ export const PERMISSIONS = [
     label: "Fiyat yönetimi",
     description: "Müşteri fiyat listesini (varsayılan ve müşteriye özel fiyatlar) ekler, değiştirir, siler ve siparişe elle tutar girer. Diğer üyeler fiyat listesini yalnızca görür ve uygular.",
   },
+  {
+    key: "prompt-management",
+    label: "Prompt yönetimi",
+    description: "AI promptları sayfasını açar ve bu mağazanın AI ilan talimatını (duvar kâğıdı veya 3D figür) düzenler. Diğer üyeler “AI ile oluştur”u kullanır ama talimatı değiştiremez.",
+  },
 ] as const;
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
 export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key) as PermissionKey[];
@@ -60,12 +65,12 @@ export interface MemberAccess {
   permissions: PermissionKey[];
 }
 
-export function hasPermission(member: Pick<MemberAccess, "role" | "permissions"> | null, p: PermissionKey): boolean {
+export function hasPermission(member: { role: Role; permissions?: PermissionKey[] } | null, p: PermissionKey): boolean {
   if (!member) return false;
   // İzleyici veritabanında yazamaz; yazma gerektiren yetkiyi de kullanamaz.
   if (member.role === "OWNER") return true;
   if (member.role === "VIEWER") return false;
-  return member.permissions.includes(p);
+  return (member.permissions ?? []).includes(p);
 }
 
 /** Formdan gelen yetki listesini temizler (bilinmeyenler atılır, tekrar yok). */
@@ -78,6 +83,9 @@ export function normalizePermissions(input: string[]): PermissionKey[] {
 export const ADMIN_PREFIX = "/admin";
 /** Müşteri portalı — ekip modüllerinden bağımsız. */
 export const PORTAL_PREFIX = "/portal";
+
+/** Bir modüle değil, özel yetkiye bağlı sayfalar. */
+const PERMISSION_PATHS: [string, PermissionKey][] = [["/prompts", "prompt-management"]];
 
 /** Modüle bağlı olmayan, oturumlu her ekip üyesinin açabileceği yollar. */
 const OPEN_PATHS = ["/erisim-yok", "/sifre-belirle", "/api/csv-templates"];
@@ -92,7 +100,12 @@ const API_MODULES: [string, ModuleKey][] = [
   ["/api/clients", "clients"],
 ];
 
-export type PathRequirement = { kind: "open" } | { kind: "admin" } | { kind: "portal" } | { kind: "module"; module: ModuleKey };
+export type PathRequirement =
+  | { kind: "open" }
+  | { kind: "admin" }
+  | { kind: "portal" }
+  | { kind: "permission"; permission: PermissionKey }
+  | { kind: "module"; module: ModuleKey };
 
 const under = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
@@ -101,6 +114,7 @@ export function requirementFor(pathname: string): PathRequirement {
   if (OPEN_PATHS.some((p) => under(pathname, p))) return { kind: "open" };
   if (under(pathname, ADMIN_PREFIX)) return { kind: "admin" };
   if (under(pathname, PORTAL_PREFIX)) return { kind: "portal" };
+  for (const [prefix, p] of PERMISSION_PATHS) if (under(pathname, prefix)) return { kind: "permission", permission: p };
   for (const [prefix, m] of API_MODULES) if (under(pathname, prefix)) return { kind: "module", module: m };
   if (pathname === "/" || pathname === "") return { kind: "module", module: "dashboard" };
   for (const m of MODULES) if (m.href !== "/" && under(pathname, m.href)) return { kind: "module", module: m.key };
@@ -126,10 +140,11 @@ export function landingPath(member: Pick<MemberAccess, "role" | "modules"> | nul
   return first ? first.href : "/erisim-yok";
 }
 
-export function isPathAllowed(member: Pick<MemberAccess, "role" | "modules"> | null, pathname: string): boolean {
+export function isPathAllowed(member: (Pick<MemberAccess, "role" | "modules"> & { permissions?: PermissionKey[] }) | null, pathname: string): boolean {
   const req = requirementFor(pathname);
   if (req.kind === "open" || req.kind === "portal") return true;
   if (req.kind === "admin") return isAdmin(member);
+  if (req.kind === "permission") return hasPermission(member, req.permission);
   return canUseModule(member, req.module);
 }
 

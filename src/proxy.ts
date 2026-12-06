@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isModuleKey, isPathAllowed, landingPath, pickActiveWorkspace, requirementFor, type Role } from "@/lib/domain/access";
+import { isModuleKey, isPathAllowed, isPermissionKey, landingPath, pickActiveWorkspace, requirementFor, type Role } from "@/lib/domain/access";
 
 /**
  * İyimser oturum kontrolü (Next.js 16 Proxy). Asıl yetkilendirme her sayfada ve
@@ -42,14 +42,19 @@ export async function proxy(request: NextRequest) {
       for (const c of response.cookies.getAll()) r.cookies.set(c);
       return r;
     };
-    const members = await supabase.from("workspace_members").select("workspace_id, role, modules, workspaces(created_at)").eq("user_id", data.user.id);
+    const q = (cols: string) => supabase.from("workspace_members").select(`workspace_id, role, modules, workspaces(created_at)${cols}`).eq("user_id", data.user.id);
+    let members = await q(", permissions");
+    // Yetki migration'ı yoksa özel yetkiler boş sayılır.
+    if (members.error && /permissions/.test(members.error.message)) members = await q("");
     // Ekip migration'ı henüz uygulanmadıysa (modules sütunu yok) eski davranış sürer.
     if (members.error) return response;
-    const rows = (members.data ?? []).map((m) => ({
-      workspaceId: m.workspace_id as string,
-      role: m.role as Role,
+    type MemberRow = { workspace_id: string; role: Role; modules: unknown; permissions?: unknown; workspaces: { created_at?: string } | null };
+    const rows = ((members.data ?? []) as unknown as MemberRow[]).map((m) => ({
+      workspaceId: m.workspace_id,
+      role: m.role,
       modules: Array.isArray(m.modules) ? (m.modules as string[]).filter(isModuleKey) : null,
-      createdAt: String((m.workspaces as { created_at?: string } | null)?.created_at ?? ""),
+      permissions: Array.isArray(m.permissions) ? (m.permissions as string[]).filter(isPermissionKey) : [],
+      createdAt: String(m.workspaces?.created_at ?? ""),
     }));
     if (rows.length === 0) {
       const portal = await supabase.from("client_users").select("client_id").limit(1);

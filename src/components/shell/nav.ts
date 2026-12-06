@@ -20,5 +20,6 @@ export const NAV: NavItem[] = [
   { href: "/automations", label: "Otomasyonlar", phase: 8 },
   { href: "/clients", label: "Müşteriler", phase: 1 },
   { href: "/settings", label: "Ayarlar", phase: 1 },
+  { href: "/prompts", label: "AI promptları", phase: 1 },
   { href: "/admin", label: "Yönetim", phase: 1 },
 ];
