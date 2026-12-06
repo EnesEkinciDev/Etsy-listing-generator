@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
 import { audit } from "@/lib/data";
 import { listShops } from "@/lib/data/shops";
-import { normalizeModules, ROLES } from "@/lib/domain/access";
+import { normalizeModules, normalizePermissions, ROLES } from "@/lib/domain/access";
 import { formObject, zodFieldErrors } from "@/lib/forms";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { ActionState } from "./products";
@@ -18,6 +18,7 @@ const inviteSchema = z.object({
   email: z.email("Geçerli bir e-posta girin.").max(254).transform((v) => v.trim().toLowerCase()),
   role: z.enum(ROLES, { error: "Rol seçin." }),
   modules: z.preprocess(asArray, z.array(z.string()).max(30)),
+  permissions: z.preprocess(asArray, z.array(z.string()).max(10)),
   shopIds: z.preprocess(asArray, z.array(z.uuid()).min(1, "En az bir mağaza seçin.").max(20)),
 });
 
@@ -29,6 +30,7 @@ export async function inviteMemberAction(_: ActionState, fd: FormData): Promise<
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
   const v = p.data;
   const modules = v.role === "OWNER" ? null : normalizeModules(v.modules);
+  const permissions = v.role === "EDITOR" ? normalizePermissions(v.permissions) : [];
   if (modules && modules.length === 0) return { error: "En az bir modül seçin.", fieldErrors: { modules: "En az bir modül seçin." } };
   const me = await requireUser();
   const shops = await listShops();
@@ -45,9 +47,9 @@ export async function inviteMemberAction(_: ActionState, fd: FormData): Promise<
   const sb = await createSupabaseServerClient();
   const { error } = await sb
     .from("workspace_members")
-    .upsert(targets.map((ws) => ({ workspace_id: ws, user_id: invited.userId, role: v.role, modules })), { onConflict: "workspace_id,user_id" });
+    .upsert(targets.map((ws) => ({ workspace_id: ws, user_id: invited.userId, role: v.role, modules, permissions })), { onConflict: "workspace_id,user_id" });
   if (error) return { error: `Üyelik kaydedilemedi (yalnızca mağaza sahibi ekleyebilir): ${error.message}` };
-  await audit("team.invite", "user", invited.userId, { email: v.email, role: v.role, modules, shops: targets.length, emailSent: invited.invited });
+  await audit("team.invite", "user", invited.userId, { email: v.email, role: v.role, modules, permissions, shops: targets.length, emailSent: invited.invited });
   revalidatePath("/admin");
   return {
     ok: invited.invited
@@ -59,6 +61,7 @@ export async function inviteMemberAction(_: ActionState, fd: FormData): Promise<
 const updateSchema = z.object({
   role: z.enum(ROLES, { error: "Rol seçin." }),
   modules: z.preprocess(asArray, z.array(z.string()).max(30)),
+  permissions: z.preprocess(asArray, z.array(z.string()).max(10)),
 });
 
 /** Sahip: etkin mağazadaki bir üyenin rolünü / modüllerini değiştirir. */
@@ -69,17 +72,19 @@ export async function updateMemberAction(userId: string, _: ActionState, fd: For
   const p = updateSchema.safeParse(formObject(fd));
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
   const modules = p.data.role === "OWNER" ? null : normalizeModules(p.data.modules);
+  // Sahip her şeye zaten sahiptir; izleyici yazamaz → özel yetkiler yalnızca düzenleyicide saklanır.
+  const permissions = p.data.role === "EDITOR" ? normalizePermissions(p.data.permissions) : [];
   if (modules && modules.length === 0) return { error: "En az bir modül seçin." };
   const sb = await createSupabaseServerClient();
   const { data, error } = await sb
     .from("workspace_members")
-    .update({ role: p.data.role, modules })
+    .update({ role: p.data.role, modules, permissions })
     .eq("workspace_id", access.workspaceId)
     .eq("user_id", userId)
     .select("user_id");
   if (error) return { error: /en az bir sahip/.test(error.message) ? "Mağazada en az bir sahip kalmalı." : `Kaydedilemedi: ${error.message}` };
   if (!data?.length) return { error: "Üye bulunamadı." };
-  await audit("team.update", "user", userId, { role: p.data.role, modules });
+  await audit("team.update", "user", userId, { role: p.data.role, modules, permissions });
   revalidatePath("/admin");
   return { ok: "Yetkiler güncellendi." };
 }

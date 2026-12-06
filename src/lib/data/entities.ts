@@ -23,6 +23,8 @@ import type { FigureSpec, FigureVariant } from "@/lib/domain/figures";
 import type { EtsyListing, ListingVersion } from "@/lib/domain/listing-records";
 import type { ClientEarning, ClientOrder, FigureClient } from "@/lib/domain/client-orders";
 import type { ClientPriceRule } from "@/lib/domain/client-pricing";
+import type { AiPrompt } from "@/lib/domain/ai-prompts";
+import type { FigureListingAi } from "@/lib/domain/figure-listing-ai";
 
 export interface EntityMap {
   dataSources: DataSource;
@@ -49,6 +51,8 @@ export interface EntityMap {
   clientOrders: ClientOrder;
   clientEarnings: ClientEarning;
   clientPriceRules: ClientPriceRule;
+  aiPrompts: AiPrompt;
+  figureListingAi: FigureListingAi;
 }
 export type EntityName = keyof EntityMap;
 
@@ -334,6 +338,26 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     arrays: [],
     unique: [],
     children: [{ entity: "clientOrders", fk: "priceRuleId", mode: "setNull" }],
+  },
+  aiPrompts: {
+    table: "ai_prompts",
+    sortField: "updatedAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: [],
+    arrays: [],
+    unique: [["promptKey"]],
+    children: [],
+  },
+  figureListingAi: {
+    table: "figure_listing_ai",
+    sortField: "updatedAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: [],
+    arrays: ["tags", "notes"],
+    unique: [["productId"]],
+    children: [],
   },
 };
 

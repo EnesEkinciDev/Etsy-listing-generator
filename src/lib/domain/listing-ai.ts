@@ -10,13 +10,34 @@
  * (doğrulanmış verilerden) aynen gelir; böylece model ölçü veya malzeme uyduramaz.
  */
 import { z } from "zod";
+import { composeSystemPrompt, DEFAULT_LISTING_INSTRUCTIONS } from "./ai-prompts";
 import { DEFAULT_ETSY_LIMITS, normalizeTag, type EtsyListingLimits } from "./etsy-validation";
 import { productNoun, productTypeSentence, scrubCompetitors, verifiedMaterials, type GeneratedListing, type ListingInput } from "./listing-engine";
 import { RESTRICTED_CLAIMS } from "./readiness";
 
 const MURAL = "WALLPAPER_MURAL";
 
-export function buildListingPrompt(i: ListingInput, draft: GeneratedListing, approvedClaims: string[]): { system: string; user: string } {
+/** Duvar kâğıdı ilanı için kilitli kurallar (Yönetim'den düzenlenemez). */
+export function wallpaperLockedRules(mural: boolean, forbiddenClaims: string[]): string[] {
+  return [
+    'Return ONLY one JSON object with exactly these keys: {"title": string, "tags": string[13], "intro": string}',
+    "title: at most 140 characters.",
+    "tags: exactly 13 unique tags, lowercase, each at most 20 characters including spaces, only letters, numbers, spaces, apostrophes and hyphens.",
+    "intro: only the opening paragraph of the description. No headings, no bullet points, no prices, no sizes, no shipping promises.",
+    mural
+      ? "This product is a wall mural: one continuous artwork, not a repeating pattern. Say mural."
+      : "This product is a seamless repeating wallpaper, NOT a mural. Never use the word mural.",
+    "Use only the facts given. Do not invent materials, finishes, installation methods, certifications or properties.",
+    forbiddenClaims.length ? `Never claim any of these: ${forbiddenClaims.join(", ")}.` : "",
+    "Do not mention other shops, brands, designers, trademarks or copyrighted characters.",
+  ];
+}
+
+/**
+ * `instructions`: Yönetim → AI promptları'ndan gelen düzenlenebilir talimat
+ * (verilmezse varsayılan). Kilitli kurallar her zaman eklenir.
+ */
+export function buildListingPrompt(i: ListingInput, draft: GeneratedListing, approvedClaims: string[], instructions?: string): { system: string; user: string } {
   const noun = productNoun(i.productType);
   const mural = i.productType === MURAL;
   const forbidden = Object.keys(RESTRICTED_CLAIMS).filter((c) => !approvedClaims.includes(c));
@@ -38,23 +59,7 @@ export function buildListingPrompt(i: ListingInput, draft: GeneratedListing, app
     verifiedClaims: approvedClaims,
     differentiation: i.differentiationPoints,
   };
-  const system = [
-    "You write Etsy listing copy for an independent US wallpaper studio. Write natural US English for American shoppers, using inches and US home decor terms.",
-    "Return ONLY one JSON object with exactly these keys:",
-    '{"title": string, "tags": string[13], "intro": string}',
-    "Rules:",
-    "- title: at most 140 characters and about 15 words or fewer. Put the primary keyword first. Readable for people, no keyword lists, no ALL CAPS, no emojis.",
-    "- tags: exactly 13 unique tags, lowercase, each at most 20 characters including spaces, only letters, numbers, spaces, apostrophes and hyphens. Mix broad, niche (style/motif) and room-based phrases. Do not repeat the same word in more than 2 tags (the word wallpaper is fine).",
-    "- intro: the opening paragraph of the description, 2 to 4 sentences, warm and specific, describing the design and the feeling it brings to the room. No headings, no bullet points, no prices, no sizes, no shipping promises.",
-    mural
-      ? "- This product is a wall mural: one continuous artwork, not a repeating pattern. Say mural."
-      : "- This product is a seamless repeating wallpaper, NOT a mural. Never use the word mural.",
-    "- Use only the facts given. Do not invent materials, finishes, installation methods, certifications or properties.",
-    forbidden.length ? `- Never claim any of these: ${forbidden.join(", ")}.` : "",
-    "- Do not mention other shops, brands, designers, trademarks or copyrighted characters.",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const system = composeSystemPrompt(instructions ?? DEFAULT_LISTING_INSTRUCTIONS.WALLPAPER_POD, wallpaperLockedRules(mural, forbidden));
   const user = [
     "Product facts (JSON):",
     JSON.stringify(facts, null, 2),

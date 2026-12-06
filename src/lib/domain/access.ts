@@ -36,11 +36,42 @@ export const ROLE_LABELS: Record<Role, string> = {
   VIEWER: "İzleyici (yalnızca okur)",
 };
 
+/**
+ * Modüllerden bağımsız, açıkça verilmesi gereken özel yetkiler. `modules = null`
+ * (tüm modüller) bunları KAPSAMAZ; sahip (OWNER) her zaman hepsine sahiptir.
+ */
+export const PERMISSIONS = [
+  {
+    key: "price-management",
+    label: "Fiyat yönetimi",
+    description: "Müşteri fiyat listesini (varsayılan ve müşteriye özel fiyatlar) ekler, değiştirir, siler ve siparişe elle tutar girer. Diğer üyeler fiyat listesini yalnızca görür ve uygular.",
+  },
+] as const;
+export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
+export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key) as PermissionKey[];
+export const isPermissionKey = (v: string): v is PermissionKey => (PERMISSION_KEYS as string[]).includes(v);
+
 export interface MemberAccess {
   workspaceId: string;
   role: Role;
   /** null = tüm modüller. */
   modules: ModuleKey[] | null;
+  /** Açıkça verilen özel yetkiler (sahip için önemsiz: her şeye sahiptir). */
+  permissions: PermissionKey[];
+}
+
+export function hasPermission(member: Pick<MemberAccess, "role" | "permissions"> | null, p: PermissionKey): boolean {
+  if (!member) return false;
+  // İzleyici veritabanında yazamaz; yazma gerektiren yetkiyi de kullanamaz.
+  if (member.role === "OWNER") return true;
+  if (member.role === "VIEWER") return false;
+  return member.permissions.includes(p);
+}
+
+/** Formdan gelen yetki listesini temizler (bilinmeyenler atılır, tekrar yok). */
+export function normalizePermissions(input: string[]): PermissionKey[] {
+  const set = new Set(input.filter(isPermissionKey));
+  return PERMISSION_KEYS.filter((k) => set.has(k));
 }
 
 /** Yönetim alanı (ekip + yetkiler) — yalnızca sahipler. */

@@ -21,7 +21,7 @@ import { getMemberAccess, requireModule } from "@/lib/auth/access";
 import { inviteAvailable } from "@/lib/auth/invite";
 import { backendMode } from "@/lib/config/env";
 import { getRepository } from "@/lib/data";
-import { isAdmin } from "@/lib/domain/access";
+import { hasPermission, isAdmin } from "@/lib/domain/access";
 import { CLIENT_ORDER_STATUS_LABELS, CLIENT_ORDER_STATUSES, formatMonth } from "@/lib/domain/client-orders";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -52,6 +52,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
   const month = typeof q === "string" && /^\d{4}-\d{2}$/.test(q) ? q : currentMonth();
   const existing = earnings.find((e) => e.periodMonth.startsWith(month)) ?? null;
   const owner = isAdmin(access);
+  const canPrice = hasPermission(access, "price-management");
 
   return (
     <div className="max-w-7xl space-y-6">
@@ -96,6 +97,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
                   </Select>
                   <Input name="trackingCode" defaultValue={o.trackingCode ?? ""} placeholder="Takip kodu" maxLength={120} aria-label="Takip kodu" />
                   <Input name="teamNote" defaultValue={o.teamNote ?? ""} placeholder="Not (müşteri görür)" maxLength={1000} aria-label="Not" />
+                  {canPrice && (
                   <Input
                     name="manualAmount"
                     inputMode="decimal"
@@ -103,6 +105,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
                     placeholder="Elle tutar (boş = fiyat listesi)"
                     aria-label="Elle tutar"
                   />
+                  )}
                 </ActionForm>
                 <form action={deleteClientOrderAction.bind(null, o.id)} className="mt-2">
                   <Button variant="ghost" className="px-0 text-xs text-burgundy">
@@ -118,6 +121,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
       <PriceRulesCard
         clientId={id}
         rules={ownRules}
+        canEdit={canPrice}
         title="Bu müşteriye özel fiyatlar"
         description="Varsayılan fiyat listesinin önüne geçer. Ekledikten sonra mevcut siparişler için “Fiyatları yeniden uygula”ya basın (elle girilen, kargolanan ve iptal satırlar değişmez)."
       />

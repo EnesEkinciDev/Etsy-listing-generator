@@ -4,7 +4,7 @@ import { cache } from "react";
 import { requireUser } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
 import { getActiveShop } from "@/lib/data/shops";
-import { canUseModule, isAdmin, isModuleKey, type MemberAccess, type ModuleKey, type Role } from "@/lib/domain/access";
+import { canUseModule, hasPermission, isAdmin, isModuleKey, isPermissionKey, PERMISSIONS, type MemberAccess, type ModuleKey, type PermissionKey, type Role } from "@/lib/domain/access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -15,16 +15,21 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export const getMemberAccess = cache(async (): Promise<MemberAccess> => {
   const user = await requireUser();
   const shop = await getActiveShop();
-  if (backendMode() === "local") return { workspaceId: shop.id, role: "OWNER", modules: null };
+  if (backendMode() === "local") return { workspaceId: shop.id, role: "OWNER", modules: null, permissions: [] };
   const sb = await createSupabaseServerClient();
-  let res = await sb.from("workspace_members").select("role, modules").eq("workspace_id", shop.id).eq("user_id", user.id).maybeSingle();
-  if (res.error && /modules/.test(res.error.message)) {
-    // Ekip migration'ı henüz uygulanmamış: eski davranış (rol, tüm modüller).
-    res = (await sb.from("workspace_members").select("role").eq("workspace_id", shop.id).eq("user_id", user.id).maybeSingle()) as typeof res;
-  }
+  const q = (cols: string) => sb.from("workspace_members").select(cols).eq("workspace_id", shop.id).eq("user_id", user.id).maybeSingle();
+  let res = await q("role, modules, permissions");
+  // Migration'lar henüz uygulanmamışsa eski davranış: yetki yok / tüm modüller.
+  if (res.error && /permissions/.test(res.error.message)) res = await q("role, modules");
+  if (res.error && /modules/.test(res.error.message)) res = await q("role");
   if (res.error || !res.data) redirect("/erisim-yok");
-  const row = res.data as { role: Role; modules?: string[] | null };
-  return { workspaceId: shop.id, role: row.role, modules: row.modules ? row.modules.filter(isModuleKey) : null };
+  const row = res.data as unknown as { role: Role; modules?: string[] | null; permissions?: string[] | null };
+  return {
+    workspaceId: shop.id,
+    role: row.role,
+    modules: row.modules ? row.modules.filter(isModuleKey) : null,
+    permissions: (row.permissions ?? []).filter(isPermissionKey),
+  };
 });
 
 export async function requireModule(m: ModuleKey): Promise<MemberAccess> {
@@ -54,4 +59,16 @@ export async function requireAnyModule(...modules: ModuleKey[]): Promise<MemberA
   const access = await getMemberAccess();
   if (!modules.some((m) => canUseModule(access, m))) redirect("/erisim-yok");
   return access;
+}
+
+/** Özel yetki (ör. fiyat yönetimi). Yoksa Server Action'ın döndüreceği hata mesajı. */
+export async function permissionError(p: PermissionKey): Promise<string | null> {
+  const access = await getMemberAccess();
+  if (hasPermission(access, p)) return null;
+  const label = PERMISSIONS.find((x) => x.key === p)?.label ?? p;
+  return `Bu işlem için “${label}” yetkisi gerekir. Mağaza sahibi Yönetim sayfasından verebilir.`;
+}
+
+export async function canUsePermission(p: PermissionKey): Promise<boolean> {
+  return hasPermission(await getMemberAccess(), p);
 }

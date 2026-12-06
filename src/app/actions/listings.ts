@@ -18,6 +18,7 @@ import { isFigureType } from "@/lib/domain/shops";
 import { LIFECYCLE_STATUSES, type LifecycleStatus } from "@/lib/domain/types";
 import { firstIssue, formObject, optText } from "@/lib/forms";
 import { loadListingContext } from "@/lib/services/listing-context";
+import { getListingInstructions } from "@/lib/services/ai-prompts";
 import type { ActionState } from "./products";
 
 const paths = (productId: string) => {
@@ -109,7 +110,9 @@ export async function improveListingWithAiAction(productId: string): Promise<Act
   if (isFigureType(product.productType)) return { error: FIGURE_MSG };
   const ctx = await loadListingContext(repo, product);
   const draft = generateListing(ctx.input);
-  const prompt = buildListingPrompt(ctx.input, draft, ctx.validationContext.approvedClaims);
+  // Talimat: Yönetim → AI promptları (mağaza sahibi düzenler); kilitli kurallar her zaman eklenir.
+  const instructions = await getListingInstructions(repo, "WALLPAPER_POD");
+  const prompt = buildListingPrompt(ctx.input, draft, ctx.validationContext.approvedClaims, instructions);
   let parsed: ReturnType<typeof parseAiListing> | null = null;
   const result = await generateText({ ...prompt, maxTokens: 4000, json: true }, (text) => {
     try {

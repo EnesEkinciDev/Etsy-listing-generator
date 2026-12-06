@@ -6,7 +6,12 @@ import {
   figureSettingsOf,
   priceFigureVariants,
   type FigureFinish,
+  type FigureListingDraft,
+  type ListingContext,
 } from "@/lib/domain/figures";
+import { mergeFigureAiListing, type FigureListingAi } from "@/lib/domain/figure-listing-ai";
+import { validateTags, validateTitle } from "@/lib/domain/etsy-validation";
+import { findUnverifiedClaims } from "@/lib/domain/readiness";
 import type { Product } from "@/lib/domain/types";
 
 /**
@@ -40,20 +45,39 @@ export async function figureReadiness(repo: Repository, product: Product) {
   );
   const usedSizes = [...new Set(active.map((v) => v.sizeId))].map((id) => sizeById.get(id)).filter((s) => s !== undefined);
   const finishes = (["UNPAINTED", "PAINTED"] as FigureFinish[]).filter((f) => active.some((v) => v.finish === f));
-  const listing = spec
-    ? buildFigureListingDraft({
-        product,
-        spec,
-        sizes: usedSizes.map((s) => ({ label: s.label, heightIn: s.heightIn ?? s.widthIn })),
-        finishes,
-        settings,
-      })
+  const listingContext: ListingContext | null = spec
+    ? { product, spec, sizes: usedSizes.map((s) => ({ label: s.label, heightIn: s.heightIn ?? s.widthIn })), finishes, settings }
     : null;
+  const templateListing = listingContext ? buildFigureListingDraft(listingContext) : null;
+  // Son AI üretimi varsa başlık, etiketler ve giriş paragrafı ondan; diğer bölümler her zaman güncel şablondan.
+  const ai = templateListing ? await latestFigureAi(repo, product.id) : null;
+  const listing = templateListing && ai ? withAiProblems(templateListing, mergeFigureAiListing(templateListing, ai)) : templateListing;
   const readiness = checkFigureReadiness({
     spec,
     pricing,
     sizes: usedSizes.map((s) => ({ label: s.label, verification: s.verification })),
     listing,
   });
-  return { spec, variants, sizes, fees, brand, settings, pricing, listing, readiness };
+  return { spec, variants, sizes, fees, brand, settings, pricing, listing, templateListing, ai, listingContext, readiness };
+}
+
+async function latestFigureAi(repo: Repository, productId: string): Promise<FigureListingAi | null> {
+  try {
+    const [row] = await repo.list("figureListingAi", { where: { productId }, limit: 1 });
+    return row ?? null;
+  } catch {
+    return null; // migration henüz uygulanmadı
+  }
+}
+
+/** AI birleşiminden sonra başlık/etiket/iddia kontrollerini yeniden yapar (şablon sorunları yerine). */
+function withAiProblems(template: FigureListingDraft, l: FigureListingDraft): FigureListingDraft {
+  const templateTitle = new Set(validateTitle(template.title).problems);
+  const problems = l.problems.filter((p) => !templateTitle.has(p) && !/^(Etiket sorunları|Doğrulanmamış iddialar)/.test(p) && !/etiket hakkı boş/.test(p));
+  problems.unshift(...validateTitle(l.title).problems);
+  const tv = validateTags(l.tags);
+  if (tv.issues.length) problems.push(`Etiket sorunları: ${tv.issues.map((i) => `${i.tag} (${i.problem})`).join(", ")}`);
+  const claims = findUnverifiedClaims(`${l.title}\n${l.description}`, []);
+  if (claims.length) problems.push(`Doğrulanmamış iddialar: ${claims.join(", ")}`);
+  return { ...l, problems };
 }
