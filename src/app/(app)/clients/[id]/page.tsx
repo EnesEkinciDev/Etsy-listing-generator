@@ -182,6 +182,15 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
               <Field label="Etsy mağaza adı" htmlFor="c-shop">
                 <Input id="c-shop" name="etsyShopName" maxLength={120} defaultValue={client.etsyShopName ?? ""} />
               </Field>
+              <Field label="Etsy mağaza linki" htmlFor="c-url">
+                <Input id="c-url" name="etsyShopUrl" maxLength={300} defaultValue={client.etsyShopUrl ?? ""} placeholder="etsy.com/shop/MagazaAdi" />
+              </Field>
+              <Field label="Yetkili kişi" htmlFor="c-contact">
+                <Input id="c-contact" name="contactName" maxLength={120} defaultValue={client.contactName ?? ""} />
+              </Field>
+              <Field label="Telefon" htmlFor="c-phone">
+                <Input id="c-phone" name="phone" maxLength={40} defaultValue={client.phone ?? ""} />
+              </Field>
               <Field label="Not" htmlFor="c-notes">
                 <Textarea id="c-notes" name="notes" rows={2} maxLength={2000} defaultValue={client.notes ?? ""} />
               </Field>

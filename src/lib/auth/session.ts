@@ -15,6 +15,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const LOCAL_SESSION_COOKIE = "vf_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
+/** “Beni hatırla” işaretliyse yerel oturum süresi. */
+const REMEMBER_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 export interface SessionUser {
   id: string;
@@ -27,8 +29,8 @@ function sign(payload: string, secret: string) {
   return createHmac("sha256", secret).update(payload).digest("base64url");
 }
 
-export function createLocalToken(secret: string, now = Date.now()) {
-  const payload = Buffer.from(JSON.stringify({ sub: "local-admin", exp: Math.floor(now / 1000) + SESSION_TTL_SECONDS })).toString("base64url");
+export function createLocalToken(secret: string, now = Date.now(), ttlSeconds = SESSION_TTL_SECONDS) {
+  const payload = Buffer.from(JSON.stringify({ sub: "local-admin", exp: Math.floor(now / 1000) + ttlSeconds })).toString("base64url");
   return `${payload}.${sign(payload, secret)}`;
 }
 
@@ -83,15 +85,17 @@ export async function requireUser(): Promise<SessionUser> {
   return user;
 }
 
-export async function setLocalSessionCookie() {
+/** remember=false: tarayıcı oturumu çerezi (12 saatlik belirteç); true: 30 gün. */
+export async function setLocalSessionCookie(remember = false) {
   const secret = env().AUTH_SECRET;
   if (!secret) throw new Error("AUTH_SECRET tanımlı değil.");
-  (await cookies()).set(LOCAL_SESSION_COOKIE, createLocalToken(secret), {
+  const ttl = remember ? REMEMBER_TTL_SECONDS : SESSION_TTL_SECONDS;
+  (await cookies()).set(LOCAL_SESSION_COOKIE, createLocalToken(secret, Date.now(), ttl), {
     httpOnly: true,
     sameSite: "lax",
     secure: env().NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_TTL_SECONDS,
+    ...(remember ? { maxAge: ttl } : {}),
   });
 }
 

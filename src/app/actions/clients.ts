@@ -2,13 +2,14 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { permissionError, requireAdmin, requireModule } from "@/lib/auth/access";
-import { inviteOrFindUser } from "@/lib/auth/invite";
 import { backendMode } from "@/lib/config/env";
 import { audit, getRepository } from "@/lib/data";
 import { CLIENT_ORDER_STATUSES, formatMoney, toPeriodMonth } from "@/lib/domain/client-orders";
 import { priceOrder } from "@/lib/domain/client-pricing";
 import { attachSizeAndFinish } from "@/lib/domain/figure-sizes";
 import { FIGURE_FINISHES } from "@/lib/domain/figures";
+import { normalizeShopUrl } from "@/lib/domain/client-applications";
+import { grantPortalAccess } from "@/lib/auth/portal-access";
 import { checkbox, enumOrNull, optNumber, optText, reqText, formObject, zodFieldErrors } from "@/lib/forms";
 import { parseOrderFile } from "@/lib/services/client-import";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -17,7 +18,25 @@ import type { ActionState } from "./products";
 const clientSchema = z.object({
   name: reqText("Müşteri adı", 120).refine((v) => v.length >= 2, "Müşteri adı en az 2 karakter."),
   contactEmail: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.email("Geçerli bir e-posta girin.").max(254).nullable()),
+  contactName: optText(120),
+  phone: optText(40),
   etsyShopName: optText(120),
+  etsyShopUrl: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    z
+      .string()
+      .max(300)
+      .nullable()
+      .transform((v, ctx) => {
+        if (v === null) return null;
+        const n = normalizeShopUrl(v);
+        if (!n) {
+          ctx.addIssue({ code: "custom", message: "Geçerli bir Etsy mağaza linki girin." });
+          return z.NEVER;
+        }
+        return n;
+      }),
+  ),
   notes: optText(2000),
 });
 
@@ -27,7 +46,7 @@ export async function createClientAction(_: ActionState, fd: FormData): Promise<
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
   const repo = await getRepository();
   try {
-    const [c] = await repo.insert("figureClients", [{ ...p.data, active: true }]);
+    const [c] = await repo.insert("figureClients", [{ ...p.data, active: true, onboardedAt: null }]);
     await audit("client.create", "figure_client", c.id, { name: c.name });
   } catch (e) {
     return { error: /benzersiz/.test((e as Error).message) ? "Bu adla bir müşteri zaten var." : (e as Error).message };
@@ -62,15 +81,10 @@ export async function inviteClientUserAction(clientId: string, _: ActionState, f
   if (!client) return { error: "Müşteri bulunamadı." };
   let user;
   try {
-    user = await inviteOrFindUser(email.data);
+    user = await grantPortalAccess(clientId, access.workspaceId, email.data);
   } catch (e) {
     return { error: (e as Error).message };
   }
-  const sb = await createSupabaseServerClient();
-  const member = await sb.from("workspace_members").select("user_id").eq("user_id", user.userId).limit(1);
-  if (member.data?.length) return { error: "Bu e-posta bir ekip üyesine ait. Müşteri girişi için ayrı bir e-posta kullanın." };
-  const { error } = await sb.from("client_users").upsert({ client_id: clientId, user_id: user.userId, workspace_id: access.workspaceId, email: email.data }, { onConflict: "client_id,user_id" });
-  if (error) return { error: `Portal erişimi kaydedilemedi: ${error.message}` };
   await audit("client.portal_invite", "figure_client", clientId, { email: email.data, emailSent: user.invited });
   revalidatePath(`/clients/${clientId}`);
   return {

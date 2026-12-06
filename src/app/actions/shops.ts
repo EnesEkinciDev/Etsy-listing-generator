@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit } from "@/lib/data";
-import { SHOP_COOKIE, createShop, listShops } from "@/lib/data/shops";
+import { SHOP_COOKIE, countMyShops, createFirstShop, createShop, listShops } from "@/lib/data/shops";
+import { applicationErrorMessage } from "@/lib/domain/client-applications";
 import { BUSINESS_TYPES, SKU_PREFIX_RE } from "@/lib/domain/shops";
 import type { ActionState } from "./products";
 
@@ -56,4 +57,33 @@ export async function createShopAction(_: ActionState, formData: FormData): Prom
   (await cookies()).set(SHOP_COOKIE, shop.id, COOKIE_OPTS);
   revalidatePath("/", "layout");
   redirect("/settings");
+}
+
+/**
+ * Mağazası olmayan hesabın ilk mağazası (/kurulum). Kişi kendi mağazasının sahibi
+ * (OWNER) olur; Etsy/API anahtarlarını kendi Ayarlar → Entegrasyonlar sayfasından girer.
+ */
+export async function createFirstShopAction(_: ActionState, formData: FormData): Promise<ActionState> {
+  const parsed = newShopSchema.safeParse({
+    name: formData.get("name"),
+    businessType: formData.get("businessType"),
+    skuPrefix: formData.get("skuPrefix"),
+  });
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const i of parsed.error.issues) fieldErrors[String(i.path[0] ?? "form")] ??= i.message;
+    return { error: "Formu kontrol edin.", fieldErrors };
+  }
+  if ((await countMyShops()) > 0) redirect("/");
+  let id;
+  try {
+    id = await createFirstShop(parsed.data);
+  } catch (e) {
+    const m = (e as Error).message;
+    return { error: /MAGAZA_IZIN_YOK/.test(m) ? applicationErrorMessage(m) : `Mağaza oluşturulamadı: ${m}` };
+  }
+  (await cookies()).set(SHOP_COOKIE, id, COOKIE_OPTS);
+  await audit("shop.create_first", "shop", id, { name: parsed.data.name, businessType: parsed.data.businessType, skuPrefix: parsed.data.skuPrefix });
+  revalidatePath("/", "layout");
+  redirect("/");
 }

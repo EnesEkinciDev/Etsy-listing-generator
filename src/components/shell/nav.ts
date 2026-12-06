@@ -34,6 +34,7 @@ const I = {
   analytics: { href: "/analytics", label: "Satış verisi", hint: "Etsy sipariş ve trafik CSV'lerini içe aktarın; Genel Bakış bu veriyle dolar." },
   automations: { href: "/automations", label: "Otomasyonlar", hint: "Planlanan modül: tekrarlayan işlerin otomatik yapılması.", soon: true },
   clients: { href: "/clients", label: "Müşteriler", hint: "Üretim yaptığınız müşteriler, siparişleri, fiyat listeleri ve kazançları." },
+  applications: { href: "/admin/basvurular", label: "Başvurular", hint: "Kayıt başvurularını onaylayın: Studio OS kullanıcısı kendi mağazasını kurar, üretim müşterisi portal daveti alır." },
   clientOrders: { href: "/client-orders", label: "Müşteri siparişleri", hint: "Tüm müşterilerin siparişleri tek listede: müşteri, durum ve boya göre filtreleyin, durumu güncelleyin." },
   sizes: { href: "/sizes", label: "Boyutlar & maliyet", hint: "Figür boylarını ekleyin, her boy için maliyet kalemlerini ve müşteri fiyatını girin." },
   settings: { href: "/settings", label: "Ayarlar", hint: "Marka, mağazalar, üretim ücretleri ve entegrasyon anahtarları." },
@@ -41,7 +42,7 @@ const I = {
   admin: { href: "/admin", label: "Yönetim", hint: "Ekip üyeleri, hangi modülü kimin kullanacağı ve özel yetkiler (fiyat, prompt)." },
 } satisfies Record<string, NavItem>;
 
-const SYSTEM: NavGroup = { title: "Sistem", items: [I.settings, I.prompts, I.admin] };
+const SYSTEM: NavGroup = { title: "Sistem", items: [I.settings, I.prompts, I.admin, I.applications] };
 
 export const NAV_GROUPS: Record<BusinessType, NavGroup[]> = {
   WALLPAPER_POD: [
@@ -69,6 +70,13 @@ export const NAV: NavItem[] = Object.values(I);
 
 const under = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
 
+/** Yolu kapsayan en uzun menü adresi (ör. /clients/basvurular, /clients'ı değil kendini seçer). */
+export function activeNavHref(hrefs: string[], pathname: string): string | null {
+  let best: string | null = null;
+  for (const h of hrefs) if (under(pathname, h) && (best === null || h.length > best.length)) best = h;
+  return best;
+}
+
 export interface NavLocation {
   group: NavGroup;
   item: NavItem;
@@ -79,7 +87,8 @@ export interface NavLocation {
 /** Bir yolun menüdeki yeri ve iş akışındaki sonraki adım. Menüde olmayan yollar için null. */
 export function locateNav(type: BusinessType, pathname: string, hidden: string[] = []): NavLocation | null {
   const flat = NAV_GROUPS[type].flatMap((group) => group.items.filter((item) => !hidden.includes(item.href)).map((item) => ({ group, item })));
-  const idx = flat.findIndex(({ item }) => under(pathname, item.href));
+  const target = activeNavHref(flat.map((f) => f.item.href), pathname);
+  const idx = flat.findIndex(({ item }) => item.href === target);
   if (idx < 0) return null;
   const { group, item } = flat[idx];
   const after = flat.slice(idx + 1).find((f) => f.group.step !== undefined && !f.item.soon);

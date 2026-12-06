@@ -27,9 +27,14 @@ export interface FigureClient {
   id: string;
   name: string;
   contactEmail: string | null;
+  contactName: string | null;
+  phone: string | null;
   etsyShopName: string | null;
+  etsyShopUrl: string | null;
   notes: string | null;
   active: boolean;
+  /** Müşteri portal karşılamasını kapattığında dolar. */
+  onboardedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

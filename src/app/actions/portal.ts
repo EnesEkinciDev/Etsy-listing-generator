@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { optNumber, optText, zodFieldErrors } from "@/lib/forms";
+import { formObject, optNumber, optText, zodFieldErrors } from "@/lib/forms";
+import { portalShopSchema } from "@/lib/domain/client-applications";
 import { toPeriodMonth } from "@/lib/domain/client-orders";
 import { randomUUID } from "node:crypto";
 import { formatMoney } from "@/lib/domain/client-orders";
@@ -272,4 +273,36 @@ export async function portalSwitchClientAction(fd: FormData) {
   await portalAudit(p, "client_portal.switch", { to: id.data });
   (await cookies()).set(PORTAL_CLIENT_COOKIE, id.data, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/portal" });
   redirect("/portal");
+}
+
+/** Müşteri: kendi mağaza bilgilerini (Etsy adı/linki, iletişim) tanımlar. Yalnızca bu alanlar (DB fonksiyonu). */
+export async function portalUpdateShopAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  let ctx;
+  try {
+    ctx = await requirePortal();
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const p = portalShopSchema.safeParse(formObject(fd));
+  if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
+  const { error } = await ctx.sb.rpc("portal_update_shop", {
+    p_client: ctx.client.id,
+    p_contact_name: p.data.contactName,
+    p_phone: p.data.phone,
+    p_etsy_shop_name: p.data.etsyShopName,
+    p_etsy_shop_url: p.data.etsyShopUrl,
+  });
+  if (error) return { error: `Kaydedilemedi: ${error.message}` };
+  await portalAudit(ctx, "client_portal.shop_update", { etsyShopName: p.data.etsyShopName });
+  revalidatePath("/portal", "layout");
+  return { ok: "Mağaza bilgileriniz kaydedildi." };
+}
+
+/** Müşteri: karşılama kartını kapatır (“Kurulumu tamamladım”). */
+export async function portalCompleteOnboardingAction(): Promise<void> {
+  const ctx = await requirePortal();
+  const { error } = await ctx.sb.rpc("portal_complete_onboarding", { p_client: ctx.client.id });
+  if (error) throw new Error(`Kaydedilemedi: ${error.message}`);
+  await portalAudit(ctx, "client_portal.onboarding_done", {});
+  revalidatePath("/portal", "layout");
 }

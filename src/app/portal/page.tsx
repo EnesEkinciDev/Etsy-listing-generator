@@ -1,13 +1,22 @@
 import { EarningsTable, MonthlySummaryCard, OrderStats, OrdersTable } from "@/components/clients/tables";
 import { Card, CardHeader, LinkButton, PageHeader } from "@/components/ui";
-import { getPortal, listPortalEarnings, listPortalOrders, listPortalSizes } from "@/lib/portal";
+import { PortalOnboarding } from "@/components/clients/portal-onboarding";
+import { onboardingSteps } from "@/lib/domain/client-applications";
+import { getPortal, listPortalEarnings, listPortalOrders, listPortalPriceRules, listPortalSizes } from "@/lib/portal";
 
 export const metadata = { title: "Özet" };
 
 export default async function PortalHome() {
   const p = await getPortal();
   if (p.kind !== "ok") return null;
-  const [orders, earnings, sizes] = await Promise.all([listPortalOrders(p), listPortalEarnings(p), listPortalSizes(p)]);
+  const [orders, earnings, sizes, rules] = await Promise.all([listPortalOrders(p), listPortalEarnings(p), listPortalSizes(p), listPortalPriceRules(p)]);
+  const steps = onboardingSteps({
+    etsyShopName: p.client.etsyShopName,
+    contactName: p.client.contactName ?? null,
+    priceCount: rules.length,
+    orderCount: orders.length,
+    earningCount: earnings.length,
+  });
   return (
     <div className="space-y-6">
       <PageHeader
@@ -15,6 +24,7 @@ export default async function PortalHome() {
         description="Yüklediğiniz siparişlerin üretim durumunu ve aylık kazançlarınızı buradan takip edin."
         action={<LinkButton href="/portal/orders">Sipariş dosyası yükle</LinkButton>}
       />
+      {!p.client.onboardedAt && <PortalOnboarding clientName={p.client.contactName ?? p.client.name} steps={steps} />}
       <OrderStats orders={orders} />
       <Card>
         <CardHeader title="Son siparişler" action={<LinkButton href="/portal/orders" variant="secondary">Tümü</LinkButton>} />

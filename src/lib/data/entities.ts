@@ -24,6 +24,7 @@ import type { EtsyListing, ListingVersion } from "@/lib/domain/listing-records";
 import type { PinMetric, PinterestBoard, PinterestContent } from "@/lib/domain/pinterest";
 import type { ClientEarning, ClientOrder, FigureClient } from "@/lib/domain/client-orders";
 import type { ClientPriceRule } from "@/lib/domain/client-pricing";
+import type { ClientApplication } from "@/lib/domain/client-applications";
 import type { FigureSizeCost } from "@/lib/domain/figure-sizes";
 import type { AiPrompt } from "@/lib/domain/ai-prompts";
 import type { FigureListingAi } from "@/lib/domain/figure-listing-ai";
@@ -59,6 +60,7 @@ export interface EntityMap {
   aiPrompts: AiPrompt;
   figureListingAi: FigureListingAi;
   figureSizeCosts: FigureSizeCost;
+  clientApplications: ClientApplication;
 }
 export type EntityName = keyof EntityMap;
 
@@ -343,6 +345,7 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
       { entity: "clientOrders", fk: "clientId", mode: "cascade" },
       { entity: "clientEarnings", fk: "clientId", mode: "cascade" },
       { entity: "clientPriceRules", fk: "clientId", mode: "cascade" },
+      { entity: "clientApplications", fk: "clientId", mode: "setNull" },
     ],
   },
   clientOrders: {
@@ -403,6 +406,16 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     numeric: ["materialCost", "printCost", "prepCost", "paintCost", "packagingCost", "shippingCost", "otherCost", "printHours"],
     arrays: [],
     unique: [["sizeId", "finish"]],
+    children: [],
+  },
+  clientApplications: {
+    table: "client_applications",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: [],
+    arrays: [],
+    unique: [],
     children: [],
   },
 };

@@ -15,6 +15,11 @@ export function LoginForm({ mode }: { mode: "local" | "supabase" }) {
       <Field label={mode === "local" ? "Yönetici şifresi" : "Şifre"} htmlFor="password">
         <Input id="password" name="password" type="password" autoComplete="current-password" required />
       </Field>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="remember" className="h-4 w-4 accent-teal" />
+        Beni hatırla
+        <span className="text-xs text-muted">(ortak bilgisayarda işaretlemeyin)</span>
+      </label>
       {state.error && (
         <p className="text-sm text-burgundy" role="alert">
           {state.error}
