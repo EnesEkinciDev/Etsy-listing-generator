@@ -51,7 +51,7 @@ export function buildGalleryPlan(input: GalleryInput): GallerySlotPlan[] {
   const used = new Set<string>();
   const fromMockup = (slot: GallerySlot, role: string, fallbackRole?: string): GallerySlotPlan => {
     const m = bestMockup(input, role, used) ?? (fallbackRole ? bestMockup(input, fallbackRole, used) : null);
-    if (!m) return { slot, status: "MISSING", mockupId: null, generated: null, note: `Onaylı ${role} mockup yok (Mockup Studio).` };
+    if (!m) return { slot, status: "MISSING", mockupId: null, generated: null, note: `Onaylı ${role} mockup yok (Mockup stüdyosu).` };
     used.add(m.id);
     return { slot, status: m.status === "APPROVED" ? "READY" : "DRAFT", mockupId: m.id, generated: null, note: m.status === "APPROVED" ? null : "Mockup henüz görsel kontrolden geçmedi." };
   };

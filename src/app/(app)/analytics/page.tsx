@@ -2,14 +2,14 @@ import { importMetricsAction, importOrdersAction } from "@/app/actions/imports";
 import { CsvImportForm } from "@/components/csv-import-form";
 import { Card, CardHeader, Notice, PageHeader } from "@/components/ui";
 
-export const metadata = { title: "Analitik" };
+export const metadata = { title: "Satış verisi" };
 
 export default function AnalyticsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Analitik"
-        description="Etsy API bağlantısı olmadan gerçek mağaza verisini CSV ile içe aktarın. Ürün bazlı metrikler, kazanan ürün analizi ve tahmin motoru Faz 7'de gelir."
+        title="Satış verisi"
+        description="Etsy'den indirdiğiniz sipariş ve trafik CSV dosyalarını buraya yükleyin; Genel Bakış'taki sayılar bu veriyle dolar. Ürün bazlı analiz ilerideki bir fazda gelecek."
       />
       <Notice tone="teal" title="Veri doğruluğu">
         İçe aktarılan veriler “İçe aktarıldı” olarak işaretlenir ve gerçek veri sayılır. Hatalı satır varsa dosyanın tamamı reddedilir; kısmi

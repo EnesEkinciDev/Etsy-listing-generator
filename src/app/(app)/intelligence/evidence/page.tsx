@@ -19,7 +19,7 @@ export default async function EvidencePage({ searchParams }: PageProps<"/intelli
 
   return (
     <div className="max-w-7xl">
-      <PageHeader title="İstihbarat" description="Pazar kanıtları: tek tek metrik gözlemleri. Fırsatlar bu kayıtlara bağlanır." />
+      <PageHeader title="Pazar araştırması" description="Pazar kanıtları: tek tek metrik gözlemleri. Fırsatlar bu kayıtlara bağlanır." />
       <IntelligenceNav active="/intelligence/evidence" />
 
       <div className="mb-6 grid gap-6 lg:grid-cols-3">

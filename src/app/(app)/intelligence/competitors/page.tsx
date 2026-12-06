@@ -28,8 +28,8 @@ export default async function CompetitorsPage() {
   return (
     <div className="max-w-7xl">
       <PageHeader
-        title="İstihbarat"
-        description="Competitor Intelligence ve Bestseller Research. Amaç kopyalamak değil; talep, estetik yönelim ve karşılanmamış ihtiyaçları anlamak."
+        title="Pazar araştırması"
+        description="Rakip mağazalar ve çok satan ilanlar. Amaç kopyalamak değil; talebi, stil yönelimini ve boşlukları görmek."
       />
       <IntelligenceNav active="/intelligence/competitors" />
 

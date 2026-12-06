@@ -16,7 +16,7 @@ export default async function PinterestTrendsPage() {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="max-w-7xl">
-      <PageHeader title="İstihbarat" description="Pinterest Trend Discovery: görsel trendler ve arama ifadeleri. Pinterest popülerliği doğrudan Etsy satış potansiyeli sayılmaz." />
+      <PageHeader title="Pazar araştırması" description="Pinterest'te yükselen görsel trendler ve arama ifadeleri. Pinterest'te popüler olmak Etsy'de satacağı anlamına gelmez; Etsy verisiyle birlikte değerlendirin." />
       <IntelligenceNav active="/intelligence/pinterest" />
       <div className="mb-6 space-y-3">
         <Notice tone="teal" title="Etsy verisiyle birleştirin">

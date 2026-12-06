@@ -18,7 +18,7 @@ function CheckList({ name, title, items, selected }: { name: string; title: stri
         {title} ({items.length})
       </legend>
       {items.length === 0 ? (
-        <p className="text-xs text-muted">Kayıt yok — İstihbarat modülünden ekleyin.</p>
+        <p className="text-xs text-muted">Kayıt yok — Pazar araştırması bölümünden ekleyin.</p>
       ) : (
         <div className="max-h-48 space-y-1 overflow-y-auto text-sm">
           {items.map((i) => (

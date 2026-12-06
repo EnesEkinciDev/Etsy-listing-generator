@@ -5,6 +5,12 @@ import { Badge, Button, Card, CardHeader, EmptyState, LinkButton, Notice, PageHe
 import { getRepository } from "@/lib/data";
 import { addDays, dailySeries, orderWindow, targetGap, toDateKey, trafficWindow } from "@/lib/domain/metrics";
 import { buildTaskBrief } from "@/lib/services/task-brief";
+import { buildGettingStarted } from "@/lib/services/getting-started";
+import { GettingStarted } from "@/components/getting-started";
+import { getActiveShop } from "@/lib/data/shops";
+import { getMemberAccess } from "@/lib/auth/access";
+import { isPathAllowed } from "@/lib/domain/access";
+import { hiddenNavFor } from "@/lib/domain/shops";
 
 export const metadata = { title: "Genel Bakış" };
 
@@ -18,13 +24,17 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const today = new Date();
   const since = addDays(today, -120);
 
-  const [orders, metrics, brand, products, demoCount, brief] = await Promise.all([
+  const [shop, access] = await Promise.all([getActiveShop(), getMemberAccess()]);
+  const hiddenForShop = hiddenNavFor(shop.businessType);
+  const canOpen = (href: string) => !hiddenForShop.some((h) => href.startsWith(h)) && isPathAllowed(access, href);
+  const [orders, metrics, brand, products, demoCount, brief, startSteps] = await Promise.all([
     repo.listOrders({ sinceIso: since.toISOString(), includeDemo }),
     repo.listDailyMetrics({ sinceDate: toDateKey(since), includeDemo }),
     repo.getBrandSettings(),
     repo.listProducts({ includeDemo }),
     repo.countDemoRecords(),
     buildTaskBrief(repo),
+    buildGettingStarted(repo, shop.businessType, canOpen),
   ]);
 
   const d1 = orderWindow(orders, today, 1);
@@ -43,7 +53,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     <div className="space-y-6">
       <PageHeader
         title="Genel Bakış"
-        description="Mağaza performansı, hedef farkı ve bugünün öncelikli işleri. Tüm ortalamalar tam boy siparişler üzerinden; numuneler ayrı raporlanır."
+        description={`${shop.name}: mağazanın durumu, bugünün işleri ve nereden başlayacağınız. Soldaki menü iş akışı sırasındadır; numaralı adımları yukarıdan aşağı izleyin.`}
         action={
           <div className="flex items-center gap-2">
             {demoCount > 0 && (
@@ -60,6 +70,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           Bu ekrandaki sayılar sentetik demo verisidir ve gerçek mağaza performansını yansıtmaz. Karar vermek için kullanmayın.
         </Notice>
       )}
+
+      <GettingStarted steps={startSteps} shopLabel={shop.name} />
 
       {!hasOrders && (
         <Card>

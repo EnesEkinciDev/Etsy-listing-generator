@@ -114,7 +114,7 @@ export async function generatePinsAction(productId: string, _: ActionState, fd: 
     if (isFigureType(product.productType)) return { error: FIGURE_MSG };
     const pc = await loadPinterestContext(repo, product);
     // "Ürün onaylı" kapısı: güncel tasarım için en az bir onaylı mockup
-    if (pc.images.length === 0) return { error: "Önce Mockup Studio'da bu tasarım sürümü için bir mockup onaylayın (tercihen 2:3 dikey Pinterest formatı)." };
+    if (pc.images.length === 0) return { error: "Önce Mockup stüdyosu'da bu tasarım sürümü için bir mockup onaylayın (tercihen 2:3 dikey Pinterest formatı)." };
     const created: PinterestContent[] = [];
     const skipped: string[] = [];
     const pool = [...pc.pins];

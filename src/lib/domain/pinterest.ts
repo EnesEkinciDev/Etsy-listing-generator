@@ -458,9 +458,9 @@ export function validatePin(d: PinDraft, ctx: PinValidationContext): { valid: bo
 
   if (!ctx.image) issues.push({ level: "error", field: "image", message: "Pin görseli seçilmedi (onaylı mockup gerekli)." });
   else {
-    if (ctx.image.status !== "APPROVED") issues.push({ level: "error", field: "image", message: "Seçilen mockup onaylı değil (Mockup Studio görsel kontrolü)." });
+    if (ctx.image.status !== "APPROVED") issues.push({ level: "error", field: "image", message: "Seçilen mockup onaylı değil (Mockup stüdyosu görsel kontrolü)." });
     if (ctx.image.designVersion !== ctx.currentDesignVersion) issues.push({ level: "error", field: "image", message: `Görsel Design v${ctx.image.designVersion} için; ürün v${ctx.currentDesignVersion}.` });
-    if (ctx.image.format !== "PORTRAIT_2_3") issues.push({ level: "warn", field: "image", message: "Görsel 2:3 dikey değil. Pinterest için Mockup Studio'da “2:3 dikey Pinterest” formatında ayrı render önerilir (4:3 kırpılmaz)." });
+    if (ctx.image.format !== "PORTRAIT_2_3") issues.push({ level: "warn", field: "image", message: "Görsel 2:3 dikey değil. Pinterest için Mockup stüdyosu'da “2:3 dikey Pinterest” formatında ayrı render önerilir (4:3 kırpılmaz)." });
     if (ctx.image.aiRoom && !/mockup/i.test(all)) issues.push({ level: "warn", field: "image", message: "Oda görseli AI üretimi; metinde dijital mockup olduğu belirtilmemiş." });
   }
   return { valid: !issues.some((i) => i.level === "error"), issues };

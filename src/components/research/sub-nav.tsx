@@ -11,7 +11,7 @@ const ITEMS = [
 
 export function IntelligenceNav({ active }: { active: string }) {
   return (
-    <nav className="mb-6 flex flex-wrap gap-1 border-b border-line" aria-label="İstihbarat sekmeleri">
+    <nav className="mb-6 flex flex-wrap gap-1 border-b border-line" aria-label="Pazar araştırması sekmeleri">
       {ITEMS.map(([href, label]) => (
         <Link
           key={href}

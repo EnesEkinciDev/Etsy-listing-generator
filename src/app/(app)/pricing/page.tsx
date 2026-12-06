@@ -4,7 +4,7 @@ import { PricingCalculator } from "@/components/pricing-calculator";
 import { PageHeader } from "@/components/ui";
 import { getRepository } from "@/lib/data";
 
-export const metadata = { title: "Fiyatlandırma" };
+export const metadata = { title: "Fiyat hesaplayıcı" };
 
 export default async function PricingPage() {
   const repo = await getRepository();
@@ -12,10 +12,10 @@ export default async function PricingPage() {
   return (
     <div>
       <PageHeader
-        title="Fiyatlandırma & Kârlılık"
+        title="Fiyat hesaplayıcı"
         description={
           <>
-            Bağımsız hesaplayıcı. Ürün varyasyonları için toplu hesap ürün sayfasındaki “Fiyat” sekmesindedir. Ücret tablosu: {fees.name}{" "}
+            Maliyet ve Etsy ücretleriyle satış fiyatını ve kârı hızlıca hesaplayın. Bir ürünün tüm varyasyonlarının fiyatı ürün sayfasındaki “Fiyat” sekmesindedir. Ücret tablosu: {fees.name}{" "}
             <VerificationBadge status={fees.verification} /> · Min. marj %{brand.minMarginPct} · Hedef %{brand.targetMarginPct} ·{" "}
             <Link href="/settings/production" className="text-teal underline">
               ayarlar

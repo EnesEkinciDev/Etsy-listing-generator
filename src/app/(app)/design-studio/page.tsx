@@ -6,7 +6,7 @@ import { getRepository } from "@/lib/data";
 import { DESIGN_STATUS_LABELS, type DesignVersion } from "@/lib/domain/research";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
 
-export const metadata = { title: "Design Studio" };
+export const metadata = { title: "Tasarım stüdyosu" };
 
 export default async function DesignStudioPage() {
   const repo = await getRepository();
@@ -18,8 +18,8 @@ export default async function DesignStudioPage() {
   return (
     <div className="max-w-7xl">
       <PageHeader
-        title="Design Studio"
-        description="Her ürün için önce Product Brief, sonra İngilizce tasarım promptu; ardından yüklenen artwork'ün baskı kalite kontrolü (seam, DPI, oran, renk profili) ve 2×2 / 3×3 tekrar önizlemesi."
+        title="Tasarım stüdyosu"
+        description="Bir ürün seçin: önce tasarım brief'ini ve İngilizce promptu hazırlayın, sonra deseni yükleyin. Sistem baskıya uygunluğu (ek yeri, çözünürlük, oran, renk) kontrol eder ve desenin tekrarını önizler."
         action={
           <div className="flex gap-2">
             <LinkButton variant="secondary" href="/opportunities">

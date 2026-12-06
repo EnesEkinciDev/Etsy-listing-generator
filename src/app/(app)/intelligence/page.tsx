@@ -6,7 +6,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, 
 import { getRepository } from "@/lib/data";
 import { DATA_SOURCE_KIND_LABELS, DATA_SOURCE_KINDS } from "@/lib/domain/research";
 
-export const metadata = { title: "İstihbarat" };
+export const metadata = { title: "Pazar araştırması" };
 
 /** Spec §7'de sayılan kaynaklar — erişim durumu kullanıcıya bağlıdır, burada yalnızca yönlendirme. */
 const SOURCE_GUIDE = [
@@ -34,8 +34,8 @@ export default async function IntelligencePage() {
   return (
     <div className="max-w-6xl">
       <PageHeader
-        title="İstihbarat"
-        description="Market Intelligence, Etsy Bestseller Research, rakip, keyword ve Pinterest araştırması. Her kayıt kaynağı, tarihi, tanımı ve gerçek/tahmin bilgisiyle saklanır. Kazıma (scraping) yapılmaz."
+        title="Pazar araştırması"
+        description="Etsy ve Pinterest'te neyin sattığını, hangi kelimelerin arandığını ve rakiplerin ne yaptığını buraya kaydedin. Her kayıt kaynağı ve tarihiyle saklanır; tahmin ile gerçek veri ayrı tutulur."
         action={<LinkButton href="/opportunities/new">Kanıttan fırsat oluştur</LinkButton>}
       />
       <IntelligenceNav active="/intelligence" />

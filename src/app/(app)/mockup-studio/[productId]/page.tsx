@@ -110,10 +110,10 @@ export default async function MockupProductPage({ params }: PageProps<"/mockup-s
         action={
           <div className="flex items-center gap-3 text-sm">
             <Link href={`/design-studio/${productId}`} className="text-teal hover:underline">
-              Design Studio
+              Tasarım stüdyosu
             </Link>
             <Link href="/mockup-studio" className="text-teal hover:underline">
-              ← Mockup Studio
+              ← Mockup stüdyosu
             </Link>
           </div>
         }
@@ -310,7 +310,7 @@ export default async function MockupProductPage({ params }: PageProps<"/mockup-s
       {assets.length > 0 && !assets.some((a) => a.stage === "PRINT_APPROVED") && !sampleProduct && (
         <div className="mt-6">
           <Notice title="Baskı onayı yok">
-            Mockup&apos;lar ORIGINAL dosyadan üretilebilir, ama ilan için PRINT_APPROVED dosyası olması önerilir. <Link href={`/design-studio/${productId}`} className="underline">Design Studio&apos;da baskı QC</Link>.
+            Mockup&apos;lar ORIGINAL dosyadan üretilebilir, ama ilan için PRINT_APPROVED dosyası olması önerilir. <Link href={`/design-studio/${productId}`} className="underline">Tasarım stüdyosu&apos;da baskı QC</Link>.
           </Notice>
         </div>
       )}

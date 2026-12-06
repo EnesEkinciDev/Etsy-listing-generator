@@ -10,7 +10,7 @@ import { ROOM_SOURCE_LABELS, ROOM_SOURCES } from "@/lib/domain/mockup-records";
 import { detectStyleProfile, generateRoomPrompt, MOCKUP_FORMATS, SCENES, sceneLabel, STYLE_PROFILES, suggestScenes, type MockupFormat, type SceneKey } from "@/lib/domain/mockup-scenes";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
 
-export const metadata = { title: "Mockup Studio" };
+export const metadata = { title: "Mockup stüdyosu" };
 
 export default async function MockupStudioPage({ searchParams }: PageProps<"/mockup-studio">) {
   const sp = await searchParams;
@@ -31,8 +31,8 @@ export default async function MockupStudioPage({ searchParams }: PageProps<"/moc
   return (
     <div className="max-w-7xl">
       <PageHeader
-        title="Mockup Studio"
-        description="İki aşamalı mockup: (1) boş duvarlı oda görseli, (2) orijinal desenin perspektif, maske ve ışık katmanıyla deterministik yerleştirilmesi. Desen asla yeniden çizilmez, genişletilmez veya yeniden renklendirilmez."
+        title="Mockup stüdyosu"
+        description="İki adım: (1) boş duvarlı bir oda görseli yükleyip duvarı işaretleyin, (2) ürün sayfasından deseni bu duvara yerleştirin. Desen olduğu gibi kullanılır; asla yeniden çizilmez veya renklendirilmez."
       />
 
       <div className="mb-6">
