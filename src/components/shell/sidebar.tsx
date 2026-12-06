@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { NAV } from "./nav";
+import { NAV_GROUPS } from "./nav";
 
 export interface SidebarShop {
   id: string;
@@ -30,7 +30,7 @@ export function Sidebar({
   const pathname = usePathname();
   const active = shops.find((s) => s.id === activeShopId);
   return (
-    <aside className="flex w-60 shrink-0 flex-col bg-charcoal text-ivory">
+    <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-charcoal text-ivory">
       <div className="px-5 pb-4 pt-6">
         <p className="font-serif text-2xl leading-tight">Vesper Fern</p>
         <p className="text-[11px] uppercase tracking-[0.2em] text-gold">Studio OS</p>
@@ -58,22 +58,41 @@ export function Sidebar({
           <button className="mt-1 text-xs text-gold underline">Geç</button>
         </noscript>
       </form>
-      <nav className="flex-1 space-y-0.5 px-2" aria-label="Ana menü">
-        {NAV.filter((item) => !hiddenNav.includes(item.href)).map((item) => {
-          const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+      <nav className="flex-1 space-y-3 overflow-y-auto px-2 pb-4" aria-label="Ana menü">
+        {NAV_GROUPS[active?.businessType ?? "WALLPAPER_POD"].map((group) => {
+          const items = group.items.filter((item) => !hiddenNav.includes(item.href));
+          if (items.length === 0) return null;
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex items-center justify-between rounded-md px-3 py-2 text-sm transition",
-                active ? "bg-charcoal-2 text-ivory" : "text-[#cfc8ba] hover:bg-charcoal-2 hover:text-ivory",
+            <div key={group.title} data-nav-group={group.title}>
+              {group.title !== "Başlangıç" && (
+                <p className="mb-1 flex items-center gap-1.5 px-3 text-[10px] uppercase tracking-[0.15em] text-[#8d867a]">
+                  {group.step !== undefined && (
+                    <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-charcoal-2 text-[9px] text-gold">{group.step}</span>
+                  )}
+                  {group.title}
+                </p>
               )}
-              aria-current={active ? "page" : undefined}
-            >
-              <span className={cn(active && "border-l-2 border-gold pl-2")}>{item.label}</span>
-              {item.phase > 1 && <span className="text-[10px] text-[#8d867a]">Faz {item.phase}</span>}
-            </Link>
+              <div className="space-y-0.5">
+                {items.map((item) => {
+                  const current = item.href === "/" ? pathname === "/" : pathname === item.href || pathname.startsWith(item.href + "/");
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      title={item.hint}
+                      className={cn(
+                        "flex items-center justify-between rounded-md px-3 py-1 text-sm transition",
+                        current ? "bg-charcoal-2 text-ivory" : "text-[#cfc8ba] hover:bg-charcoal-2 hover:text-ivory",
+                      )}
+                      aria-current={current ? "page" : undefined}
+                    >
+                      <span className={cn(current && "border-l-2 border-gold pl-2")}>{item.label}</span>
+                      {item.soon && <span className="text-[10px] text-[#8d867a]">Yakında</span>}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
           );
         })}
       </nav>

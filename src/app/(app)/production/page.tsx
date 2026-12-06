@@ -6,7 +6,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Notice, Page
 import { getRepository } from "@/lib/data";
 import { PRODUCT_TYPE_LABELS, PRODUCT_TYPES, VERIFICATION_STATUSES } from "@/lib/domain/types";
 
-export const metadata = { title: "Üretim kataloğu" };
+export const metadata = { title: "Baskı kataloğu" };
 
 const VERIFICATION_LABELS = { UNVERIFIED: "Doğrulanmadı", PENDING_PARTNER: "Partner onayı bekliyor", VERIFIED: "Doğrulandı" } as const;
 
@@ -20,8 +20,8 @@ export default async function ProductionCatalogPage() {
   return (
     <div className="max-w-7xl">
       <PageHeader
-        title="Üretim kataloğu"
-        description="Printseekers Production Catalog (spec §19): ürün/malzeme ölçüleri, maliyet, kargo, süreler, teknik gereksinimler. Yeni teklif = yeni satır; fiyat geçmişi korunur."
+        title="Baskı kataloğu"
+        description="Printseekers'ın ölçü, malzeme, maliyet, kargo ve süre bilgileri. Fiyat hesabı ve baskı kontrolü buradan beslenir. Yeni teklif geldiğinde yeni satır ekleyin; eski fiyatlar geçmişte kalır."
       />
       <div className="mb-6 space-y-3">
         <Notice title="Printseekers verisi henüz doğrulanmadı">

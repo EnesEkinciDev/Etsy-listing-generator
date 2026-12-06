@@ -23,7 +23,7 @@ import { DESIGN_STATUS_LABELS, type QcResult } from "@/lib/domain/research";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
 import { latestQcRun, latestVisualReview } from "@/lib/services/qc-runs";
 
-export const metadata = { title: "Design Studio" };
+export const metadata = { title: "Tasarım stüdyosu" };
 
 const CHECK_LABELS: Record<string, string> = {
   PIXEL_DIMENSIONS: "Piksel boyutu",
@@ -100,7 +100,7 @@ export default async function DesignProductPage({ params }: PageProps<"/design-s
               Ürün kartı
             </Link>
             <Link href="/design-studio" className="text-teal hover:underline">
-              ← Design Studio
+              ← Tasarım stüdyosu
             </Link>
           </div>
         }

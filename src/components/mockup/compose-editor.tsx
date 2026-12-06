@@ -180,8 +180,8 @@ export function ComposeEditor({ mural, repeat, panelWidthIn, templates, assets, 
   };
 
   if (!usable.length)
-    return <p className="text-sm text-muted">Köşeleri ve duvar ölçüsü tanımlı bir oda şablonu yok. Önce Mockup Studio&apos;dan boş oda yükleyip duvarı tanımlayın.</p>;
-  if (!assets.length) return <p className="text-sm text-muted">Bu ürünün kaynak desen dosyası yok. Design Studio&apos;dan ORIGINAL dosya yükleyin.</p>;
+    return <p className="text-sm text-muted">Köşeleri ve duvar ölçüsü tanımlı bir oda şablonu yok. Önce Mockup stüdyosu&apos;dan boş oda yükleyip duvarı tanımlayın.</p>;
+  if (!assets.length) return <p className="text-sm text-muted">Bu ürünün kaynak desen dosyası yok. Tasarım stüdyosu&apos;dan ORIGINAL dosya yükleyin.</p>;
 
   return (
     <div className="grid gap-6 xl:grid-cols-3">

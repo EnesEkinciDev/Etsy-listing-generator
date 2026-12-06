@@ -15,11 +15,11 @@ export default async function NewOpportunityPage() {
   return (
     <div className="max-w-5xl">
       <PageHeader
-        title="Yeni ürün fırsatı"
-        description="Fırsat raporu yalnızca trend listesi değildir; ürün brief'ine dönüşecek kadar somut olmalı ve kanıtlara bağlanmalıdır."
+        title="Yeni ürün fikri"
+        description="Fikri somut yazın (ne, kime, hangi stil) ve Pazar araştırmasındaki kanıtlara bağlayın; puan bu kanıtlardan hesaplanır."
         action={
           <Link href="/opportunities" className="text-sm text-teal hover:underline">
-            ← Fırsatlar
+            ← Ürün fikirleri
           </Link>
         }
       />

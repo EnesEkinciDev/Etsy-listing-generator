@@ -7,7 +7,7 @@ import { OPPORTUNITY_STATUS_LABELS, type OpportunityScoreRecord } from "@/lib/do
 import { computeOpportunity, resolveScoring } from "@/lib/domain/scoring";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
 
-export const metadata = { title: "Fırsatlar" };
+export const metadata = { title: "Ürün fikirleri" };
 
 export default async function OpportunitiesPage({ searchParams }: PageProps<"/opportunities">) {
   const sp = await searchParams;
@@ -29,8 +29,8 @@ export default async function OpportunitiesPage({ searchParams }: PageProps<"/op
   return (
     <div className="max-w-7xl">
       <PageHeader
-        title="Ürün fırsatları"
-        description="Product Opportunity Engine. Skor bir satış olasılığı yüzdesi DEĞİLDİR; Opportunity Score ve Data Confidence ayrı hesaplanır, eksik faktör sıfır sayılmaz."
+        title="Ürün fikirleri"
+        description="Pazar araştırmasından çıkan ürün fikirlerini kanıtlara bağlayıp puanlayın; güçlü olanı ürüne dönüştürün. Puan bir satış garantisi değildir; ayrıca ne kadar veriye dayandığı (güven) gösterilir."
         action={
           <div className="flex gap-2">
             <LinkButton variant="secondary" href="/settings/scoring">
@@ -49,7 +49,7 @@ export default async function OpportunitiesPage({ searchParams }: PageProps<"/op
       <Card>
         {rows.length === 0 ? (
           <EmptyState title="Henüz fırsat yok" action={<LinkButton href="/opportunities/new">İlk fırsatı oluştur</LinkButton>}>
-            Önce İstihbarat modülünde kanıt toplayın, sonra fırsatı bu kanıtlara bağlayarak skorlayın.
+            Önce Pazar araştırması bölümünde kanıt toplayın, sonra fırsatı bu kanıtlara bağlayarak skorlayın.
           </EmptyState>
         ) : (
           <table className="w-full text-sm">

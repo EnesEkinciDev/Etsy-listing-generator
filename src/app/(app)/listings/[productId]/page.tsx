@@ -48,7 +48,7 @@ export default async function ListingProductPage({ params, searchParams }: PageP
         action={
           <div className="flex items-center gap-3 text-sm">
             <Link href={`/mockup-studio/${productId}`} className="text-teal hover:underline">
-              Mockup Studio
+              Mockup stüdyosu
             </Link>
             <Link href="/listings" className="text-teal hover:underline">
               ← İlanlar

@@ -64,7 +64,7 @@ export default async function PinterestProductPage({ params }: PageProps<"/pinte
         action={
           <div className="flex items-center gap-3 text-sm">
             <Link href={`/mockup-studio/${productId}`} className="text-teal hover:underline">
-              Mockup Studio
+              Mockup stüdyosu
             </Link>
             <Link href={`/listings/${productId}`} className="text-teal hover:underline">
               İlan
@@ -85,10 +85,10 @@ export default async function PinterestProductPage({ params }: PageProps<"/pinte
           <div className="mb-6 grid gap-4 text-sm md:grid-cols-3">
             <Notice tone={pc.images.length ? "green" : "amber"} title={`Onaylı görsel: ${pc.images.length} (2:3: ${pc.images.filter((m) => m.format === "PORTRAIT_2_3").length})`}>
               {pc.images.length === 0
-                ? "Pin oluşturmak için Mockup Studio'da güncel tasarım sürümünün bir mockup'ını onaylayın."
+                ? "Pin oluşturmak için Mockup stüdyosu'da güncel tasarım sürümünün bir mockup'ını onaylayın."
                 : pc.images.some((m) => m.format === "PORTRAIT_2_3")
                   ? "2:3 dikey Pinterest mockup'ı var."
-                  : "2:3 dikey mockup yok: Mockup Studio'da “2:3 dikey Pinterest” formatında ayrı render önerilir (4:3 kırpılmaz)."}
+                  : "2:3 dikey mockup yok: Mockup stüdyosu'da “2:3 dikey Pinterest” formatında ayrı render önerilir (4:3 kırpılmaz)."}
             </Notice>
             <Notice tone={pc.approvedListing ? "green" : "amber"} title={pc.approvedListing ? `Onaylı ilan v${pc.approvedListing.version}` : "Onaylı ilan yok"}>
               {pc.approvedListing ? "Pin anahtar ifadeleri onaylı ilanın tag'lerinden de beslenir." : "Pinler brief'ten üretilir; ilan onaylanınca tag'ler de kullanılır."}

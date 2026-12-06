@@ -483,7 +483,7 @@ try {
   await page.waitForURL(`${BASE}/settings`);
   check("Yeni figür mağazası oluşturulur ve etkin olur", (await page.locator("#shopId").inputValue()) !== "default" && (await page.locator("#shopId option:checked").textContent()) === "MinorDeitiesUS");
   const navText = (await page.locator("nav[aria-label='Ana menü']").textContent()) ?? "";
-  check("Figür mağazasında duvar kâğıdına özgü modüller gizlenir", !navText.includes("Design Studio") && !navText.includes("Üretim kataloğu"));
+  check("Figür mağazasında duvar kâğıdına özgü modüller gizlenir", !navText.includes("Tasarım stüdyosu") && !navText.includes("Baskı kataloğu") && navText.includes("Müşteri üretimi"));
   await page.goto(`${BASE}/products`);
   check("Mağazalar arası veri ayrımı: duvar kâğıdı ürünleri görünmez", ((await page.locator("main").textContent()) ?? "").includes("VF-") === false);
 

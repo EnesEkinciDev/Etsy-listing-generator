@@ -27,7 +27,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
     <div>
       <PageHeader
         title="Ürünler"
-        description="Merkezi ürün kartları. Tüm modüller aynı Product ID ve Design Version üzerinden bağlanır."
+        description="Her ürünün tek kartı: varyasyonlar, maliyet ve fiyat, dosyalar, ilan ve durum. Diğer bölümler (tasarım, mockup, ilan, Pinterest) hep buradaki ürüne bağlanır."
         action={
           <div className="flex gap-2">
             <LinkButton variant="secondary" href={csvHref}>
