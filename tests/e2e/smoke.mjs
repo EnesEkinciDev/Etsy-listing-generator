@@ -642,6 +642,91 @@ try {
   await shot("20-listings");
   await page.goto(`${BASE}/products/${pid}?tab=listing`);
   check("Ürün sayfası İlan sekmesi sürümleri listeler", (await page.getByTestId("open-listing-studio").count()) === 1 && (await page.getByText(/^v\d+$/).count()) >= 3);
+
+  // ───────────── Faz 6: Pinterest Marketing Studio ─────────────
+  await page.goto(`${BASE}/mockup-studio/${pid}`);
+  await page.getByTestId("mockup-preview").waitFor();
+  await page.selectOption("#m-role", "PINTEREST");
+  await page.selectOption("#m-format", "PORTRAIT_2_3");
+  await page.waitForTimeout(800);
+  await page.getByRole("button", { name: "Mockup oluştur (1000×1500)" }).click();
+  await okText("Mockup oluşturuldu (1000×1500)");
+  await page.reload();
+  const pinCard = page.locator("[data-mockup=PINTEREST]").first();
+  const pinImgSrc = await pinCard.locator("img[alt='Pinterest mockup']").getAttribute("src");
+  const pinMeta = await sharp(await (await page.request.get(`${BASE}${pinImgSrc}`)).body()).metadata();
+  check("Pinterest mockup'ı odadan ayrıca 2:3 render edilir (1000×1500)", pinMeta.width === 1000 && pinMeta.height === 1500);
+  await pinCard.locator("input[name=decision][value=pass]").check();
+  for (const k of ["lighting", "realism", "motif", "occlusion", "square"]) await pinCard.locator(`input[name=${k}]`).check();
+  await pinCard.getByRole("button", { name: "Görsel kontrolü kaydet", exact: true }).click();
+  await page.locator("[data-mockup=PINTEREST][data-status=APPROVED]").first().waitFor({ timeout: 15_000 });
+
+  await page.goto(`${BASE}/pinterest`);
+  check("Pinterest modülü açık; anahtarsız entegrasyonlar “Anahtar girilmedi”", (await page.getByText("Anahtar girilmedi").count()) >= 2 && (await page.locator(`a[href="/pinterest/${pid}"]`).count()) === 1);
+  await page.goto(`${BASE}/pinterest/${pid}`);
+  await page.fill("input[name=etsyListing]", "https://www.etsy.com/listing/1234567890/moody-peony-wallpaper?ref=shop_home");
+  await submit("Kaydet");
+  await okText("Etsy ilanı bağlandı (1234567890)");
+  await submit("Pin taslaklarını oluştur");
+  await okText("3 pin taslağı oluşturuldu");
+  await page.reload();
+  const pinLi = (type) => page.locator(`[data-pin-type=${type}]`).first();
+  check("3 içerik türü için taslak pin oluşur", (await page.locator("li[data-pin-status=DRAFT]").count()) === 3);
+  const url1 = (await pinLi("PRODUCT_SHOWCASE").getByTestId("pin-url").textContent()) ?? "";
+  check("Hedef: Etsy ilanı + UTM", url1.includes("https://www.etsy.com/listing/1234567890") && url1.includes("utm_source=pinterest") && url1.includes("utm_content=product-showcase"));
+  const t1 = await pinLi("PRODUCT_SHOWCASE").locator("input[name=title]").inputValue();
+  check("Pin başlığı ≤100 karakter, seamless üründe 'mural' yok", [...t1].length <= 100 && !/\bmural\b/i.test(t1));
+  await submit("Pin taslaklarını oluştur");
+  await okText("Yeni pin oluşturulmadı.");
+  check("Aynı içerik tekrar oluşturulmaz (spam önleme)", (await page.locator("li[data-pin-type]").count()) === 3);
+
+  await pinLi("PRODUCT_SHOWCASE").getByRole("button", { name: "İçeriği onayla", exact: true }).click();
+  await page.locator("li[data-pin-type=PRODUCT_SHOWCASE][data-pin-status=APPROVED]").waitFor({ timeout: 15_000 });
+  const at1 = await pinLi("PRODUCT_SHOWCASE").locator("input[name=at]").inputValue();
+  check("Zamanlama önerisi doldurulur (ET)", /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at1), at1);
+  await pinLi("PRODUCT_SHOWCASE").getByRole("button", { name: "Zamanla", exact: true }).click();
+  await page.locator("li[data-pin-type=PRODUCT_SHOWCASE][data-pin-status=SCHEDULED]").waitFor({ timeout: 15_000 });
+  check("Make anahtarı yokken gönderim butonu yerine “Anahtar girilmedi”", (await pinLi("PRODUCT_SHOWCASE").getByText("Anahtar girilmedi").count()) === 1 && (await page.getByRole("button", { name: "Make.com'a gönder" }).count()) === 0);
+
+  await pinLi("ROOM_INSPIRATION").getByRole("button", { name: "İçeriği onayla", exact: true }).click();
+  await page.locator("li[data-pin-type=ROOM_INSPIRATION][data-pin-status=APPROVED]").waitFor({ timeout: 15_000 });
+  await pinLi("ROOM_INSPIRATION").locator("input[name=at]").fill(at1);
+  await pinLi("ROOM_INSPIRATION").getByRole("button", { name: "Zamanla", exact: true }).click();
+  await okText("Bu zamana planlanamaz");
+  check("Aynı ürün 24 saat içinde ikinci kez planlanamaz", (await page.locator("li[data-pin-type=ROOM_INSPIRATION][data-pin-status=APPROVED]").count()) === 1);
+
+  // Onaylı pin düzenlenirse onay kalkar; doğrulanmamış iddia hata verir
+  await pinLi("ROOM_INSPIRATION").locator("input[name=title]").fill("Waterproof Bedroom Wallpaper Ideas");
+  await pinLi("ROOM_INSPIRATION").getByRole("button", { name: "Kaydet (onay kaldırılır)", exact: true }).click();
+  await okText("Kaydedildi ama doğrulama hataları var.");
+  await page.reload();
+  check("Düzenlenen pin taslağa döner ve iddia hatası raporlanır", (await page.locator("li[data-pin-type=ROOM_INSPIRATION][data-pin-status=DRAFT]").count()) === 1 && ((await pinLi("ROOM_INSPIRATION").getByTestId("pin-report").textContent()) ?? "").includes("Doğrulanmamış iddia"));
+
+  await page.goto(`${BASE}/pinterest`);
+  check("Takvimde zamanlanmış pin görünür", ((await page.getByTestId("pin-calendar").textContent()) ?? "").includes(t1.slice(0, 20)));
+  await page.goto(`${BASE}/pinterest/${pid}`);
+  await pinLi("PRODUCT_SHOWCASE").locator("input[name=pinUrl]").fill("https://www.pinterest.com/pin/987654321012/");
+  await pinLi("PRODUCT_SHOWCASE").getByRole("button", { name: "Yayınlandı olarak işaretle", exact: true }).click();
+  await page.locator("li[data-pin-type=PRODUCT_SHOWCASE][data-pin-status=PUBLISHED]").waitFor({ timeout: 15_000 });
+  check("Yayın kullanıcı teyidiyle işaretlenir; metrik yokken “Veri yok”", ((await pinLi("PRODUCT_SHOWCASE").getByTestId("pin-metrics").textContent()) ?? "").includes("Veri yok"));
+  await shot("21-pinterest-product");
+
+  const pinCsv = path.join(tmp, "pin-metrics.csv");
+  writeFileSync(pinCsv, `pin,period_start,period_end,impressions,saves,pin_clicks,outbound_clicks\nhttps://www.pinterest.com/pin/987654321012/,2026-12-01,2026-12-07,1000,12,,25\n`);
+  const badCsv = path.join(tmp, "pin-metrics-bad.csv");
+  writeFileSync(badCsv, `pin,period_start,period_end,impressions,saves,pin_clicks,outbound_clicks\nhttps://www.pinterest.com/pin/111111111111/,2026-12-01,2026-12-07,5,,,\n`);
+  await page.goto(`${BASE}/pinterest`);
+  await page.locator("#csv-pinterest-pin-metrics").setInputFiles(badCsv);
+  await submit("İçe aktar");
+  await okText("satır eşleşmedi; hiçbir satır içe aktarılmadı");
+  check("Eşleşmeyen pin metrik CSV'si reddedilir", true);
+  await page.locator("#csv-pinterest-pin-metrics").setInputFiles(pinCsv);
+  await submit("İçe aktar");
+  await okText("1 performans satırı içe aktarıldı");
+  await page.reload();
+  const perfText = (await page.getByTestId("pin-performance").textContent()) ?? "";
+  check("Performans: gösterim ve dış tıklama oranı, eksik pin tıklaması “Veri yok”", perfText.includes("1,000") && perfText.includes("%2.50") && perfText.includes("Veri yok"));
+  await shot("22-pinterest");
   }
 } catch (e) {
   check("Beklenmeyen hata", false, String(e));

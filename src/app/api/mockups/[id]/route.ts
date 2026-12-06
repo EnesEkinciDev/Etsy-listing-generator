@@ -1,5 +1,6 @@
 import { getSessionUser } from "@/lib/auth/session";
 import { getRepository, getStorage } from "@/lib/data";
+import { MOCKUP_FORMATS } from "@/lib/domain/mockup-scenes";
 
 /**
  * Mockup dosyası. `?download=1` export içindir: QC'de kritik sorunu olan
@@ -15,7 +16,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/mockups/[id]">) 
   if (download && m.status === "QC_FAILED") return new Response("Kritik QC sorunu olan mockup export edilemez.", { status: 409 });
   const product = await repo.getProduct(m.productId);
   const data = await (await getStorage("mockups")).get(m.storagePath);
-  const name = `${product?.sku ?? "mockup"}_${m.role}_${m.format === "SQUARE_1_1" ? "2000x2000" : "3200x2400"}${m.status === "APPROVED" ? "" : "_DRAFT"}.jpg`;
+  const name = `${product?.sku ?? "mockup"}_${m.role}_${MOCKUP_FORMATS[m.format] ? `${MOCKUP_FORMATS[m.format].width}x${MOCKUP_FORMATS[m.format].height}` : m.format}${m.status === "APPROVED" ? "" : "_DRAFT"}.jpg`;
   return new Response(new Uint8Array(data), {
     headers: {
       "Content-Type": "image/jpeg",

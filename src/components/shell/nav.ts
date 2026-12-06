@@ -15,7 +15,7 @@ export const NAV: NavItem[] = [
   { href: "/mockup-studio", label: "Mockup Studio", phase: 1 },
   { href: "/listings", label: "İlanlar", phase: 1 },
   { href: "/pricing", label: "Fiyatlandırma", phase: 1 },
-  { href: "/pinterest", label: "Pinterest", phase: 6 },
+  { href: "/pinterest", label: "Pinterest", phase: 1 },
   { href: "/analytics", label: "Analitik", phase: 1 },
   { href: "/automations", label: "Otomasyonlar", phase: 8 },
   { href: "/clients", label: "Müşteriler", phase: 1 },

@@ -48,7 +48,7 @@ export const mockupParamsSchema = z.object({
   templateId: z.string().min(1, "Oda şablonu seçin."),
   assetId: z.string().min(1, "Kaynak desen dosyası seçin."),
   role: z.enum(MOCKUP_ROLES),
-  format: z.enum(["LANDSCAPE_4_3", "SQUARE_1_1"]),
+  format: z.enum(["LANDSCAPE_4_3", "SQUARE_1_1", "PORTRAIT_2_3"]),
   scale: z.number().min(0.25, "Ölçek en az 0.25.").max(4, "Ölçek en fazla 4."),
   offsetXIn: z.number().min(-1000).max(1000),
   offsetYIn: z.number().min(-1000).max(1000),

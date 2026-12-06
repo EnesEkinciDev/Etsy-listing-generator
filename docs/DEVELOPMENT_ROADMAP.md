@@ -9,7 +9,7 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 | 3 Design Studio | Brief, prompt motoru, AI görsel sağlayıcı, versiyonlama, seamless önizleme, Print QC (Python worker) | Planlandı |
 | 4 Mockup Engine | Bkz. MOCKUP_ENGINE_SPEC.md | Planlandı |
 | 5 Listing & Production | SEO üretimi, doğrulama, galeri, malzeme/ölçü yönetimi, Printseekers kataloğu, export paketi | Planlandı |
-| 6 Marketing | Pinterest içerik, takvim, Make.com, yayın akışı, UTM | Planlandı |
+| 6 Marketing | Pinterest içerik, takvim, Make.com, yayın akışı, UTM | **Tamamlandı (Pinterest)**; Etsy Ads hariç |
 | 7 Sales Intelligence | Satış importu, ürün metrikleri, kârlılık, kazananlar, optimizasyon, tahmin, deneyler | Planlandı |
 | 8 Automation & Scaling | Günlük/haftalık/aylık akışlar, agent orkestrasyonu, öğrenme, maliyet izleme, bildirimler | Planlandı |
 
@@ -195,6 +195,38 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 1. `20261208000001_listing_studio.sql` migration'ının canlı Supabase'de çalıştırılması (merge'den önce).
 2. Printseekers'tan malzeme ve ölçülerin doğrulanması (doğrulanmamışken ilan onaylanamaz).
 3. Gerçek baskı detay fotoğrafı (galeri slotu 4).
+
+---
+
+## Faz 6 (Pinterest Marketing Studio) raporu — 2026-12-05
+
+### Tamamlanan özellikler
+- **Pinterest motoru** (`src/lib/domain/pinterest.ts`, saf ve test edilebilir): 7 içerik türü (ürün vitrini, oda ilhamı, iç mekân fikirleri, renk paleti, koleksiyon, sezonluk, stil rehberi) için ABD İngilizcesi pin başlığı (≤100), açıklama (≤500 hedef, 800 sınır), anahtar ifadeler (≤10, hashtag yok), alt text (≤500), pano önerisi. Deterministik; onaylı ilanın tag'leri ve brief kullanılır.
+- **Doğrulama**: uzunluk, doğrulanmamış iddia, rakip adı, marka/telifli terim, seamless↔mural ayrımı, hedef bağlantı (https, Etsy ilanı tercih), UTM, onaylı + güncel tasarım sürümüne ait görsel, 2:3 olmayan görselde uyarı, AI oda bildiriminde mockup ifadesi.
+- **2:3 dikey Pinterest görseli**: Mockup Studio'ya `PORTRAIT_2_3` (1000×1500) formatı eklendi. 4:3 export kırpılmaz; oda şablonundan ayrı kompozisyon olarak render edilir, aynı mockup QC ve görsel kontrolden geçer. Desen değiştirilmez.
+- **UTM ve hedef**: `utm_source=pinterest`, `utm_medium=social`, `utm_campaign=<sku>`, `utm_content=<içerik türü>[-vN]`. Etsy'ye elle yüklenen ilanın bağlantısı ürün sayfasından girilir; girilmezse hedef mağaza sayfasıdır (uyarıyla).
+- **Spam önleme** (kural tabanlı, Pinterest'in resmî sınırı değil): aynı görsel+metin parmak izi, aynı ürünün pinleriyle %90+ metin benzerliği → hata; aynı ürün 24 saat içinde ikinci pin, aynı görsel aynı panoya 30 gün içinde → planlanamaz; günde 10+ pin → uyarı. Tekrar eden taslak hiç oluşturulmaz.
+- **İş akışı**: Ürün onaylı (onaylı mockup) → İçerik oluşturuldu → İçerik onaylı (kullanıcı) → Zamanlandı (ET saatiyle, kurallara uyan öneriler) → Yayınlandı (kullanıcı pin bağlantısıyla teyit eder) → Performans ölçülüyor. Onaylı/zamanlanmış içerik düzenlenirse onay kalkar. DB kısıtları: onay kaydı + görsel + hedef olmadan APPROVED/SCHEDULED/PUBLISHED yok; PUBLISHED yayınlayan kullanıcı ve yöntem ister.
+- **Make.com**: webhook girildiyse zamanlanmış pin kullanıcının tıklamasıyla JSON (metin, bağlantı, pano, zaman, base64 JPEG) olarak gönderilir; başarılı gönderim pini “yayınlandı” yapmaz. Hata FAILED + mesaj olarak kaydedilir. Anahtar yoksa “Anahtar girilmedi”.
+- **Performans**: pin başına dönemsel gösterim/kaydetme/pin tıklaması/dış tıklama (elle veya CSV, hepsi-ya-da-hiçbiri, pin bağlantısıyla eşleşme). Eksik metrik NULL kalır; oranlar yalnızca iki alanın da bulunduğu dönemlerden; demo hariç.
+- **Ekranlar**: `/pinterest` (durum sayaçları, ürünler, 14 günlük takvim, performans tablosu, metrik CSV içe aktarma, panolar), `/pinterest/[productId]` (Etsy bağlantısı, paket oluşturma, pin düzenleme, doğrulama, onay, zamanlama, Make gönderimi, yayın teyidi, metrik girişi).
+
+### Test edilenler
+- 165 birim + DB testi (yeni: `tests/unit/pinterest.test.ts` 13 test; migration testinde Faz 6 kısıtları).
+- Uçtan uca 114/114 (yeni 14 adım: 2:3 render ve onay, Etsy bağlantısı, 3 taslak + UTM, tekrar engeli, onay, ET zamanlama önerisi, Make anahtarsız durumu, 24 saat kuralı, düzenlemede onayın kalkması + iddia hatası, takvim, yayın teyidi, hatalı/geçerli metrik CSV'si, performans tablosu).
+
+### Bilinen sınırlamalar / varsayımlar
+- Pinterest API bağlı değil (OAuth + uygulama onayı gerekir): pin yayınlama ve metrik çekme otomatik değil.
+- Varsayılan yayın saatleri (ET 20:30 / 13:00) doğrulanmış veri değil, başlangıç varsayımıdır.
+- Etsy istatistiklerinin UTM parametrelerini raporladığı doğrulanmadı; UTM kendi takibiniz içindir.
+- Figür mağazası için pin paketi yok (figür hattında onaylı mockup akışı yok).
+- Pano listesi elle girilir; Pinterest'teki panolar otomatik okunmaz.
+
+### Gereken kullanıcı girdileri
+1. `20261209000001_pinterest_marketing.sql` migration'ının canlı Supabase'de çalıştırılması (merge'den önce).
+2. Pinterest panolarınızın adları (ve Make senaryosu kullanacaksanız pano ID'leri).
+3. İsteğe bağlı: Make.com senaryosu + webhook URL'si (Ayarlar → Entegrasyonlar).
+4. Etsy'ye yüklenen her ilanın bağlantısı (pin hedefi için).
 
 
 ## Çoklu AI metin sağlayıcı katmanı — 2026-12-05
