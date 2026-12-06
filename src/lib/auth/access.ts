@@ -13,19 +13,25 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * (asıl) kontroldür — bir eylem başka bir sayfa adresinden çağrılsa bile çalışır.
  */
 export const getMemberAccess = cache(async (): Promise<MemberAccess> => {
+  const access = await getMemberAccessForShop((await getActiveShop()).id);
+  if (!access) redirect("/erisim-yok");
+  return access;
+});
+
+/** Belirli bir mağazadaki üyelik (üye değilse null). Etkin mağazayı değiştirmez. */
+export const getMemberAccessForShop = cache(async (shopId: string): Promise<MemberAccess | null> => {
   const user = await requireUser();
-  const shop = await getActiveShop();
-  if (backendMode() === "local") return { workspaceId: shop.id, role: "OWNER", modules: null, permissions: [] };
+  if (backendMode() === "local") return { workspaceId: shopId, role: "OWNER", modules: null, permissions: [] };
   const sb = await createSupabaseServerClient();
-  const q = (cols: string) => sb.from("workspace_members").select(cols).eq("workspace_id", shop.id).eq("user_id", user.id).maybeSingle();
+  const q = (cols: string) => sb.from("workspace_members").select(cols).eq("workspace_id", shopId).eq("user_id", user.id).maybeSingle();
   let res = await q("role, modules, permissions");
   // Migration'lar henüz uygulanmamışsa eski davranış: yetki yok / tüm modüller.
   if (res.error && /permissions/.test(res.error.message)) res = await q("role, modules");
   if (res.error && /modules/.test(res.error.message)) res = await q("role");
-  if (res.error || !res.data) redirect("/erisim-yok");
+  if (res.error || !res.data) return null;
   const row = res.data as unknown as { role: Role; modules?: string[] | null; permissions?: string[] | null };
   return {
-    workspaceId: shop.id,
+    workspaceId: shopId,
     role: row.role,
     modules: row.modules ? row.modules.filter(isModuleKey) : null,
     permissions: (row.permissions ?? []).filter(isPermissionKey),

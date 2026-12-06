@@ -3,7 +3,7 @@
  *
  * Her prompt iki parçadan oluşur:
  *  1) Düzenlenebilir talimat: ses tonu, üslup, başlık/tag/giriş tercihleri.
- *     Mağaza sahibi Yönetim → AI promptları sayfasından değiştirir; kayıt yoksa
+ *     Sahip veya “Prompt yönetimi” yetkilisi AI promptları sayfasından değiştirir; kayıt yoksa
  *     aşağıdaki varsayılan kullanılır.
  *  2) Kilitli kurallar: JSON çıktı biçimi, Etsy sınırları, mural/seamless ayrımı,
  *     doğrulanmamış iddia ve marka yasağı. Bunlar kodda kalır ve her zaman

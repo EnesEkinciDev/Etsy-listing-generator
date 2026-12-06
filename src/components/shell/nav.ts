@@ -35,10 +35,11 @@ const I = {
   automations: { href: "/automations", label: "Otomasyonlar", hint: "Planlanan modül: tekrarlayan işlerin otomatik yapılması.", soon: true },
   clients: { href: "/clients", label: "Müşteriler", hint: "Üretim yaptığınız müşteriler, siparişleri, fiyat listeleri ve kazançları." },
   settings: { href: "/settings", label: "Ayarlar", hint: "Marka, mağazalar, üretim ücretleri ve entegrasyon anahtarları." },
-  admin: { href: "/admin", label: "Yönetim", hint: "Ekip üyeleri, hangi modülü kimin kullanacağı ve AI promptları." },
+  prompts: { href: "/prompts", label: "AI promptları", hint: "“AI ile oluştur”un ilan yazarken izlediği talimatlar: duvar kâğıdı ve 3D yan yana." },
+  admin: { href: "/admin", label: "Yönetim", hint: "Ekip üyeleri, hangi modülü kimin kullanacağı ve özel yetkiler (fiyat, prompt)." },
 } satisfies Record<string, NavItem>;
 
-const SYSTEM: NavGroup = { title: "Sistem", items: [I.settings, I.admin] };
+const SYSTEM: NavGroup = { title: "Sistem", items: [I.settings, I.prompts, I.admin] };
 
 export const NAV_GROUPS: Record<BusinessType, NavGroup[]> = {
   WALLPAPER_POD: [

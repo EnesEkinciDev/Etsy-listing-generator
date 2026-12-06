@@ -1,6 +1,5 @@
 import { inviteMemberAction, removeMemberAction, updateMemberAction } from "@/app/actions/team";
 import { ModuleCheckboxes, PermissionCheckboxes } from "@/components/clients/module-checkboxes";
-import { AdminTabs } from "@/components/admin/admin-tabs";
 import { ActionForm } from "@/components/settings-forms";
 import { Badge, Button, Card, CardHeader, Field, Input, Notice, PageHeader, Select } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/access";
@@ -53,7 +52,6 @@ export default async function AdminPage() {
         title="Yönetim"
         description={`Ekip üyeleri ve modül yetkileri — ${shop.name}. Her mağazanın üyeleri ayrıdır; bir kişiyi birden fazla mağazaya aynı davetle ekleyebilirsiniz.`}
       />
-      <AdminTabs active="team" />
       {local && (
         <Notice tone="amber" title="Yerel mod">
           Yerel (JSON) modda tek yönetici vardır. Ekip daveti ve yetkiler Supabase (canlı) ortamında çalışır.

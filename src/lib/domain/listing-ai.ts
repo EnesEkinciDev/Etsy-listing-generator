@@ -34,7 +34,7 @@ export function wallpaperLockedRules(mural: boolean, forbiddenClaims: string[]):
 }
 
 /**
- * `instructions`: Yönetim → AI promptları'ndan gelen düzenlenebilir talimat
+ * `instructions`: AI promptları sayfası'ndan gelen düzenlenebilir talimat
  * (verilmezse varsayılan). Kilitli kurallar her zaman eklenir.
  */
 export function buildListingPrompt(i: ListingInput, draft: GeneratedListing, approvedClaims: string[], instructions?: string): { system: string; user: string } {

@@ -181,7 +181,7 @@ export async function deleteFigureVariantAction(productId: string, variantId: st
 
 /**
  * Figür ilanını AI ile oluşturur (başlık, 13 etiket, açıklama girişi). Talimat
- * Yönetim → AI promptları'ndan gelir; kilitli kurallar (fiziksel ürün, marka,
+ * AI promptları sayfası'ndan gelir; kilitli kurallar (fiziksel ürün, marka,
  * doğrulanmamış iddia) her zaman eklenir. Sağlayıcılara yalnızca ürün bilgisi gider.
  */
 export async function generateFigureListingWithAiAction(productId: string): Promise<ActionState> {

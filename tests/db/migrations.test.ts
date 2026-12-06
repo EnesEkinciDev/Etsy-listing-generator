@@ -513,4 +513,23 @@ describe("Supabase migration'ları", () => {
     const rule = await db.query<{ unit_price: string }>(`select unit_price from client_price_rules where label = 'Pricer rule'`);
     expect(Number(rule.rows[0].unit_price)).toBe(12);
   });
+  it("Prompt yönetimi yetkisi: yetkili düzenleyici promptu yazar, diğer düzenleyici yazamaz ama okur", async () => {
+    const PROMPTER = "cccccccc-cccc-cccc-cccc-cccccccccccc";
+    const OTHER = "dddddddd-dddd-dddd-dddd-dddddddddddd";
+    await db.query(`insert into auth.users (id, email) values ($1,'prompter@example.com'),($2,'other@example.com')`, [PROMPTER, OTHER]);
+    await db.query(`insert into workspace_members (workspace_id, user_id, role, permissions) values ($1,$2,'EDITOR',array['prompt-management']),($1,$3,'VIEWER',array[]::text[])`, [WS, PROMPTER, OTHER]);
+    await db.exec(`create role prompt_probe; grant usage on schema public to prompt_probe; grant select, insert, update, delete on all tables in schema public to prompt_probe;`);
+    await db.exec(`set role prompt_probe`);
+    const as = (uid: string) => db.query(`select set_config('test.uid', $1, false)`, [uid]);
+    await as(PROMPTER);
+    const upd = await db.query(`update ai_prompts set instructions = 'Prompter writes a new playful voice here.' where workspace_id = $1`, [WS]);
+    await as(OTHER);
+    const otherUpd = await db.query(`update ai_prompts set instructions = 'Viewer tries to overwrite the prompt.' where workspace_id = $1`, [WS]);
+    const otherRead = await db.query<{ instructions: string }>(`select instructions from ai_prompts where workspace_id = $1`, [WS]);
+    await db.exec(`reset role`);
+    await db.exec(`select set_config('test.uid', '', false)`);
+    expect(upd.affectedRows).toBe(1);
+    expect(otherUpd.affectedRows ?? 0).toBe(0);
+    expect(otherRead.rows[0].instructions).toBe("Prompter writes a new playful voice here.");
+  });
 });

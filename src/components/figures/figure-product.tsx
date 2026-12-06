@@ -361,7 +361,7 @@ export function FigureListingTab({ productId, data, providers }: { productId: st
           ) : (
             <>
               AI sırası: {providers.map((p) => `${p.label} (${p.model})`).join(" → ")}. AI başlığı, 13 etiketi ve açıklamanın giriş paragrafını yazar; ürün detayları,
-              boylar, malzemeler ve bakım bölümleri kayıtlı veriden gelir. Talimatı mağaza sahibi Yönetim → AI promptları sayfasından düzenler. Etsy API bağlanana kadar
+              boylar, malzemeler ve bakım bölümleri kayıtlı veriden gelir. Talimat menüdeki AI promptları sayfasından düzenlenir. Etsy API bağlanana kadar
               sistem ilan yayımlamaz; metni kopyalayıp Etsy&apos;ye yapıştırın.
             </>
           )}

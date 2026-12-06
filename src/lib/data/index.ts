@@ -6,7 +6,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { LocalRepository } from "./local-repository";
 import type { Repository } from "./repository";
 import { SupabaseRepository } from "./supabase-repository";
-import { getActiveShop, localShopFile } from "./shops";
+import { getActiveShop, listShops, localShopFile } from "./shops";
+import type { Shop } from "@/lib/domain/shops";
 import { LocalStorage, SupabaseStorage, type StorageAdapter } from "@/lib/storage";
 import path from "node:path";
 
@@ -17,9 +18,20 @@ const locals = new Map<string, LocalRepository>();
  * yönlendirir. Depo her zaman ETKİN MAĞAZAYA bağlıdır (bkz. shops.ts); bir
  * mağazanın verisi diğerinden okunamaz.
  */
-export const getRepository = cache(async (): Promise<Repository> => {
+export const getRepository = cache(async (): Promise<Repository> => repositoryFor(await getActiveShop()));
+
+/**
+ * Etkin olmayan bir mağazanın deposu (ör. iki mağazanın AI promptlarını aynı
+ * sayfada göstermek için). Yalnızca kullanıcının üye olduğu mağazalar; Supabase'de
+ * RLS yine mağaza üyeliğine göre sınırlar.
+ */
+export const getRepositoryForShop = cache(async (shopId: string): Promise<Repository | null> => {
+  const shop = (await listShops()).find((s) => s.id === shopId);
+  return shop ? repositoryFor(shop) : null;
+});
+
+async function repositoryFor(shop: Shop): Promise<Repository> {
   const user = await requireUser();
-  const shop = await getActiveShop();
   if (backendMode() === "local") {
     let repo = locals.get(shop.id);
     if (!repo) {
@@ -37,7 +49,7 @@ export const getRepository = cache(async (): Promise<Repository> => {
   const repo = new SupabaseRepository(sb, shop.id, user.id);
   await repo.ensureDefaults(shop.businessType, shop.name);
   return repo;
-});
+}
 
 /** `artwork`: kaynak/baskı dosyaları; `mockups`: oda görselleri ve mockup çıktıları. */
 export const getStorage = cache(async (bucket: "artwork" | "mockups" = "artwork"): Promise<StorageAdapter> => {
