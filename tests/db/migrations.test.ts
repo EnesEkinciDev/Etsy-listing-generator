@@ -455,4 +455,62 @@ describe("Supabase migration'ları", () => {
     expect(e.rows[0]).toMatchObject({ amount_due: null, unit_price: null, price_rule_id: null });
     expect(Number(f.rows[0].amount_due)).toBe(150);
   });
+  it("Fiyat yönetimi yetkisi ve AI promptları: yalnızca yetkili fiyat yazar, elle tutar korunur, promptu yalnızca sahip yazar", async () => {
+    const PRICER = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+    const MEMBER = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+    await db.query(`insert into auth.users (id, email) values ($1,'pricer@example.com'),($2,'member@example.com')`, [PRICER, MEMBER]);
+    await expect(db.query(`insert into workspace_members (workspace_id, user_id, role, permissions) values ($1,$2,'EDITOR',array['nope'])`, [WS, PRICER])).rejects.toThrow();
+    await db.query(`insert into workspace_members (workspace_id, user_id, role, permissions) values ($1,$2,'EDITOR',array['price-management']),($1,$3,'EDITOR',default)`, [WS, PRICER, MEMBER]);
+    const c = (await db.query<{ id: string }>(`insert into figure_clients (workspace_id, name) values ($1,'Perm Client') returning id`, [WS])).rows[0].id;
+    const o = (await db.query<{ id: string }>(`insert into client_orders (workspace_id, client_id, dedupe_key, item_name) values ($1,$2,'PERM:1','Nothing matches') returning id`, [WS, c])).rows[0].id;
+
+    await db.exec(`create role perm_probe; grant usage on schema public to perm_probe; grant select, insert, update, delete on all tables in schema public to perm_probe;`);
+    await db.exec(`set role perm_probe`);
+    const as = (uid: string) => db.query(`select set_config('test.uid', $1, false)`, [uid]);
+    const insRule = (label: string) => db.query(`insert into client_price_rules (workspace_id, label, keyword, unit_price) values ($1,$2,'perm',10)`, [WS, label]);
+
+    await as(MEMBER);
+    const memberSees = await db.query<{ n: number }>(`select count(*)::int n from client_price_rules`);
+    const memberInsert = insRule("Member rule").then(() => "ok", () => "denied");
+    const memberInsertResult = await memberInsert;
+    // elle tutar giremez; elle olmayan satırda durum güncelleyebilir
+    const memberManual = await db.query(`update client_orders set price_manual = true, amount_due = 5 where id = $1`, [o]).then(() => "ok", () => "denied");
+    await db.query(`update client_orders set status = 'IN_PRODUCTION' where id = $1`, [o]);
+    // promptu okuyabilir ama yazamaz
+    const memberPrompt = await db.query(`insert into ai_prompts (workspace_id, prompt_key, instructions) values ($1,'LISTING','Member tries to change the prompt text.')`, [WS]).then(() => "ok", () => "denied");
+
+    await as(PRICER);
+    await insRule("Pricer rule");
+    const pricerUpdate = await db.query(`update client_price_rules set unit_price = 12 where label = 'Pricer rule'`);
+    await db.query(`update client_orders set price_manual = true, amount_due = 7 where id = $1`, [o]);
+    const pricerPrompt = await db.query(`insert into ai_prompts (workspace_id, prompt_key, instructions) values ($1,'LISTING','Pricer tries to change the prompt text.')`, [WS]).then(() => "ok", () => "denied");
+
+    await as(MEMBER);
+    const memberDelete = await db.query(`delete from client_price_rules where label = 'Pricer rule'`);
+    const memberOverwrite = await db.query(`update client_orders set amount_due = 1 where id = $1`, [o]).then(() => "ok", () => "denied");
+
+    await as(USER);
+    await db.query(`insert into ai_prompts (workspace_id, prompt_key, instructions) values ($1,'LISTING','Write in a warm, cozy voice for US renters.')`, [WS]);
+    const shortPrompt = await db.query(`update ai_prompts set instructions = 'short' where workspace_id = $1`, [WS]).then(() => "ok", () => "denied");
+    await as(MEMBER);
+    const memberReadsPrompt = await db.query<{ instructions: string }>(`select instructions from ai_prompts`);
+    await db.exec(`reset role`);
+    await db.exec(`select set_config('test.uid', '', false)`);
+
+    expect(memberSees.rows[0].n).toBeGreaterThan(0); // fiyat listesini görür
+    expect(memberInsertResult).toBe("denied");
+    expect(memberManual).toBe("denied");
+    expect(memberPrompt).toBe("denied");
+    expect(pricerUpdate.affectedRows).toBe(1);
+    expect(pricerPrompt).toBe("denied");
+    expect(memberDelete.affectedRows ?? 0).toBe(0);
+    expect(memberOverwrite).toBe("denied");
+    expect(shortPrompt).toBe("denied");
+    expect(memberReadsPrompt.rows.map((r) => r.instructions)).toEqual(["Write in a warm, cozy voice for US renters."]);
+    const order = await db.query<{ amount_due: string; price_manual: boolean; status: string }>(`select amount_due, price_manual, status from client_orders where id = $1`, [o]);
+    expect(order.rows[0]).toMatchObject({ price_manual: true, status: "IN_PRODUCTION" });
+    expect(Number(order.rows[0].amount_due)).toBe(7);
+    const rule = await db.query<{ unit_price: string }>(`select unit_price from client_price_rules where label = 'Pricer rule'`);
+    expect(Number(rule.rows[0].unit_price)).toBe(12);
+  });
 });

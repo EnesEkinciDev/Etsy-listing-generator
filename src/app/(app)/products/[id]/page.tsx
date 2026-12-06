@@ -15,6 +15,7 @@ import { FigureIdentityTab, FigureListingTab, FigurePricingTab, FigureReadinessC
 import { getActiveShop } from "@/lib/data/shops";
 import { isFigureType, productTypesFor } from "@/lib/domain/shops";
 import { figureReadiness } from "@/lib/services/figures";
+import { getTextProviderStatuses } from "@/lib/ai/text";
 
 /** 3D figür ürünleri: desen/mockup/baskı QC yerine figür bilgisi, boy × bitiş maliyeti ve ilan taslağı. */
 const FIGURE_TABS = [
@@ -351,7 +352,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
       {fig && tab === "figure" && <FigureIdentityTab productId={id} data={fig} />}
       {fig && tab === "variants" && <FigureVariantsTab productId={id} data={fig} />}
       {fig && tab === "pricing" && <FigurePricingTab data={fig} />}
-      {fig && tab === "listing" && <FigureListingTab data={fig} />}
+      {fig && tab === "listing" && <FigureListingTab productId={id} data={fig} providers={(await getTextProviderStatuses()).filter((p) => p.configured)} />}
 
       {!figure && tab === "variants" && (
         <Card>

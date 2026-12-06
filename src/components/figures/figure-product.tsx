@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { deleteFigureVariantAction, saveFigureSpecAction, saveFigureVariantAction } from "@/app/actions/figures";
+import { clearFigureListingAiAction, deleteFigureVariantAction, generateFigureListingWithAiAction, saveFigureSpecAction, saveFigureVariantAction } from "@/app/actions/figures";
+import type { TextProviderStatus } from "@/lib/ai/text";
 import { CopyButton } from "@/components/design/copy-button";
 import { ActionForm } from "@/components/settings-forms";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Notice, Select } from "@/components/ui";
@@ -315,7 +316,7 @@ export function FigurePricingTab({ data }: { data: Data }) {
 
 // ───────────────────────────── İlan taslağı ─────────────────────────────
 
-export function FigureListingTab({ data }: { data: Data }) {
+export function FigureListingTab({ productId, data, providers }: { productId: string; data: Data; providers: TextProviderStatus[] }) {
   const l = data.listing;
   if (!l)
     return (
@@ -323,12 +324,56 @@ export function FigureListingTab({ data }: { data: Data }) {
         <EmptyState title="Önce figür kimliğini kaydedin">İlan taslağı karakter adı, bitişler, boylar ve tasarım kaynağından üretilir.</EmptyState>
       </Card>
     );
+  const ai = data.ai;
   return (
     <div className="space-y-4">
-      <Notice tone="teal" title="Şablon tabanlı taslak (yayın yapılmaz)">
-        Metin yalnızca kayıtlı verilerden üretilir ve doğrulanmamış iddia eklemez. Etsy&apos;ye kopyalayıp düzenleyebilirsiniz; Etsy API bağlanana kadar sistem
-        ilan yayımlamaz. Claude API anahtarı girildiğinde aynı veriden daha zengin metin üretimi eklenecek.
-      </Notice>
+      <Card>
+        <CardHeader
+          title={ai ? "AI ile oluşturulan ilan" : "Şablon tabanlı taslak"}
+          description={
+            ai
+              ? `${ai.provider} / ${ai.model} · ${new Date(ai.updatedAt).toLocaleString("tr-TR")}. Figür bilgisi veya varyasyonlar değiştiyse yeniden oluşturun.`
+              : "Metin yalnızca kayıtlı verilerden üretilir ve doğrulanmamış iddia eklemez."
+          }
+          action={
+            <div className="flex flex-wrap items-center gap-3">
+              {providers.length > 0 && (
+                <ActionForm action={generateFigureListingWithAiAction.bind(null, productId)} submitLabel={ai ? "AI ile yeniden oluştur" : "AI ile oluştur"} className="flex items-center gap-3" resetOnSuccess={false}>
+                  {null}
+                </ActionForm>
+              )}
+              {ai && (
+                <form action={clearFigureListingAiAction.bind(null, productId)}>
+                  <Button variant="ghost" className="text-xs">
+                    Şablona dön
+                  </Button>
+                </form>
+              )}
+            </div>
+          }
+        />
+        <div className="px-5 py-3 text-xs text-muted" data-testid="figure-ai-providers">
+          {providers.length === 0 ? (
+            <>
+              AI metin sağlayıcısı bağlı değil. <Link href="/settings/integrations" className="text-teal hover:underline">Ayarlar → Entegrasyonlar</Link>&apos;dan ücretsiz Google Gemini
+              anahtarı eklendiğinde “AI ile oluştur” açılır.
+            </>
+          ) : (
+            <>
+              AI sırası: {providers.map((p) => `${p.label} (${p.model})`).join(" → ")}. AI başlığı, 13 etiketi ve açıklamanın giriş paragrafını yazar; ürün detayları,
+              boylar, malzemeler ve bakım bölümleri kayıtlı veriden gelir. Talimatı mağaza sahibi Yönetim → AI promptları sayfasından düzenler. Etsy API bağlanana kadar
+              sistem ilan yayımlamaz; metni kopyalayıp Etsy&apos;ye yapıştırın.
+            </>
+          )}
+        </div>
+        {ai && ai.notes.length > 0 && (
+          <ul className="list-disc border-t border-line py-3 pl-10 pr-5 text-xs text-muted">
+            {ai.notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        )}
+      </Card>
       {l.problems.length > 0 && (
         <Notice title="Kontrol edilecekler">
           <ul className="list-disc pl-5">

@@ -7,6 +7,11 @@ import { getActiveShop } from "@/lib/data/shops";
 import { FIGURE_FINISHES, PRINT_MATERIALS, figureSettingsOf } from "@/lib/domain/figures";
 import { isFigureType } from "@/lib/domain/shops";
 import { checkbox, firstIssue, formObject, optDate, optNumber, optText, zodFieldErrors } from "@/lib/forms";
+import { extractJsonObject } from "@/lib/ai/providers";
+import { generateText } from "@/lib/ai/text";
+import { buildFigureListingPrompt, parseFigureAiListing, type FigureAiResult } from "@/lib/domain/figure-listing-ai";
+import { getListingInstructions } from "@/lib/services/ai-prompts";
+import { figureReadiness } from "@/lib/services/figures";
 import type { ActionState } from "./products";
 
 async function requireFigureShop(): Promise<string | null> {
@@ -169,5 +174,67 @@ export async function deleteFigureVariantAction(productId: string, variantId: st
   if (!v || v.productId !== productId) return;
   await ctx.repo.remove("figureVariants", variantId);
   await audit("figure.variant.delete", "product", productId, { variantId });
+  revalidatePath(`/products/${productId}`);
+}
+
+// ───────────────────────────── AI ile ilan ─────────────────────────────
+
+/**
+ * Figür ilanını AI ile oluşturur (başlık, 13 etiket, açıklama girişi). Talimat
+ * Yönetim → AI promptları'ndan gelir; kilitli kurallar (fiziksel ürün, marka,
+ * doğrulanmamış iddia) her zaman eklenir. Sağlayıcılara yalnızca ürün bilgisi gider.
+ */
+export async function generateFigureListingWithAiAction(productId: string): Promise<ActionState> {
+  await requireAnyModule("products", "listings");
+  if (!z.string().min(1).max(100).safeParse(productId).success) return { error: "Geçersiz ürün." };
+  const shopErr = await requireFigureShop();
+  if (shopErr) return { error: shopErr };
+  const r = await requireFigureProduct(productId);
+  if (r.error !== null) return { error: r.error };
+  const { repo, product } = r;
+  const data = await figureReadiness(repo, product);
+  if (!data.listingContext || !data.templateListing) return { error: "Önce Figür bilgisi sekmesinde karakter adını kaydedin." };
+  const ctx = data.listingContext;
+  const draft = data.templateListing;
+  const instructions = await getListingInstructions(repo, "FIGURE_3D");
+  const prompt = buildFigureListingPrompt(ctx, draft, instructions);
+  let parsed: FigureAiResult | null = null;
+  const result = await generateText({ ...prompt, maxTokens: 4000, json: true }, (text) => {
+    try {
+      parsed = parseFigureAiListing(extractJsonObject(text), ctx, draft);
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    }
+  });
+  if (!result.ok) {
+    if ("noProvider" in result) return { error: "AI metin sağlayıcısı anahtarı girilmedi. Ayarlar → Entegrasyonlar'dan Google Gemini (ücretsiz) veya başka bir sağlayıcı ekleyin." };
+    await audit("figure.listing_ai_failed", "product", productId, { attempts: result.attempts.map((a) => ({ provider: a.provider, model: a.model, error: a.error })) });
+    return { error: "Hiçbir AI sağlayıcısı yanıt veremedi.", details: result.attempts.map((a) => `${a.provider} (${a.model}): ${a.error}`) };
+  }
+  const ai = parsed! as FigureAiResult;
+  const skipped = result.attempts.filter((a) => !a.ok).map((a) => `Atlanan sağlayıcı: ${a.provider}: ${a.error}`);
+  const row = { productId, title: ai.title, tags: ai.tags, intro: ai.intro, provider: result.provider, model: result.model.slice(0, 120), notes: [...ai.notes, ...skipped] };
+  try {
+    if (data.ai) await repo.update("figureListingAi", data.ai.id, row);
+    else await repo.insert("figureListingAi", [row]);
+  } catch (e) {
+    const msg = (e as Error).message;
+    return { error: /figure_listing_ai|does not exist|schema cache/.test(msg) ? "AI ilanı kaydedilemedi: veritabanı güncellemesi (20261212000001) henüz uygulanmamış." : `Kaydedilemedi: ${msg}` };
+  }
+  await audit("figure.listing_ai", "product", productId, { provider: result.provider, model: result.model, notes: ai.notes.length, skipped: skipped.length });
+  revalidatePath(`/products/${productId}`);
+  return { ok: `İlan ${result.provider} ile oluşturuldu. Başlık, etiketler ve giriş paragrafı AI; diğer bölümler kayıtlı veriden.` };
+}
+
+/** AI ilanını kaldırır; şablon taslağına döner. */
+export async function clearFigureListingAiAction(productId: string): Promise<void> {
+  await requireAnyModule("products", "listings");
+  const r = await requireFigureProduct(productId);
+  if (r.error !== null) return;
+  const [row] = await r.repo.list("figureListingAi", { where: { productId }, limit: 1 }).catch(() => []);
+  if (!row) return;
+  await r.repo.remove("figureListingAi", row.id);
+  await audit("figure.listing_ai_clear", "product", productId);
   revalidatePath(`/products/${productId}`);
 }

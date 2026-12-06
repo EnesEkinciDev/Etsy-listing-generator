@@ -1,5 +1,6 @@
 import { inviteMemberAction, removeMemberAction, updateMemberAction } from "@/app/actions/team";
-import { ModuleCheckboxes } from "@/components/clients/module-checkboxes";
+import { ModuleCheckboxes, PermissionCheckboxes } from "@/components/clients/module-checkboxes";
+import { AdminTabs } from "@/components/admin/admin-tabs";
 import { ActionForm } from "@/components/settings-forms";
 import { Badge, Button, Card, CardHeader, Field, Input, Notice, PageHeader, Select } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/access";
@@ -7,7 +8,7 @@ import { inviteAvailable } from "@/lib/auth/invite";
 import { requireUser } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
 import { getActiveShop, listShops } from "@/lib/data/shops";
-import { allowedModules, isModuleKey, MODULES, ROLE_LABELS, ROLES, type ModuleKey, type Role } from "@/lib/domain/access";
+import { allowedModules, hasPermission, isModuleKey, isPermissionKey, MODULES, PERMISSIONS, ROLE_LABELS, ROLES, type ModuleKey, type PermissionKey, type Role } from "@/lib/domain/access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Yönetim" };
@@ -17,23 +18,25 @@ interface MemberRow {
   email: string;
   role: Role;
   modules: ModuleKey[] | null;
+  permissions: PermissionKey[];
   createdAt: string;
 }
 
 async function listMembers(workspaceId: string): Promise<MemberRow[] | { error: string }> {
   const sb = await createSupabaseServerClient();
-  const { data, error } = await sb
-    .from("workspace_members")
-    .select("user_id, role, modules, created_at, users(display_name)")
-    .eq("workspace_id", workspaceId)
-    .order("created_at");
+  const q = (cols: string) => sb.from("workspace_members").select(`user_id, role, modules, created_at, users(display_name)${cols}`).eq("workspace_id", workspaceId).order("created_at");
+  let { data, error } = await q(", permissions");
+  // Yetki migration'ı (20261212000001) henüz uygulanmadıysa özel yetkiler boş görünür.
+  if (error && /permissions/.test(error.message)) ({ data, error } = await q(""));
   if (error) return { error: error.message };
-  return (data ?? []).map((r) => ({
-    userId: r.user_id as string,
-    email: ((r.users as { display_name?: string | null } | null)?.display_name ?? r.user_id) as string,
-    role: r.role as Role,
+  type Row = { user_id: string; role: Role; modules: unknown; permissions?: unknown; created_at: string; users: { display_name?: string | null } | null };
+  return ((data ?? []) as unknown as Row[]).map((r) => ({
+    userId: r.user_id,
+    email: r.users?.display_name ?? r.user_id,
+    role: r.role,
     modules: Array.isArray(r.modules) ? (r.modules as string[]).filter(isModuleKey) : null,
-    createdAt: r.created_at as string,
+    permissions: Array.isArray(r.permissions) ? (r.permissions as string[]).filter(isPermissionKey) : [],
+    createdAt: r.created_at,
   }));
 }
 
@@ -50,6 +53,7 @@ export default async function AdminPage() {
         title="Yönetim"
         description={`Ekip üyeleri ve modül yetkileri — ${shop.name}. Her mağazanın üyeleri ayrıdır; bir kişiyi birden fazla mağazaya aynı davetle ekleyebilirsiniz.`}
       />
+      <AdminTabs active="team" />
       {local && (
         <Notice tone="amber" title="Yerel mod">
           Yerel (JSON) modda tek yönetici vardır. Ekip daveti ve yetkiler Supabase (canlı) ortamında çalışır.
@@ -64,7 +68,7 @@ export default async function AdminPage() {
       <Notice tone="teal" title="Yetkiler nasıl çalışır?">
         <b>Rol</b> veritabanı düzeyinde yazma iznini belirler (İzleyici hiçbir şeyi değiştiremez). <b>Modüller</b> menüde ve adres çubuğunda hangi
         bölümlerin açılacağını belirler; yetkisiz bir sayfa “Erişim yok” ekranına yönlenir. Müşteri verisi ayrıca veritabanında da
-        “Müşteriler” modülüne bağlıdır. Müşterilerin kendisi ekip üyesi değildir; onlara <b>Müşteriler</b> sayfasından portal girişi verilir.
+        “Müşteriler” modülüne bağlıdır. <b>Özel yetkiler</b> (ör. Fiyat yönetimi) modüllerden ayrıdır ve yalnızca açıkça işaretlenen Düzenleyicilere verilir. Müşterilerin kendisi ekip üyesi değildir; onlara <b>Müşteriler</b> sayfasından portal girişi verilir.
       </Notice>
 
       {"error" in members ? (
@@ -89,6 +93,11 @@ export default async function AdminPage() {
                             .map((k) => MODULES.find((x) => x.key === k)!.label)
                             .join(", ")}
                     </span>
+                    {PERMISSIONS.filter((p) => hasPermission(m, p.key)).map((p) => (
+                      <Badge key={p.key} tone="teal">
+                        {p.label}
+                      </Badge>
+                    ))}
                   </summary>
                   <div className="mt-3">
                     <ActionForm action={updateMemberAction.bind(null, m.userId)} submitLabel="Yetkileri kaydet" resetOnSuccess={false}>
@@ -102,6 +111,7 @@ export default async function AdminPage() {
                         </Select>
                       </Field>
                       <ModuleCheckboxes selected={m.modules} idPrefix={`mod-${m.userId}`} />
+                      <PermissionCheckboxes selected={m.permissions} idPrefix={`perm-${m.userId}`} />
                     </ActionForm>
                     {m.userId !== me.id && (
                       <form action={removeMemberAction.bind(null, m.userId)} className="mt-3">
@@ -150,6 +160,7 @@ export default async function AdminPage() {
                 </div>
               </fieldset>
               <ModuleCheckboxes selected={["dashboard", "products", "listings"]} idPrefix="invite" />
+              <PermissionCheckboxes selected={[]} idPrefix="invite-perm" />
             </ActionForm>
           </div>
         </Card>

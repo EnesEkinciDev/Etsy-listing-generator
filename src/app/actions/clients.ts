@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireAdmin, requireModule } from "@/lib/auth/access";
+import { permissionError, requireAdmin, requireModule } from "@/lib/auth/access";
 import { inviteOrFindUser } from "@/lib/auth/invite";
 import { backendMode } from "@/lib/config/env";
 import { audit, getRepository } from "@/lib/data";
@@ -140,13 +140,21 @@ export async function updateClientOrderAction(orderId: string, _: ActionState, f
   const current = await repo.get("clientOrders", orderId);
   if (!current) return { error: "Sipariş bulunamadı." };
   const { manualAmount, ...rest } = p.data;
+  // Elle tutar alanı yalnızca “Fiyat yönetimi” yetkisi olanlara gösterilir. Alan formda yoksa fiyata dokunulmaz.
+  const fieldSent = fd.has("manualAmount");
+  const manualChange = fieldSent && (manualAmount !== null ? !current.priceManual || current.amountDue !== manualAmount : current.priceManual);
+  if (manualChange) {
+    const denied = await permissionError("price-management");
+    if (denied) return { error: denied };
+  }
   let pricing;
-  if (manualAmount !== null) pricing = { priceManual: true, amountDue: manualAmount, unitPrice: null, priceRuleId: null };
-  else if (current.priceManual) {
+  if (!manualChange) pricing = {};
+  else if (manualAmount !== null) pricing = { priceManual: true, amountDue: manualAmount, unitPrice: null, priceRuleId: null };
+  else {
     // Elle tutar kaldırıldı: fiyat listesine dön.
     const rules = await repo.list("clientPriceRules", { limit: 10_000 });
     pricing = { priceManual: false, ...priceOrder(rules, current.clientId, current) };
-  } else pricing = {};
+  }
   let order;
   try {
     order = await repo.update("clientOrders", orderId, { ...rest, ...pricing });
@@ -225,6 +233,8 @@ const ruleSchema = z
 /** Ekip: fiyat kuralı ekler. clientId null = tüm müşteriler için varsayılan. */
 export async function savePriceRuleAction(clientId: string | null, _: ActionState, fd: FormData): Promise<ActionState> {
   await requireModule("clients");
+  const denied = await permissionError("price-management");
+  if (denied) return { error: denied };
   const p = ruleSchema.safeParse(formObject(fd));
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
   const repo = await getRepository();
@@ -237,6 +247,8 @@ export async function savePriceRuleAction(clientId: string | null, _: ActionStat
 
 export async function updatePriceRuleAction(ruleId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   await requireModule("clients");
+  const denied = await permissionError("price-management");
+  if (denied) return { error: denied };
   const p = ruleSchema.safeParse(formObject(fd));
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
   const active = fd.get("active") === "on";
@@ -253,6 +265,7 @@ export async function updatePriceRuleAction(ruleId: string, _: ActionState, fd: 
 
 export async function deletePriceRuleAction(ruleId: string): Promise<void> {
   await requireModule("clients");
+  if (await permissionError("price-management")) return;
   const repo = await getRepository();
   const rule = await repo.get("clientPriceRules", ruleId);
   if (!rule) return;

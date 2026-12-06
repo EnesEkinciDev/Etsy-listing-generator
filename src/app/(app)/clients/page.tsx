@@ -3,7 +3,8 @@ import { createClientAction } from "@/app/actions/clients";
 import { PriceRulesCard } from "@/components/clients/price-rules";
 import { ActionForm } from "@/components/settings-forms";
 import { Badge, Card, CardHeader, EmptyState, Field, Input, LinkButton, PageHeader, Textarea } from "@/components/ui";
-import { requireModule } from "@/lib/auth/access";
+import { getMemberAccess, requireModule } from "@/lib/auth/access";
+import { hasPermission } from "@/lib/domain/access";
 import { getRepository } from "@/lib/data";
 import { formatMoney, statusCounts } from "@/lib/domain/client-orders";
 import { dueSummary } from "@/lib/domain/client-pricing";
@@ -12,6 +13,7 @@ export const metadata = { title: "Müşteriler" };
 
 export default async function ClientsPage() {
   await requireModule("clients");
+  const access = await getMemberAccess();
   const repo = await getRepository();
   const [clients, orders, rules] = await Promise.all([
     repo.list("figureClients"),
@@ -77,6 +79,7 @@ export default async function ClientsPage() {
       <PriceRulesCard
         clientId={null}
         rules={rules}
+        canEdit={hasPermission(access, "price-management")}
         title="Varsayılan fiyat listesi"
         description="Tüm müşterilere uygulanır. Bir müşteriye farklı fiyat vermek için müşteri sayfasından özel fiyat ekleyin; özel fiyat varsayılanın önüne geçer."
       />

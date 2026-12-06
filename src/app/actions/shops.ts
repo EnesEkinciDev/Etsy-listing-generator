@@ -20,7 +20,9 @@ export async function switchShopAction(formData: FormData) {
   await audit("shop.switch", "shop", target.id, { to: target.name });
   (await cookies()).set(SHOP_COOKIE, target.id, COOKIE_OPTS);
   revalidatePath("/", "layout");
-  redirect("/");
+  // Yalnızca Yönetim içindeki sabit adreslere geri dönülebilir (açık yönlendirme yok).
+  const back = formData.get("returnTo");
+  redirect(back === "/admin/prompts" || back === "/admin" ? back : "/");
 }
 
 const newShopSchema = z.object({

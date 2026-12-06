@@ -33,16 +33,40 @@ function RuleFields({ rule, k }: { rule?: ClientPriceRule; k: string }) {
  * Fiyat listesi kartı. clientId null → tüm müşteriler için varsayılan fiyatlar;
  * dolu → yalnızca o müşteriye özel fiyatlar (varsayılanın önüne geçer).
  */
-export function PriceRulesCard({ clientId, rules, title, description }: { clientId: string | null; rules: ClientPriceRule[]; title: string; description: string }) {
+export function PriceRulesCard({
+  clientId,
+  rules,
+  title,
+  description,
+  canEdit,
+}: {
+  clientId: string | null;
+  rules: ClientPriceRule[];
+  title: string;
+  description: string;
+  /** “Fiyat yönetimi” yetkisi: yoksa liste salt okunur gösterilir. */
+  canEdit: boolean;
+}) {
   const k = clientId ?? "default";
   return (
     <Card data-testid={`price-rules-${k}`}>
-      <CardHeader title={title} description={description} />
+      <CardHeader title={title} description={description} action={canEdit ? undefined : <Badge>Salt okunur</Badge>} />
       {rules.length === 0 ? (
         <p className="px-5 py-4 text-sm text-muted">Henüz fiyat yok. Fiyatı olmayan siparişler “fiyat bekleniyor” olarak görünür.</p>
       ) : (
         <div className="divide-y divide-line">
-          {rules.map((r) => (
+          {rules.map((r) =>
+            !canEdit ? (
+              <div key={r.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm" data-rule={r.label}>
+                <span className="font-medium">{r.label}</span>
+                <span className="tabular-nums">{formatMoney(r.unitPrice, r.currency)}</span>
+                <span className="text-xs text-muted">
+                  {r.sku ? `SKU = ${r.sku}` : `ad içinde “${r.keyword}”`}
+                  {r.variationKeyword ? ` · varyasyon “${r.variationKeyword}”` : ""}
+                </span>
+                {!r.active && <Badge>Pasif</Badge>}
+              </div>
+            ) : (
             <details key={r.id} className="px-5 py-3" data-rule={r.label}>
               <summary className="flex cursor-pointer flex-wrap items-center gap-3 text-sm">
                 <span className="font-medium">{r.label}</span>
@@ -67,15 +91,22 @@ export function PriceRulesCard({ clientId, rules, title, description }: { client
                 </form>
               </div>
             </details>
-          ))}
+            ),
+          )}
         </div>
       )}
-      <div className="border-t border-line p-5">
-        <p className="mb-3 text-sm font-medium">Fiyat ekle</p>
-        <ActionForm action={savePriceRuleAction.bind(null, clientId)} submitLabel="Fiyatı ekle" className="grid gap-3 md:grid-cols-3">
-          <RuleFields k={`new-${k}`} />
-        </ActionForm>
-      </div>
+      {canEdit ? (
+        <div className="border-t border-line p-5">
+          <p className="mb-3 text-sm font-medium">Fiyat ekle</p>
+          <ActionForm action={savePriceRuleAction.bind(null, clientId)} submitLabel="Fiyatı ekle" className="grid gap-3 md:grid-cols-3">
+            <RuleFields k={`new-${k}`} />
+          </ActionForm>
+        </div>
+      ) : (
+        <p className="border-t border-line px-5 py-3 text-xs text-muted">
+          Fiyatları yalnızca “Fiyat yönetimi” yetkisi olan kişiler değiştirebilir. Siz listeyi görüp siparişlere uygulayabilirsiniz.
+        </p>
+      )}
     </Card>
   );
 }
