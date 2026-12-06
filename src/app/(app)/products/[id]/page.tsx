@@ -159,7 +159,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
         <Card>
           <CardHeader title="Bağlı ürün fırsatları" description="Skor ve kanıtlar fırsat kaydında tutulur." />
           {opportunities.length === 0 ? (
-            <EmptyState title="Bu ürün bir fırsattan oluşturulmadı" action={<Link className="text-sm text-teal underline" href="/opportunities">Fırsatlar</Link>} />
+            <EmptyState title="Bu ürün bir fırsattan oluşturulmadı" action={<Link className="text-sm text-teal underline" href="/opportunities">Ürün fikirleri</Link>} />
           ) : (
             <ul className="divide-y divide-line text-sm">
               {opportunities.map((o) => (
@@ -179,8 +179,8 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
         <Card>
           <CardHeader
             title="Baskı kalite kontrolü"
-            description="Kontroller Design Studio'da çalıştırılır; geçmiş burada listelenir."
-            action={<Link className="text-sm text-teal underline" href={`/design-studio/${id}`}>Design Studio&apos;da aç</Link>}
+            description="Kontroller Tasarım stüdyosu'da çalıştırılır; geçmiş burada listelenir."
+            action={<Link className="text-sm text-teal underline" href={`/design-studio/${id}`}>Tasarım stüdyosu&apos;da aç</Link>}
           />
           {qcResults.length === 0 ? (
             <EmptyState title="QC kaydı yok" />
@@ -207,10 +207,10 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
         <Card>
           <CardHeader
             title="Mockup'lar"
-            description="Orijinal desenin oda görseline deterministik yerleştirilmesi. Üretim, görsel kontrol ve export Mockup Studio'dadır."
+            description="Orijinal desenin oda görseline deterministik yerleştirilmesi. Üretim, görsel kontrol ve export Mockup stüdyosu'dadır."
             action={
               <Link href={`/mockup-studio/${id}`} className="text-sm text-teal hover:underline">
-                Mockup Studio&apos;da aç →
+                Mockup stüdyosu&apos;da aç →
               </Link>
             }
           />
@@ -326,7 +326,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
                               ))}
                             </>
                           ) : (
-                            <span className="text-muted">Mural: Design Studio QC (brief ölçüsü)</span>
+                            <span className="text-muted">Mural: Tasarım stüdyosu QC (brief ölçüsü)</span>
                           )}
                         </td>
                         <td className="px-4 py-2 font-mono text-xs" title={a.sha256}>
@@ -339,10 +339,10 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
               </table>
             )}
           </Card>
-          <Notice tone="teal" title="Brief, prompt ve baskı kalite kontrolü Design Studio'da">
+          <Notice tone="teal" title="Brief, prompt ve baskı kalite kontrolü Tasarım stüdyosu'da">
             Seam analizi, 2×2/3×3 tekrar önizlemesi, DPI, oran ve renk profili kontrolleri için{" "}
             <Link className="underline" href={`/design-studio/${id}`}>
-              Design Studio
+              Tasarım stüdyosu
             </Link>
             &apos;yu kullanın. Buradaki 150 DPI sütunu matematiksel bir örnektir; gerçek gereksinim Printseekers tarafından doğrulanmalıdır.
           </Notice>

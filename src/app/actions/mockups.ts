@@ -1,7 +1,7 @@
 "use server";
 import { requireAnyModule } from "@/lib/auth/access";
 /**
- * Mockup Studio Server Action'ları (Faz 4, spec §15–17).
+ * Mockup stüdyosu Server Action'ları (Faz 4, spec §15–17).
  * - Oda şablonu: boş oda görseli + duvar geometrisi + maskeler.
  * - Render: orijinal desen dosyası DEĞİŞTİRİLMEDEN örneklenir; çıktı kaynak
  *   SHA-256 ve şablon anlık görüntüsüyle birlikte kaydedilir.

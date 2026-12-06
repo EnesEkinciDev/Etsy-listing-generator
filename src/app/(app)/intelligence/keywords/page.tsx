@@ -19,8 +19,8 @@ export default async function KeywordsPage() {
   return (
     <div className="max-w-7xl">
       <PageHeader
-        title="İstihbarat"
-        description="Keyword Intelligence: her metrik sağlayıcısıyla birlikte saklanır. eRank hacmi ile Alura hacmi aynı sayı kabul edilmez ve toplanmaz."
+        title="Pazar araştırması"
+        description="Anahtar kelimeler ve arama hacimleri. Her sayı kaynağıyla saklanır; eRank ve Alura gibi farklı araçların sayıları toplanmaz."
       />
       <IntelligenceNav active="/intelligence/keywords" />
 

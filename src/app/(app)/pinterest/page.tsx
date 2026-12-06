@@ -41,8 +41,8 @@ export default async function PinterestPage() {
   return (
     <div className="max-w-7xl">
       <PageHeader
-        title="Pinterest Marketing Studio"
-        description="Her ürün için içerik paketi (başlık, açıklama, anahtar ifadeler, pano, alt text, UTM'li hedef bağlantı), onay, zamanlama ve performans takibi. Görseller onaylı mockup'lardır; desen değiştirilmez."
+        title="Pinterest"
+        description="Bir ürün seçip pin metnini (başlık, açıklama, pano, alt text, takip bağlantısı) hazırlayın, onaylayın ve zamanlayın; yayından sonra sonuçlarını girin. Görsel olarak onaylı mockup'lar kullanılır."
       />
       <div className="mb-6">
         <IntegrationStatus keys={["pinterest", "make"]}>

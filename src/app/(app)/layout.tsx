@@ -7,6 +7,7 @@ import { hiddenNavFor } from "@/lib/domain/shops";
 import { getMemberAccess } from "@/lib/auth/access";
 import { isPathAllowed } from "@/lib/domain/access";
 import { NAV } from "@/components/shell/nav";
+import { PageGuide } from "@/components/shell/page-guide";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
@@ -24,7 +25,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         hiddenNav={hidden}
         switchShop={switchShopAction}
       />
-      <main className="min-w-0 flex-1 px-8 py-8">{children}</main>
+      <main className="min-w-0 flex-1 px-8 py-8">
+        <PageGuide businessType={active.businessType} hidden={hidden} />
+        {children}
+      </main>
     </div>
   );
 }

@@ -80,7 +80,7 @@ export default async function OpportunityPage({ params }: PageProps<"/opportunit
         }
         action={
           <Link href="/opportunities" className="text-sm text-teal hover:underline">
-            ← Fırsatlar
+            ← Ürün fikirleri
           </Link>
         }
       />
@@ -124,7 +124,7 @@ export default async function OpportunityPage({ params }: PageProps<"/opportunit
                 Ürün: <span className="font-mono">{product.sku}</span> {product.name}
               </p>
               <div className="flex gap-2">
-                <LinkButton href={`/design-studio/${product.id}`}>Design Studio</LinkButton>
+                <LinkButton href={`/design-studio/${product.id}`}>Tasarım stüdyosu</LinkButton>
                 <LinkButton variant="secondary" href={`/products/${product.id}`}>
                   Ürün kartı
                 </LinkButton>

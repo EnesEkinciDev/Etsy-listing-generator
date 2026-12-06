@@ -1,7 +1,7 @@
 "use server";
 import { requireAnyModule } from "@/lib/auth/access";
 /**
- * Design Studio + Print QC Server Action'ları (Faz 3).
+ * Tasarım stüdyosu + Print QC Server Action'ları (Faz 3).
  * - Product Brief her Design Version için ayrı saklanır.
  * - Prompt motoru kural tabanlıdır; görsel üretim sağlayıcısı bağlı değilse
  *   sistem görsel üretmiş gibi davranmaz.
@@ -264,7 +264,7 @@ export async function approveForPrintAction(productId: string, artworkId: string
   for (const r of run) if (r.passed === false && r.severity === "SEVERE") reasons.push(`${r.checkName} başarısız.`);
   const dpi = run.find((r) => r.checkName === "EFFECTIVE_DPI");
   if (run.length && !dpi) reasons.push("Fiziksel ölçü yok; etkin DPI doğrulanamadı.");
-  if (dpi && !dpi.details.minimumDpiVerified) reasons.push("Minimum DPI Printseekers tarafından doğrulanmadı (Üretim kataloğunda VERIFIED satır yok).");
+  if (dpi && !dpi.details.minimumDpiVerified) reasons.push("Minimum DPI Printseekers tarafından doğrulanmadı (Baskı kataloğunda VERIFIED satır yok).");
   const aspect = run.find((r) => r.checkName === "ASPECT_RATIO");
   if (aspect && !aspect.details.targetVerified && aspect.details.targetSource === "marka çalışma hedefi (ürüne özel ölçü yok)")
     reasons.push("Ürüne özel tekrar ölçüsü yok ve çalışma hedefi doğrulanmadı.");

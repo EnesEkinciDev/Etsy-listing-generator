@@ -1,5 +1,5 @@
 /**
- * Mockup Studio form/JSON doğrulamaları.
+ * Mockup stüdyosu form/JSON doğrulamaları.
  */
 import { z } from "zod";
 import { isConvexQuad, type Pt, type Quad } from "@/lib/domain/mockup";

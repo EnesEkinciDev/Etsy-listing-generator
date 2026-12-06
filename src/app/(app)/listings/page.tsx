@@ -7,7 +7,7 @@ import { LISTING_VERSION_STATUS_LABELS, type ListingVersion } from "@/lib/domain
 import { isFigureType } from "@/lib/domain/shops";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
 
-export const metadata = { title: "İlanlar" };
+export const metadata = { title: "Etsy ilanları" };
 
 export default async function ListingsPage() {
   const repo = await getRepository();
@@ -21,8 +21,8 @@ export default async function ListingsPage() {
   return (
     <div className="max-w-7xl">
       <PageHeader
-        title="Listing & SEO Studio"
-        description="Her ürün için başlık, 13 tag, açıklama, alt text, attribute ve galeri planı. Yalnızca doğrulanmış malzeme, ölçü ve iddialar müşteri metnine girer; her sürüm doğrulama raporu taşır."
+        title="Etsy ilanları"
+        description="Her ürün için Etsy başlığı, 13 tag, açıklama, alt text ve görsel sırası. Müşteri metnine yalnızca doğrulanmış bilgiler girer; onayladığınız sürümü Etsy'ye aktarırsınız."
       />
       <div className="mb-6">
         <IntegrationStatus keys={["etsy", "anthropic"]}>

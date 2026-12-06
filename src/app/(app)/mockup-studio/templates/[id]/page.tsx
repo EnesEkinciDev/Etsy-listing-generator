@@ -30,7 +30,7 @@ export default async function TemplatePage({ params }: PageProps<"/mockup-studio
         }
         action={
           <Link href="/mockup-studio" className="text-sm text-teal hover:underline">
-            ← Mockup Studio
+            ← Mockup stüdyosu
           </Link>
         }
       />
