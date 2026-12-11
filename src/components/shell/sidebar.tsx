@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BrandMark } from "@/components/brand/brand-mark";
 import { cn } from "@/lib/cn";
 import { activeNavHref, NAV_GROUPS } from "./nav";
 
@@ -40,8 +41,7 @@ export function Sidebar({
   return (
     <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-charcoal text-ivory">
       <div className="px-5 pb-4 pt-6">
-        <p className="font-serif text-2xl leading-tight">Vesper Fern</p>
-        <p className="text-[11px] uppercase tracking-[0.2em] text-gold">Studio OS</p>
+        <BrandMark size="md" />
       </div>
       <form action={switchShop} className="mx-3 mb-4 rounded-md bg-charcoal-2 px-2 py-2" data-testid="shop-switcher">
         <label htmlFor="shopId" className="block px-1 text-[10px] uppercase tracking-[0.15em] text-[#8d867a]">

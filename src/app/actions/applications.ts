@@ -69,7 +69,7 @@ export async function submitApplicationAction(_: ActionState, fd: FormData): Pro
     return { ok: "sent" };
   }
 
-  // Yerel mod: Studio OS kullanıcı başvurusu varsayılan (ilk) mağazada tutulur.
+  // Yerel mod: Mağaza sahibi başvurusu varsayılan (ilk) mağazada tutulur.
   const repo = await localRepositoryForPublicApplication(a.kind === "STUDIO_USER" ? "WALLPAPER_POD" : a.businessType);
   if (!repo) return { error: applicationErrorMessage("BASVURU_MAGAZA_YOK") };
   const pending = await repo.list("clientApplications", { where: { status: "PENDING" }, limit: 10_000 });
@@ -114,10 +114,10 @@ function backWith(kind: "ok" | "hata", message: string): never {
 
 const uuidOrNull = (id: string) => (/^[0-9a-f-]{36}$/i.test(id) ? id : null);
 
-/** Karar verme yetkisi: üretim müşterisi → etkin mağazanın sahibi; Studio OS kullanıcısı → platform yöneticisi. */
+/** Karar verme yetkisi: üretim müşterisi → etkin mağazanın sahibi; mağaza sahibi → platform yöneticisi. */
 async function requireDecider(app: { kind: string }) {
   const access = await requireAdmin();
-  if (app.kind === "STUDIO_USER" && !(await isPlatformAdmin())) return { access, error: "Studio OS kullanıcı başvurularını yalnızca platform yöneticisi onaylar." };
+  if (app.kind === "STUDIO_USER" && !(await isPlatformAdmin())) return { access, error: "Mağaza sahibi başvurularını yalnızca platform yöneticisi onaylar." };
   return { access, error: null };
 }
 
@@ -133,7 +133,7 @@ export async function approveApplicationAction(id: string, _: ActionState, fd: F
   if (denied) return { error: denied };
   const decided = { status: "APPROVED" as const, decisionNote: p.data.decisionNote, reviewedBy: uuidOrNull(user.id), reviewedAt: new Date().toISOString() };
 
-  // Studio OS kullanıcısı: hiçbir mağazaya eklenmez; girişte kendi mağazasını kurar.
+  // Mağaza sahibi: hiçbir mağazaya eklenmez; girişte kendi mağazasını kurar.
   if (app.kind === "STUDIO_USER") {
     if (backendMode() !== "supabase") return { error: "Kullanıcı hesabı yalnızca Supabase modunda açılır (yerel mod tek yöneticilidir)." };
     if (!inviteAvailable()) return { error: "Davet için SUPABASE_SERVICE_ROLE_KEY sunucu ortam değişkeni gerekli." };

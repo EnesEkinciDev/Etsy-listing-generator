@@ -1,5 +1,5 @@
 /**
- * Vesper Fern Studio OS — ortak domain tipleri.
+ * Craftspire — ortak domain tipleri.
  * Veritabanı şeması (supabase/migrations) ile birebir uyumlu tutulmalıdır.
  */
 

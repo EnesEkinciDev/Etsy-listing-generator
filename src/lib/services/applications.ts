@@ -9,7 +9,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
  * Başvurular iki yerde yaşar: üretim müşterisi başvurusu bir mağazaya bağlıdır,
- * Studio OS kullanıcı başvurusu hiçbir mağazaya bağlı değildir (workspace NULL).
+ * Mağaza sahibi başvurusu hiçbir mağazaya bağlı değildir (workspace NULL).
  * Mağazaya bağlı depo (getRepository) ikincisini göremediği için Supabase'de
  * doğrudan, RLS ile okunur: mağaza sahibi kendi mağazasınınkini, platform
  * yöneticisi mağazasız başvuruları görür. Yerel modda tek yönetici vardır.
@@ -60,7 +60,7 @@ export async function pendingApplicationCount(): Promise<number> {
   }
 }
 
-/** Kullanıcı platform yöneticisi mi (mağazasız davet ve Studio OS başvuruları). Yerel mod: evet. */
+/** Kullanıcı platform yöneticisi mi (mağazasız davet ve Craftspire başvuruları). Yerel mod: evet. */
 export async function isPlatformAdmin(): Promise<boolean> {
   const user = await requireUser();
   if (backendMode() === "local") return true;

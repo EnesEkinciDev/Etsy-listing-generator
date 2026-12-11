@@ -621,6 +621,6 @@ export function buildMakePayload(i: Omit<MakeHandoffPayload, "event" | "version"
     event: "pinterest.pin.scheduled",
     version: 1,
     ...i,
-    note: "Studio OS bu pini yayınlanmış saymaz. Yayından sonra pin URL'si panelde “Yayınlandı olarak işaretle” ile girilmelidir.",
+    note: "Craftspire bu pini yayınlanmış saymaz. Yayından sonra pin URL'si panelde “Yayınlandı olarak işaretle” ile girilmelidir.",
   };
 }

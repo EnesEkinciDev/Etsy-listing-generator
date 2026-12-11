@@ -615,7 +615,7 @@ describe("Supabase migration'ları", () => {
     const wallApp = (await submit("wall@example.com", "WALLPAPER_POD")).rows[0].id;
     // aynı e-postayla ikinci bekleyen başvuru, doğrudan tablo yazma ve okuma yok
     await expect(submit("ayse@example.com")).rejects.toThrow(/BASVURU_TEKRAR/);
-    // aynı kişi Studio OS kullanıcısı olarak ayrıca başvurabilir (mağazasız)
+    // aynı kişi mağaza sahibi olarak ayrıca başvurabilir (mağazasız)
     const studioApp = (await submit("ayse@example.com", "FIGURE_3D", "STUDIO_USER")).rows[0].id;
     await expect(submit("x@example.com", "FIGURE_3D", "HACK")).rejects.toThrow(/BASVURU_TUR/);
     await expect(db.query(`insert into client_applications (workspace_id, contact_name, email, etsy_shop_name) values ($1,'X Y','x@example.com','Shop')`, [FIG_WS])).rejects.toThrow();

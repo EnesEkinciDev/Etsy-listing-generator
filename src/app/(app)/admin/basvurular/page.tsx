@@ -54,7 +54,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
             <Link className="text-teal underline" href="/basvuru" target="_blank">
               /basvuru
             </Link>{" "}
-            sayfasından gelen başvurular. Kayıt kapalıdır: kimse kendi kendine hesap açamaz. <b>Studio OS kullanıcısı</b> onaylanınca davet alır ve
+            sayfasından gelen başvurular. Kayıt kapalıdır: kimse kendi kendine hesap açamaz. <b>Mağaza sahibi</b> onaylanınca davet alır ve
             girişte kendi mağazasını, kendi Etsy/API anahtarlarını kurar (sizin mağazalarınızı görmez). <b>Üretim müşterisi</b> onaylanınca “{shop.name}”
             mağazasında müşteri kaydı açılır ve portal daveti gider. Reddederseniz hiçbir hesap açılmaz.
           </>
@@ -100,7 +100,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
                     <p className="text-xs text-muted">{fmt(a.createdAt)}</p>
                   </div>
                   <Details a={a} />
-                  {!owner && <p className="text-xs text-muted">Studio OS kullanıcı başvurularını yalnızca platform yöneticisi onaylar.</p>}
+                  {!owner && <p className="text-xs text-muted">Mağaza sahibi başvurularını yalnızca platform yöneticisi onaylar.</p>}
                   {owner && (
                     <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
                       <div className="rounded-md border border-[#c9dfc6] bg-[#f5faf4] p-4">

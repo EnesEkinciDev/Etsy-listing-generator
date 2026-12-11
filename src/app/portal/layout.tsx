@@ -4,6 +4,7 @@ import { portalSwitchClientAction } from "@/app/actions/portal";
 import { PortalNav } from "@/components/clients/portal-nav";
 import { Notice } from "@/components/ui";
 import { getPortal } from "@/lib/portal";
+import { BRAND } from "@/lib/config/brand";
 
 export const metadata = { title: { default: "Müşteri portalı", template: "%s · Müşteri portalı" } };
 
@@ -16,7 +17,7 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div>
             <p className="font-serif text-2xl leading-tight">Müşteri portalı</p>
-            <p className="text-[11px] uppercase tracking-[0.2em] text-gold">{portal.kind === "ok" ? portal.client.name : "Vesper Fern Studio OS"}</p>
+            <p className="text-[11px] uppercase tracking-[0.2em] text-gold">{portal.kind === "ok" ? portal.client.name : BRAND.name}</p>
           </div>
           {portal.kind === "ok" && <PortalNav />}
           <div className="flex items-center gap-3 text-xs text-[#cfc8ba]">
