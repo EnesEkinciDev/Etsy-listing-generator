@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeNavHref, locateNav } from "@/components/shell/nav";
+import { activeNavHref, locateSection } from "@/components/shell/nav";
 import { applyRemember, rememberFromCookie } from "@/lib/auth/remember";
 import { requirementFor } from "@/lib/domain/access";
 import {
@@ -75,7 +75,7 @@ describe("müşteri başvurusu", () => {
     expect(requirementFor("/kurulum")).toEqual({ kind: "open" });
     expect(activeNavHref(["/admin", "/admin/basvurular"], "/admin/basvurular")).toBe("/admin/basvurular");
     expect(activeNavHref(["/admin", "/admin/basvurular"], "/admin/prompts")).toBe("/admin");
-    expect(locateNav("FIGURE_3D", "/admin/basvurular")?.item.label).toBe("Başvurular");
+    expect(locateSection("FIGURE_3D", "/admin/basvurular")?.item.label).toBe("Başvurular");
   });
 });
 

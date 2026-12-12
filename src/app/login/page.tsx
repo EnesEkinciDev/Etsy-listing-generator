@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/brand/brand-mark";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Notice } from "@/components/ui";
@@ -15,8 +16,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-charcoal px-4">
       <div className="w-full max-w-sm rounded-lg bg-ivory p-8 shadow-xl">
-        <p className="font-serif text-3xl">Vesper Fern</p>
-        <p className="mb-6 text-[11px] uppercase tracking-[0.2em] text-gold">Studio OS</p>
+        <div className="mb-6">
+          <BrandMark />
+        </div>
         {mode === "supabase" && <EmailLinkHandler />}
         {linkError && (
           <div className="mb-4">

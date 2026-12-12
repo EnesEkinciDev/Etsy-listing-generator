@@ -1,5 +1,5 @@
 /**
- * Vesper Fern Studio OS — ortak domain tipleri.
+ * Craftspire — ortak domain tipleri.
  * Veritabanı şeması (supabase/migrations) ile birebir uyumlu tutulmalıdır.
  */
 
@@ -122,6 +122,8 @@ export interface BrandSettings {
   scoreThresholds?: { minConfidenceForAutoQueue: number; minCoverageForAutoQueue: number };
   /** Yalnızca 3D figür mağazaları: atölye maliyet oranları ve satış ayarları (bkz. domain/figures.ts). */
   figureSettings?: import("./figures").FigureShopSettings;
+  /** Ücret tablosu: platform varsayılanını mı (varsayılan) yoksa mağazanın kendi tablosunu mu kullanır. */
+  feeSource?: import("./platform-defaults").FeeSource;
   updatedAt: string;
 }
 
@@ -264,4 +266,6 @@ export interface FeeSchedule {
   verification: VerificationStatus;
   source: string | null;
   verifiedAt: string | null;
+  /** Değer platform varsayılanından geliyor (mağazanın kendi tablosu değil). */
+  fromPlatform?: boolean;
 }

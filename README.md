@@ -1,4 +1,4 @@
-# Vesper Fern Studio OS
+# Craftspire (eski adı: Vesper Fern Studio OS)
 
 Vesper Fern Art Co. için araştırma → tasarım → üretim → ilan → pazarlama → ölçüm → optimizasyon süreçlerini
 tek merkezden yöneten, veri odaklı duvar kâğıdı işletme sistemi.

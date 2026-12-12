@@ -10,6 +10,9 @@ import { findLocalShopByType, getActiveShop, listShops, localShopFile } from "./
 import type { Shop } from "@/lib/domain/shops";
 import { LocalStorage, SupabaseStorage, type StorageAdapter } from "@/lib/storage";
 import path from "node:path";
+import { normalizeFeeSchedule } from "@/lib/domain/defaults";
+import type { FeeSchedule } from "@/lib/domain/types";
+import { getPlatformDefault } from "./platform-defaults";
 
 const locals = new Map<string, LocalRepository>();
 
@@ -57,10 +60,31 @@ export async function localRepositoryForPublicApplication(businessType: Shop["bu
 
 async function repositoryFor(shop: Shop): Promise<Repository> {
   const user = await requireUser();
-  if (backendMode() === "local") return localRepository(shop);
+  if (backendMode() === "local") return inheritPlatformFees(localRepository(shop));
   const sb = await createSupabaseServerClient();
   const repo = new SupabaseRepository(sb, shop.id, user.id);
   await repo.ensureDefaults(shop.businessType, shop.name);
+  return inheritPlatformFees(repo);
+}
+
+const PATCHED = Symbol("platformFees");
+
+/**
+ * Ücret tablosu mirası: mağaza kendi tablosunu kaydetmediyse (marka ayarı feeSource ≠ OWN)
+ * ve platform varsayılanı varsa, etkin ücret tablosu platformunkidir. Bütün fiyat/kâr
+ * hesapları getActiveFeeSchedule() üzerinden geçtiği için tek noktada uygulanır.
+ * Kaydetme (saveFeeSchedule) her zaman mağazanın kendi tablosuna yazar.
+ */
+function inheritPlatformFees<R extends Repository>(repo: R): R {
+  const r = repo as R & { [PATCHED]?: true };
+  if (r[PATCHED]) return repo;
+  const own = repo.getActiveFeeSchedule.bind(repo);
+  r.getActiveFeeSchedule = async () => {
+    const [mine, brand, platform] = await Promise.all([own(), repo.getBrandSettings(), getPlatformDefault<FeeSchedule>("FEE_SCHEDULE", "ALL")]);
+    if (brand.feeSource === "OWN" || !platform) return mine;
+    return { ...normalizeFeeSchedule(platform.value), id: mine.id, fromPlatform: true };
+  };
+  r[PATCHED] = true;
   return repo;
 }
 

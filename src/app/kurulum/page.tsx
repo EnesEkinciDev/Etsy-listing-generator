@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/brand/brand-mark";
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/app/actions/auth";
 import { createFirstShopAction } from "@/app/actions/shops";
@@ -22,11 +23,12 @@ export default async function SetupPage() {
   return (
     <main className="min-h-screen bg-charcoal px-4 py-10">
       <div className="mx-auto w-full max-w-2xl rounded-lg bg-ivory p-8 shadow-xl">
-        <p className="font-serif text-3xl">Vesper Fern</p>
-        <p className="mb-6 text-[11px] uppercase tracking-[0.2em] text-gold">Studio OS · Kurulum</p>
+        <div className="mb-6">
+          <BrandMark sub="Kurulum" />
+        </div>
         <h1 className="text-2xl font-semibold">Hoş geldiniz! Önce mağazanızı tanımlayın</h1>
         <p className="mt-2 text-sm text-muted">
-          Studio OS her Etsy mağazasını ayrı bir çalışma alanı olarak tutar. Burada açtığınız mağazanın sahibi sizsiniz; ürünleriniz, ilanlarınız ve
+          Craftspire her Etsy mağazasını ayrı bir çalışma alanı olarak tutar. Burada açtığınız mağazanın sahibi sizsiniz; ürünleriniz, ilanlarınız ve
           anahtarlarınız yalnızca sizin (ve davet ettiğiniz ekibin) görebileceği yerde durur.
         </p>
         <ol className="mt-4 space-y-2 text-sm">

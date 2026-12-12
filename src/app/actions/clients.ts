@@ -17,12 +17,12 @@ import type { ActionState } from "./products";
 
 const clientSchema = z.object({
   name: reqText("Müşteri adı", 120).refine((v) => v.length >= 2, "Müşteri adı en az 2 karakter."),
-  contactEmail: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.email("Geçerli bir e-posta girin.").max(254).nullable()),
+  contactEmail: z.preprocess((v) => (v === undefined || (typeof v === "string" && v.trim() === "") ? null : v), z.email("Geçerli bir e-posta girin.").max(254).nullable()),
   contactName: optText(120),
   phone: optText(40),
   etsyShopName: optText(120),
   etsyShopUrl: z.preprocess(
-    (v) => (typeof v === "string" && v.trim() === "" ? null : v),
+    (v) => (v === undefined || (typeof v === "string" && v.trim() === "") ? null : v),
     z
       .string()
       .max(300)

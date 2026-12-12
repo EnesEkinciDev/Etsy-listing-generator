@@ -76,7 +76,8 @@ export async function saveFeeScheduleAction(_: ActionState, formData: FormData):
   const v = parsed.data;
   if (v.verification === "VERIFIED" && !v.source) return { error: "Doğrulanmış olarak işaretlemek için kaynak (URL/belge) girin." };
   const repo = await getRepository();
-  const current = await repo.getActiveFeeSchedule();
+  const { fromPlatform: _inherited, ...current } = await repo.getActiveFeeSchedule();
+  void _inherited;
   await repo.saveFeeSchedule({
     ...current,
     ...v,
@@ -84,9 +85,12 @@ export async function saveFeeScheduleAction(_: ActionState, formData: FormData):
     source: v.source || null,
     verifiedAt: v.verification === "VERIFIED" ? new Date().toISOString() : null,
   });
+  // Kaydedilen tablo mağazanın kendisinindir: bundan sonra platform varsayılanı bu mağazaya yansımaz.
+  const brand = await repo.getBrandSettings();
+  if (brand.feeSource !== "OWN") await repo.updateBrandSettings({ ...brand, feeSource: "OWN" });
   await audit("settings.fees", "fee_schedule", current.id, { verification: v.verification, source: v.source });
   revalidatePath("/settings/production");
-  return { ok: "Ücret tablosu kaydedildi." };
+  return { ok: "Ücret tablosu kaydedildi. Bu mağaza artık kendi ücret tablosunu kullanıyor." };
 }
 
 const sizeSchema = z.object({

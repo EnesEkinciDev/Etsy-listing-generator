@@ -1,7 +1,9 @@
 import "server-only";
 import type { Repository } from "@/lib/data/repository";
-import { resolveInstructions, type AiPrompt, type PromptKey } from "@/lib/domain/ai-prompts";
+import { PROMPT_MIN_LENGTH, resolveInstructions, type AiPrompt, type PromptKey } from "@/lib/domain/ai-prompts";
 import type { BusinessType } from "@/lib/domain/shops";
+import { getPlatformDefault } from "@/lib/data/platform-defaults";
+import { pickSetting, type SettingSource } from "@/lib/domain/platform-defaults";
 
 /**
  * Etkin mağazanın kayıtlı prompt'u. Tablo henüz yoksa (migration uygulanmadı)
@@ -16,7 +18,18 @@ export async function getStoredPrompt(repo: Repository, key: PromptKey = "LISTIN
   }
 }
 
-/** AI katmanının kullanacağı talimat: kayıtlıysa o, değilse mağaza tipinin varsayılanı. */
+/**
+ * Etkin AI ilan talimatı ve kaynağı. Miras zinciri: mağazanın kendi talimatı →
+ * platform yöneticisinin varsayılanı (iş modeline göre) → kodda tanımlı sistem varsayılanı.
+ */
+export async function getEffectivePrompt(repo: Repository, businessType: BusinessType): Promise<{ instructions: string; source: SettingSource; stored: AiPrompt | null }> {
+  const [stored, platform] = await Promise.all([getStoredPrompt(repo, "LISTING"), getPlatformDefault<{ instructions?: string }>("LISTING_PROMPT", businessType)]);
+  const valid = (t: string) => t.trim().length >= PROMPT_MIN_LENGTH;
+  const picked = pickSetting(stored?.instructions ?? null, platform?.value.instructions ?? null, resolveInstructions(null, businessType, "LISTING"), valid);
+  return { instructions: picked.value.trim(), source: picked.source, stored };
+}
+
+/** AI katmanının kullanacağı talimat (bkz. getEffectivePrompt). */
 export async function getListingInstructions(repo: Repository, businessType: BusinessType): Promise<string> {
-  return resolveInstructions(await getStoredPrompt(repo, "LISTING"), businessType, "LISTING");
+  return (await getEffectivePrompt(repo, businessType)).instructions;
 }

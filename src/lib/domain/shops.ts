@@ -22,6 +22,8 @@ export interface Shop {
   /** SKU ön eki (2–4 büyük harf), ör. VF, MD. */
   skuPrefix: string;
   createdAt: string;
+  /** Kullanıcı bu mağazanın üyesi mi. false: platform yöneticisinin eriştiği müşteri mağazası. */
+  own?: boolean;
 }
 
 export const WALLPAPER_PRODUCT_TYPES: ProductType[] = [

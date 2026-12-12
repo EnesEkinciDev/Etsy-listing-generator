@@ -61,7 +61,7 @@ try {
   await page.waitForURL(`${BASE}/`);
   check("Giriş başarılı", true);
   await page.getByText("Henüz gerçek sipariş verisi yok").waitFor();
-  check("Boş dashboard sıfır uydurmaz (boş durum gösterilir)", (await page.getByText("Veri yok").count()) > 0);
+  check("Boş dashboard sıfır uydurmaz (boş durum gösterilir, sayı kartı yok)", (await page.getByText("Bugün (tam boy)", { exact: true }).count()) === 0);
   await shot("02-dashboard-empty");
 
   // Ürün oluştur
@@ -416,7 +416,8 @@ try {
   const editor = page.getByTestId("wall-editor");
   await editor.waitFor();
   const box = await editor.boundingBox();
-  const at = async ([x, y]) => page.mouse.click(box.x + (x / 1600) * box.width, box.y + (y / 1200) * box.height);
+  // Öğeye göreli tıklama: Playwright gerekirse kaydırır (sayfa üstündeki sekmeler editörü aşağı itebilir).
+  const at = async ([x, y]) => editor.click({ position: { x: (x / 1600) * box.width, y: (y / 1200) * box.height } });
   for (const p of [[200, 150], [1400, 170], [1390, 900], [210, 920]]) await at(p);
   await page.getByRole("tab", { name: "3 · Mobilya maskeleri" }).click();
   for (const p of [[520, 760], [1080, 760], [1080, 1000], [520, 1000]]) await at(p);
@@ -483,8 +484,9 @@ try {
   await page.waitForURL(`${BASE}/settings`);
   check("Yeni figür mağazası oluşturulur ve etkin olur", (await page.locator("#shopId").inputValue()) !== "default" && (await page.locator("#shopId option:checked").textContent()) === "MinorDeitiesUS");
   const navText = (await page.locator("nav[aria-label='Ana menü']").textContent()) ?? "";
-  check("Figür mağazasında duvar kâğıdına özgü modüller gizlenir", !navText.includes("Tasarım stüdyosu") && !navText.includes("Baskı kataloğu") && navText.includes("Müşteri üretimi"));
   await page.goto(`${BASE}/products`);
+  const tabText = (await page.locator("[data-testid='section-tabs']").textContent()) ?? "";
+  check("Figür mağazasında duvar kâğıdına özgü sekmeler gizlenir", navText.includes("Müşteriler") && !tabText.includes("Tasarım stüdyosu") && !tabText.includes("Mockup stüdyosu") && tabText.includes("Fiyat hesaplayıcı"));
   check("Mağazalar arası veri ayrımı: duvar kâğıdı ürünleri görünmez", ((await page.locator("main").textContent()) ?? "").includes("VF-") === false);
 
   await page.goto(`${BASE}/settings/figures`);
@@ -803,6 +805,23 @@ try {
   const perfText = (await page.getByTestId("pin-performance").textContent()) ?? "";
   check("Performans: gösterim ve dış tıklama oranı, eksik pin tıklaması “Veri yok”", perfText.includes("1,000") && perfText.includes("%2.50") && perfText.includes("Veri yok"));
   await shot("22-pinterest");
+
+  // ───────────── Platform: tüm mağazalar + ana ayarlar ─────────────
+  await page.goto(`${BASE}/platform`);
+  check("Tüm mağazalar ekranı mağazaları listeler", ((await page.getByTestId("platform-shops").last().textContent()) ?? "").includes("MinorDeitiesUS"));
+  check("Ana ayarlar başlangıçta sistem varsayılanı", (await page.getByTestId("platform-defaults").getByText("Ayarlandı").count()) === 0);
+  await page.goto(`${BASE}/settings/production`);
+  await page.getByRole("button", { name: "Bu tabloyu platform varsayılanı yap", exact: true }).click();
+  // Başarıdan sonra form kaybolur (mağaza artık platform tablosunu kullanır); bilgi satırı görünür.
+  await page.getByText("platformun ana ücret tablosunu").waitFor({ timeout: 15_000 });
+  check("Mağaza platform ücret tablosunu kullanır", (await page.getByText("Platform varsayılanı", { exact: true }).count()) >= 1);
+  await page.goto(`${BASE}/prompts`);
+  await page.getByTestId("prompt-WALLPAPER_POD").getByRole("button", { name: /platform varsayılanı yap/ }).click();
+  await page.getByTestId("prompt-WALLPAPER_POD").getByText("Platform varsayılanı", { exact: true }).waitFor({ timeout: 15_000 });
+  check("Duvar kâğıdı talimatı platform varsayılanı olur", true);
+  await page.goto(`${BASE}/platform`);
+  check("Ana ayarlarda iki varsayılan ayarlı görünür", (await page.getByTestId("platform-defaults").getByText("Ayarlandı").count()) === 2);
+  await shot("45-platform");
   }
 } catch (e) {
   check("Beklenmeyen hata", false, String(e));

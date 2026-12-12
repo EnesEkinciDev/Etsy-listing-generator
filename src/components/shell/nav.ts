@@ -1,6 +1,7 @@
 /**
- * Sol menü: iş akışı sırasına göre gruplanmış, mağazanın iş modeline özel.
- * Sayfa rehber şeridi (PageGuide) ve Yönetim'deki modül listesi de bu tanımı kullanır.
+ * Sol menü: 7 ana bölüm. Her bölümün alt sayfaları sayfanın üstünde sekme olarak görünür
+ * (SectionTabs). Adresler (URL) ve modül yetkileri değişmedi; yalnızca gruplama sadeleşti.
+ * Yönetim'deki modül listesi de bu tanımdaki etiketleri kullanır.
  */
 export type BusinessType = "WALLPAPER_POD" | "FIGURE_3D";
 
@@ -11,12 +12,15 @@ export interface NavItem {
   hint: string;
   /** Henüz kullanılamayan (PlannedModule) modül. */
   soon?: boolean;
+  /** Sekmede gösterilecek kısa ad (yoksa label). */
+  tab?: string;
 }
 
-export interface NavGroup {
-  /** Adım numarası; iş akışında olmayan gruplar (Müşteri işleri, Sistem) için yok. */
-  step?: number;
-  title: string;
+export interface NavSection {
+  key: string;
+  label: string;
+  /** Bölümün tek cümlelik özeti (menüde ipucu). */
+  hint: string;
   items: NavItem[];
 }
 
@@ -34,36 +38,45 @@ const I = {
   analytics: { href: "/analytics", label: "Satış verisi", hint: "Etsy sipariş ve trafik CSV'lerini içe aktarın; Genel Bakış bu veriyle dolar." },
   automations: { href: "/automations", label: "Otomasyonlar", hint: "Planlanan modül: tekrarlayan işlerin otomatik yapılması.", soon: true },
   clients: { href: "/clients", label: "Müşteriler", hint: "Üretim yaptığınız müşteriler, siparişleri, fiyat listeleri ve kazançları." },
-  applications: { href: "/admin/basvurular", label: "Başvurular", hint: "Kayıt başvurularını onaylayın: Studio OS kullanıcısı kendi mağazasını kurar, üretim müşterisi portal daveti alır." },
+  applications: { href: "/admin/basvurular", label: "Başvurular", hint: "Kayıt başvurularını onaylayın: mağaza sahibi kendi mağazasını kurar, üretim müşterisi portal daveti alır." },
   clientOrders: { href: "/client-orders", label: "Müşteri siparişleri", hint: "Tüm müşterilerin siparişleri tek listede: müşteri, durum ve boya göre filtreleyin, durumu güncelleyin." },
   sizes: { href: "/sizes", label: "Boyutlar & maliyet", hint: "Figür boylarını ekleyin, her boy için maliyet kalemlerini ve müşteri fiyatını girin." },
   materials: { href: "/materials", label: "Malzemeler", hint: "Reçine, filament, boya ve sarfların paket fiyatları; birim fiyat ve boy maliyeti buradan hesaplanır." },
-  settings: { href: "/settings", label: "Ayarlar", hint: "Marka, mağazalar, üretim ücretleri ve entegrasyon anahtarları." },
+  settings: { href: "/settings", label: "Ayarlar", tab: "Mağaza & anahtarlar", hint: "Marka, mağazalar, üretim ücretleri ve entegrasyon anahtarları." },
   prompts: { href: "/prompts", label: "AI promptları", hint: "“AI ile oluştur”un ilan yazarken izlediği talimatlar: duvar kâğıdı ve 3D yan yana." },
+  platform: { href: "/platform", label: "Tüm mağazalar", hint: "Platformdaki bütün müşteri mağazaları; sorun olduğunda müşterinin panelini buradan açın." },
   admin: { href: "/admin", label: "Yönetim", hint: "Ekip üyeleri, hangi modülü kimin kullanacağı ve özel yetkiler (fiyat, prompt)." },
 } satisfies Record<string, NavItem>;
 
-const SYSTEM: NavGroup = { title: "Sistem", items: [I.settings, I.prompts, I.admin, I.applications] };
+const S = {
+  dashboard: { key: "dashboard", label: "Genel Bakış", hint: "Mağazanın durumu ve bugünün işleri.", items: [I.dashboard] },
+  research: { key: "research", label: "Araştırma", hint: "Neyin sattığını bulun, fikirleri puanlayın.", items: [I.intelligence, I.opportunities] },
+  products: {
+    key: "products",
+    label: "Ürünler",
+    hint: "Ürün kartları, tasarım, mockup ve fiyat.",
+    items: [I.products, I.designStudio, I.mockups, I.pricing],
+  },
+  marketing: { key: "marketing", label: "Pazarlama", hint: "Etsy ilanları ve Pinterest pinleri.", items: [I.listings, I.pinterest] },
+  clients: {
+    key: "clients",
+    label: "Müşteriler",
+    hint: "Üretim yaptığınız müşteriler, siparişleri ve fiyatları.",
+    items: [I.clientOrders, I.clients, I.sizes, I.materials],
+  },
+  reports: { key: "reports", label: "Raporlar", hint: "Satış ve trafik verisi.", items: [I.analytics, I.automations] },
+  settings: {
+    key: "settings",
+    label: "Ayarlar",
+    hint: "Mağaza, katalog, AI talimatları, ekip, başvurular ve tüm mağazalar.",
+    items: [I.settings, I.production, I.prompts, I.admin, I.applications, I.platform],
+  },
+} satisfies Record<string, NavSection>;
 
-export const NAV_GROUPS: Record<BusinessType, NavGroup[]> = {
-  WALLPAPER_POD: [
-    { title: "Başlangıç", items: [I.dashboard] },
-    { step: 1, title: "Araştır", items: [I.intelligence, I.opportunities] },
-    { step: 2, title: "Tasarla & üret", items: [I.products, I.designStudio, I.mockups, I.production] },
-    { step: 3, title: "Yayınla & tanıt", items: [I.pricing, I.listings, I.pinterest] },
-    { step: 4, title: "Ölç", items: [I.analytics, I.automations] },
-    { title: "Müşteri işleri", items: [I.clients, I.clientOrders] },
-    SYSTEM,
-  ],
-  FIGURE_3D: [
-    { title: "Başlangıç", items: [I.dashboard] },
-    { step: 1, title: "Ürün hazırla", items: [I.products, I.pricing] },
-    { step: 2, title: "Yayınla & tanıt", items: [I.listings, I.pinterest] },
-    { step: 3, title: "Müşteri üretimi", items: [I.clientOrders, I.clients, I.sizes, I.materials] },
-    { step: 4, title: "Ölç", items: [I.analytics, I.automations] },
-    { title: "Araştırma", items: [I.intelligence, I.opportunities] },
-    SYSTEM,
-  ],
+/** Menü bölümleri, iş modeline göre sıralı. Gizli (iş modeline uymayan / yetkisiz) sayfalar ekranda süzülür. */
+export const NAV_SECTIONS: Record<BusinessType, NavSection[]> = {
+  WALLPAPER_POD: [S.dashboard, S.research, S.products, S.marketing, S.clients, S.reports, S.settings],
+  FIGURE_3D: [S.dashboard, S.products, S.marketing, S.clients, S.reports, S.research, S.settings],
 };
 
 /** Tüm menü öğeleri (yetki filtresi için, sırasız). */
@@ -78,20 +91,28 @@ export function activeNavHref(hrefs: string[], pathname: string): string | null 
   return best;
 }
 
-export interface NavLocation {
-  group: NavGroup;
+export interface SectionLocation {
+  section: NavSection;
+  /** Bölümün görünür (gizli olmayan) sayfaları; sekmeler bunlardır. */
+  items: NavItem[];
   item: NavItem;
-  /** Akıştaki bir sonraki (görünür, kullanılabilir) sayfa. */
-  next: { group: NavGroup; item: NavItem } | null;
 }
 
-/** Bir yolun menüdeki yeri ve iş akışındaki sonraki adım. Menüde olmayan yollar için null. */
-export function locateNav(type: BusinessType, pathname: string, hidden: string[] = []): NavLocation | null {
-  const flat = NAV_GROUPS[type].flatMap((group) => group.items.filter((item) => !hidden.includes(item.href)).map((item) => ({ group, item })));
-  const target = activeNavHref(flat.map((f) => f.item.href), pathname);
-  const idx = flat.findIndex(({ item }) => item.href === target);
-  if (idx < 0) return null;
-  const { group, item } = flat[idx];
-  const after = flat.slice(idx + 1).find((f) => f.group.step !== undefined && !f.item.soon);
-  return { group, item, next: group.step !== undefined && after ? after : null };
+/** Görünür sayfaları olan bölümler (menü). */
+export function visibleSections(type: BusinessType, hidden: string[] = []): { section: NavSection; items: NavItem[] }[] {
+  return NAV_SECTIONS[type]
+    .map((section) => ({ section, items: section.items.filter((i) => !hidden.includes(i.href) && !i.soon) }))
+    .filter((s) => s.items.length > 0);
+}
+
+/** Bir yolun hangi bölümde ve hangi sekmede olduğu. Menüde olmayan yollar için null. */
+export function locateSection(type: BusinessType, pathname: string, hidden: string[] = []): SectionLocation | null {
+  const sections = visibleSections(type, hidden);
+  const target = activeNavHref(sections.flatMap((s) => s.items.map((i) => i.href)), pathname);
+  if (!target) return null;
+  for (const s of sections) {
+    const item = s.items.find((i) => i.href === target);
+    if (item) return { section: s.section, items: s.items, item };
+  }
+  return null;
 }

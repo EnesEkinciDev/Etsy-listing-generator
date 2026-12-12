@@ -1,7 +1,7 @@
-# CLAUDE.md — Vesper Fern Studio OS
+# CLAUDE.md — Craftspire (eski adı: Vesper Fern Studio OS)
 
-Bu depo, **Vesper Fern Art Co.** (Etsy: VesperFernArtCo, üretim partneri Printseekers, ana pazar ABD) için
-duvar kâğıdı işletme yönetim sistemidir. Ayrıntılı spesifikasyon: `docs/` klasörü.
+Bu depo **Craftspire**'ın kaynak kodudur (ürün markası tek yerde: `src/lib/config/brand.ts`): Etsy ve üretim işletmeleri için çok mağazalı
+yönetim platformu. İlk kiracısı **Vesper Fern Art Co.** (Etsy: VesperFernArtCo, üretim partneri Printseekers, ana pazar ABD) duvar kâğıdı mağazasıdır. Ayrıntılı spesifikasyon: `docs/` klasörü.
 
 Çoklu mağaza: her Etsy mağazası ayrı bir workspace'tir (`src/lib/data/shops.ts`, iş modeli `WALLPAPER_POD | FIGURE_3D`).
 İkinci mağaza **MinorDeitiesUS** fiziksel 3D baskı figür satar; figür mantığı `src/lib/domain/figures.ts`.

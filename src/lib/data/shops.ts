@@ -60,8 +60,8 @@ export async function findLocalShopByType(type: BusinessType): Promise<Shop | nu
 // ───────────────────────────── Ortak API ─────────────────────────────
 
 export const listShops = cache(async (): Promise<Shop[]> => {
-  await requireUser();
-  if (backendMode() === "local") return [DEFAULT_LOCAL_SHOP, ...(await readRegistry())];
+  const user = await requireUser();
+  if (backendMode() === "local") return [DEFAULT_LOCAL_SHOP, ...(await readRegistry())].map((s) => ({ ...s, own: true }));
 
   const sb = await createSupabaseServerClient();
   let res = await sb.from("workspaces").select("id, name, business_type, sku_prefix, created_at").order("created_at");
@@ -78,12 +78,17 @@ export const listShops = cache(async (): Promise<Shop[]> => {
     // Mağazası olmayan hesap (mağazasız davet edilen kullanıcı ya da ilk kurulum): kendi mağazasını kurar.
     redirect("/kurulum");
   }
+  // Platform yöneticisi RLS ile tüm mağazaları görür; kendi üyelikleri ayrıca işaretlenir.
+  const mine = await sb.from("workspace_members").select("workspace_id").eq("user_id", user.id);
+  const ownIds = new Set((mine.data ?? []).map((m) => m.workspace_id as string));
   return rows.map((r) => ({
     id: r.id as string,
     name: r.name as string,
     businessType: asBusinessType(r.business_type),
     skuPrefix: (r.sku_prefix as string | undefined) ?? "VF",
     createdAt: r.created_at as string,
+    // Üyelik sorgusu başarısızsa (eski şema) her mağaza "kendi" sayılır.
+    own: mine.error ? true : ownIds.has(r.id as string),
   }));
 });
 
@@ -91,11 +96,18 @@ export const getActiveShop = cache(async (): Promise<Shop> => {
   const shops = await listShops();
   const wanted = (await cookies()).get(SHOP_COOKIE)?.value;
   const pinned = backendMode() === "supabase" ? env().SUPABASE_WORKSPACE_ID : undefined;
-  return shops.find((s) => s.id === wanted) ?? shops.find((s) => s.id === pinned) ?? shops[0];
+  // Çerez yoksa kullanıcının kendi mağazası açılır (yönetici müşteri mağazasına yalnızca seçerek girer).
+  return shops.find((s) => s.id === wanted) ?? shops.find((s) => s.id === pinned) ?? shops.find((s) => s.own) ?? shops[0];
 });
 
-/** Hesap düzeyindeki ortak ayarların (ör. Etsy uygulama anahtarı) tutulduğu mağaza: en eski mağaza. */
-export const getPrimaryShop = cache(async (): Promise<Shop> => (await listShops())[0]);
+/** Hesap düzeyindeki ortak ayarların (ör. Etsy uygulama anahtarı) tutulduğu mağaza: kullanıcının kendi en eski mağazası. */
+export const getPrimaryShop = cache(async (): Promise<Shop> => {
+  const shops = await listShops();
+  return shops.find((s) => s.own) ?? shops[0];
+});
+
+/** Etkin mağaza, platform yöneticisinin destek için açtığı bir müşteri mağazası mı. */
+export const isSupportView = cache(async (): Promise<boolean> => (await getActiveShop()).own === false);
 
 export interface NewShopInput {
   name: string;

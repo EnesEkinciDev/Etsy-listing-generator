@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Inter } from "next/font/google";
 import "./globals.css";
+import { BRAND } from "@/lib/config/brand";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] });
 const cormorant = Cormorant_Garamond({
@@ -10,8 +11,8 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Vesper Fern Studio OS", template: "%s · Vesper Fern Studio OS" },
-  description: "Vesper Fern Art Co. duvar kâğıdı işletme yönetim sistemi",
+  title: { default: BRAND.name, template: `%s · ${BRAND.name}` },
+  description: BRAND.description,
   robots: { index: false, follow: false },
 };
 

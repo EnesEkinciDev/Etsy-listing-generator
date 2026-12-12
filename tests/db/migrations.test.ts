@@ -615,7 +615,7 @@ describe("Supabase migration'ları", () => {
     const wallApp = (await submit("wall@example.com", "WALLPAPER_POD")).rows[0].id;
     // aynı e-postayla ikinci bekleyen başvuru, doğrudan tablo yazma ve okuma yok
     await expect(submit("ayse@example.com")).rejects.toThrow(/BASVURU_TEKRAR/);
-    // aynı kişi Studio OS kullanıcısı olarak ayrıca başvurabilir (mağazasız)
+    // aynı kişi mağaza sahibi olarak ayrıca başvurabilir (mağazasız)
     const studioApp = (await submit("ayse@example.com", "FIGURE_3D", "STUDIO_USER")).rows[0].id;
     await expect(submit("x@example.com", "FIGURE_3D", "HACK")).rejects.toThrow(/BASVURU_TUR/);
     await expect(db.query(`insert into client_applications (workspace_id, contact_name, email, etsy_shop_name) values ($1,'X Y','x@example.com','Shop')`, [FIG_WS])).rejects.toThrow();
@@ -708,6 +708,74 @@ describe("Supabase migration'ları", () => {
     expect(clientSeesMaterials.rows[0].n).toBe(0);
     expect(clientSeesUsage.rows[0].n).toBe(0);
     expect(clientInsert).toBe("denied");
-    expect(ownerSees.rows[0].n).toBe(1);
+    // USER bu noktada platform yöneticisi: Mat WS2'nin malzemesini de görür (tam erişim kararı).
+    expect(ownerSees.rows[0].n).toBe(2);
+  });
+
+  it("Platform yöneticisi: tüm mağazalarda sahip yetkisi; yönetici olmayan sahip yalnızca kendi mağazasını görür", async () => {
+    const OTHER = "a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1";
+    await db.query(`insert into auth.users (id, email) values ($1,'tenant@example.com')`, [OTHER]);
+    const tws = (await db.query<{ id: string }>(`insert into workspaces (name) values ('Tenant Shop') returning id`)).rows[0].id;
+    await db.query(`insert into workspace_members values ($1,$2,'OWNER')`, [tws, OTHER]);
+    await db.query(`insert into products (workspace_id, sku, name, product_type, repeat_type) values ($1,'TS-0001','Tenant product','SEAMLESS_WALLPAPER','STRAIGHT')`, [tws]);
+    await db.query(`insert into platform_accounts (user_id, is_admin) values ($1, true) on conflict (user_id) do update set is_admin = true`, [USER]);
+
+    await db.exec(`create role pa_probe; grant usage on schema public to pa_probe; grant select, insert, update, delete on all tables in schema public to pa_probe;`);
+    await db.exec(`set role pa_probe`);
+    const as = (uid: string) => db.query(`select set_config('test.uid', $1, false)`, [uid]);
+    const count = async (sql: string, params: unknown[] = []) => (await db.query<{ n: number }>(sql, params)).rows[0].n;
+
+    await as(USER);
+    const adminSeesTenant = await count(`select count(*)::int n from products where workspace_id = $1`, [tws]);
+    const adminSeesShop = await count(`select count(*)::int n from workspaces where id = $1`, [tws]);
+    const adminSeesOwner = await count(`select count(*)::int n from users where id = $1`, [OTHER]);
+    const adminWrites = await db.query(`update products set name = 'Fixed by support' where workspace_id = $1`, [tws]).then((r) => r.affectedRows ?? 0);
+    await as(OTHER);
+    const tenantSeesAdminShop = await count(`select count(*)::int n from workspaces where id = $1`, [WS]);
+    const tenantSeesOwn = await count(`select count(*)::int n from products where workspace_id = $1`, [tws]);
+    await db.exec(`reset role`);
+
+    // Yönetici yetkisi kaldırılınca erişim de kalkar
+    await db.query(`update platform_accounts set is_admin = false where user_id = $1`, [USER]);
+    await db.exec(`set role pa_probe`);
+    await as(USER);
+    const exAdminSeesTenant = await count(`select count(*)::int n from products where workspace_id = $1`, [tws]);
+    await db.exec(`reset role`);
+    await db.query(`update platform_accounts set is_admin = true where user_id = $1`, [USER]);
+    await db.exec(`select set_config('test.uid', '', false)`);
+
+    expect(adminSeesTenant).toBe(1);
+    expect(adminSeesShop).toBe(1);
+    expect(adminSeesOwner).toBe(1);
+    expect(adminWrites).toBe(1);
+    expect(tenantSeesAdminShop).toBe(0);
+    expect(tenantSeesOwn).toBe(1);
+    expect(exAdminSeesTenant).toBe(0);
+  });
+
+  it("Platform varsayılanları: herkes okur, yalnızca platform yöneticisi yazar; ücret tablosu kapsamı ALL", async () => {
+    await expect(db.query(`insert into platform_defaults (key, scope, value) values ('FEE_SCHEDULE','WALLPAPER_POD','{}')`)).rejects.toThrow();
+    await expect(db.query(`insert into platform_defaults (key, scope, value) values ('LISTING_PROMPT','ALL','{}')`)).rejects.toThrow();
+    await expect(db.query(`insert into platform_defaults (key, scope, value) values ('LISTING_PROMPT','FIGURE_3D','"x"')`)).rejects.toThrow();
+    const OTHER = "a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1"; // önceki testteki yönetici olmayan mağaza sahibi
+    await db.exec(`create role pd_probe; grant usage on schema public to pd_probe; grant select, insert, update, delete on all tables in schema public to pd_probe;`);
+    await db.exec(`set role pd_probe`);
+    await db.query(`select set_config('test.uid', $1, false)`, [USER]);
+    const adminWrite = await db
+      .query(`insert into platform_defaults (key, scope, value, updated_by) values ('LISTING_PROMPT','WALLPAPER_POD','{"instructions":"Platform tone of voice for all shops."}','admin')`)
+      .then(() => "ok", (e) => String(e));
+    await db.query(`select set_config('test.uid', $1, false)`, [OTHER]);
+    const tenantReads = (await db.query<{ n: number }>(`select count(*)::int n from platform_defaults`)).rows[0].n;
+    const tenantWrite = await db.query(`update platform_defaults set value = '{"instructions":"hijacked by tenant shop owner"}'`).then((r) => r.affectedRows ?? 0);
+    const tenantInsert = await db.query(`insert into platform_defaults (key, scope, value) values ('FEE_SCHEDULE','ALL','{}')`).then(() => "ok", () => "denied");
+    await db.query(`select set_config('test.uid', '', false)`);
+    const anonReads = (await db.query<{ n: number }>(`select count(*)::int n from platform_defaults`)).rows[0].n;
+    await db.exec(`reset role`);
+
+    expect(adminWrite).toBe("ok");
+    expect(tenantReads).toBe(1);
+    expect(tenantWrite).toBe(0);
+    expect(tenantInsert).toBe("denied");
+    expect(anonReads).toBe(0);
   });
 });

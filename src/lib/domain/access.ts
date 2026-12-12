@@ -63,6 +63,8 @@ export interface MemberAccess {
   modules: ModuleKey[] | null;
   /** Açıkça verilen özel yetkiler (sahip için önemsiz: her şeye sahiptir). */
   permissions: PermissionKey[];
+  /** Üye değil; platform yöneticisi olarak müşteri mağazasında (sahip yetkisiyle). */
+  viaPlatformAdmin?: boolean;
 }
 
 export function hasPermission(member: { role: Role; permissions?: PermissionKey[] } | null, p: PermissionKey): boolean {
@@ -88,7 +90,8 @@ export const PORTAL_PREFIX = "/portal";
 const PERMISSION_PATHS: [string, PermissionKey][] = [["/prompts", "prompt-management"]];
 
 /** Modüle bağlı olmayan, oturumlu her ekip üyesinin açabileceği yollar. */
-const OPEN_PATHS = ["/erisim-yok", "/sifre-belirle", "/api/csv-templates", "/kurulum"];
+// /platform sayfası platform yöneticisi kontrolünü kendisi yapar (mağaza üyeliğinden bağımsız).
+const OPEN_PATHS = ["/erisim-yok", "/sifre-belirle", "/api/csv-templates", "/kurulum", "/platform"];
 
 /** API rotaları → modül. Listede olmayan API rotaları herkese açık değildir: en yakın modül seçilir. */
 const API_MODULES: [string, ModuleKey][] = [

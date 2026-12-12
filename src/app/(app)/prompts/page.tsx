@@ -4,14 +4,17 @@ import { ActionForm } from "@/components/settings-forms";
 import { Badge, Button, Card, CardHeader, Field, Notice, PageHeader, Textarea } from "@/components/ui";
 import { getMemberAccessForShop } from "@/lib/auth/access";
 import { getRepositoryForShop } from "@/lib/data";
-import { listShops } from "@/lib/data/shops";
+import { getActiveShop, listShops } from "@/lib/data/shops";
 import { hasPermission } from "@/lib/domain/access";
-import { composeSystemPrompt, defaultInstructions, PROMPT_MAX_LENGTH, resolveInstructions } from "@/lib/domain/ai-prompts";
+import { composeSystemPrompt, defaultInstructions, PROMPT_MAX_LENGTH } from "@/lib/domain/ai-prompts";
 import { figureLockedRules } from "@/lib/domain/figure-listing-ai";
 import { wallpaperLockedRules } from "@/lib/domain/listing-ai";
 import { RESTRICTED_CLAIMS } from "@/lib/domain/readiness";
 import type { Shop } from "@/lib/domain/shops";
-import { getStoredPrompt } from "@/lib/services/ai-prompts";
+import { getEffectivePrompt } from "@/lib/services/ai-prompts";
+import { setPlatformPromptFromShopAction } from "@/app/actions/platform";
+import { SETTING_SOURCE_LABELS } from "@/lib/domain/platform-defaults";
+import { isPlatformAdmin } from "@/lib/services/applications";
 import Link from "next/link";
 
 export const metadata = { title: "AI promptları" };
@@ -26,17 +29,21 @@ const SECTION: Record<Shop["businessType"], { title: string; where: string }> = 
  * Her bölüm yalnızca o mağazada “Prompt yönetimi” yetkisi olana (veya sahibe) açıktır.
  */
 export default async function PromptsPage() {
-  const shops = await listShops();
+  // Kendi mağazaları + (platform yöneticisi müşteri mağazasındaysa) açık olan müşteri mağazası.
+  const active = await getActiveShop();
+  const shops = (await listShops()).filter((s) => s.own !== false || s.id === active.id);
   const rows = await Promise.all(
     shops.map(async (shop) => {
       const access = await getMemberAccessForShop(shop.id);
       if (!hasPermission(access, "prompt-management")) return null;
       const repo = await getRepositoryForShop(shop.id);
-      const stored = repo ? await getStoredPrompt(repo, "LISTING") : null;
-      return { shop, stored, current: resolveInstructions(stored, shop.businessType) };
+      if (!repo) return null;
+      const eff = await getEffectivePrompt(repo, shop.businessType);
+      return { shop, stored: eff.stored, source: eff.source, current: eff.instructions };
     }),
   );
   const editable = rows.filter((r) => r !== null);
+  const platformAdmin = await isPlatformAdmin();
   if (editable.length === 0) redirect("/erisim-yok");
   // Duvar kâğıdı önce, sonra 3D.
   editable.sort((a, b) => a.shop.businessType.localeCompare(b.shop.businessType) * -1);
@@ -54,7 +61,7 @@ export default async function PromptsPage() {
       </Notice>
 
       <div className={editable.length > 1 ? "grid gap-6 xl:grid-cols-2" : "grid gap-6"}>
-        {editable.map(({ shop, stored, current }) => {
+        {editable.map(({ shop, stored, source, current }) => {
           const figure = shop.businessType === "FIGURE_3D";
           const locked = figure ? figureLockedRules("<seri adı>", false) : wallpaperLockedRules(false, Object.keys(RESTRICTED_CLAIMS));
           const s = SECTION[shop.businessType];
@@ -66,10 +73,14 @@ export default async function PromptsPage() {
                   <>
                     Mağaza: <b>{shop.name}</b> · Kullanıldığı yer: {s.where}
                     <br />
-                    {stored ? `Son düzenleyen ${stored.updatedBy ?? "—"}, ${new Date(stored.updatedAt).toLocaleString("tr-TR")}` : "Henüz değiştirilmedi: varsayılan talimat kullanılıyor."}
+                    {stored
+                      ? `Son düzenleyen ${stored.updatedBy ?? "—"}, ${new Date(stored.updatedAt).toLocaleString("tr-TR")}`
+                      : source === "PLATFORM"
+                        ? "Platformun ana talimatı kullanılıyor; platform yöneticisi güncelleyince burası da güncellenir."
+                        : "Henüz değiştirilmedi: sistemin varsayılan talimatı kullanılıyor."}
                   </>
                 }
-                action={stored ? <Badge tone="gold">Özel</Badge> : <Badge>Varsayılan</Badge>}
+                action={<Badge tone={source === "SHOP" ? "gold" : source === "PLATFORM" ? "teal" : "neutral"}>{SETTING_SOURCE_LABELS[source]}</Badge>}
               />
               <div className="space-y-4 p-5">
                 <ActionForm
@@ -92,14 +103,23 @@ export default async function PromptsPage() {
                     />
                   </Field>
                 </ActionForm>
-                {stored && (
-                  <form action={resetAiPromptAction.bind(null, shop.id)}>
-                    <input type="hidden" name="promptKey" value="LISTING" />
-                    <Button variant="ghost" className="px-0 text-xs text-burgundy">
-                      Varsayılana dön
-                    </Button>
-                  </form>
-                )}
+                <div className="flex flex-wrap gap-4">
+                  {stored && (
+                    <form action={resetAiPromptAction.bind(null, shop.id)}>
+                      <input type="hidden" name="promptKey" value="LISTING" />
+                      <Button variant="ghost" className="px-0 text-xs text-burgundy">
+                        Mağazaya özel talimatı sil (platform/sistem varsayılanına dön)
+                      </Button>
+                    </form>
+                  )}
+                  {platformAdmin && source !== "PLATFORM" && (
+                    <form action={setPlatformPromptFromShopAction.bind(null, shop.id)}>
+                      <Button variant="ghost" className="px-0 text-xs text-teal" title="Kendi talimatı olmayan bütün mağazalar bu talimatı kullanır.">
+                        Bu talimatı {figure ? "3D figür" : "duvar kâğıdı"} mağazaları için platform varsayılanı yap
+                      </Button>
+                    </form>
+                  )}
+                </div>
                 <details className="text-sm">
                   <summary className="cursor-pointer text-teal">Kilitli kurallar (otomatik eklenir, değiştirilemez)</summary>
                   <ul className="mt-2 list-disc space-y-1 pl-5 text-xs">

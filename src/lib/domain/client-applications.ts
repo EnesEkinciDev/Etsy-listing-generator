@@ -17,20 +17,20 @@ export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
 };
 
 /**
- * Başvuru türü. STUDIO_USER: Studio OS'u kendi Etsy mağazası için kullanmak ister;
+ * Başvuru türü. STUDIO_USER: Craftspire'ı kendi Etsy mağazası için kullanmak ister;
  * onayda hiçbir mağazaya bağlanmaz, girişte kendi mağazasını ve API anahtarlarını kurar.
  * PRODUCTION_CLIENT: siparişlerini bize ürettirmek ister; onayda müşteri portalı açılır.
  */
 export const APPLICATION_KINDS = ["STUDIO_USER", "PRODUCTION_CLIENT"] as const;
 export type ApplicationKind = (typeof APPLICATION_KINDS)[number];
 export const APPLICATION_KIND_LABELS: Record<ApplicationKind, string> = {
-  STUDIO_USER: "Studio OS kullanıcısı (kendi mağazası)",
+  STUDIO_USER: "Mağaza sahibi (kendi mağazası)",
   PRODUCTION_CLIENT: "Üretim müşterisi (portal)",
 };
 export const APPLICATION_KIND_OPTIONS: { value: ApplicationKind; label: string; description: string }[] = [
   {
     value: "STUDIO_USER",
-    label: "Studio OS'u kendi mağazam için kullanmak",
+    label: "Craftspire'ı kendi mağazam için kullanmak",
     description: "Kendi Etsy mağazanızı tanımlar, kendi Etsy API anahtarınızı bağlar; ürün, ilan, fiyat ve satış takibini bu panelden yaparsınız.",
   },
   {
@@ -51,7 +51,7 @@ export const MONTHLY_ORDER_OPTIONS = ["1–10", "11–50", "51–200", "200+", "
 export interface ClientApplication {
   id: string;
   kind: ApplicationKind;
-  /** Üretim müşterisinde hedef mağaza; Studio OS kullanıcısında null (Supabase satırından gelir). */
+  /** Üretim müşterisinde hedef mağaza; mağaza sahibinde null (Supabase satırından gelir). */
   workspaceId?: string | null;
   status: ApplicationStatus;
   contactName: string;
@@ -113,7 +113,7 @@ const shopUrl = z.preprocess(
 
 export const applicationSchema = z.object({
   kind: z.enum(APPLICATION_KINDS, { error: "Ne için başvurduğunuzu seçin." }),
-  /** Yalnızca üretim müşterisinde anlamlı; Studio OS kullanıcısında yok sayılır. */
+  /** Yalnızca üretim müşterisinde anlamlı; mağaza sahibinde yok sayılır. */
   businessType: z.preprocess((v) => (v === undefined || v === "" ? "FIGURE_3D" : v), z.enum(["FIGURE_3D", "WALLPAPER_POD"], { error: "Hizmet seçin." })),
   contactName: z.preprocess(trimmed, z.string({ error: "Ad soyad gerekli." }).min(2, "Ad soyad en az 2 karakter.").max(120, "Ad soyad en fazla 120 karakter.")),
   email: z.preprocess((v) => (typeof v === "string" ? v.trim().toLowerCase() : v), z.email("Geçerli bir e-posta girin.").max(254)),

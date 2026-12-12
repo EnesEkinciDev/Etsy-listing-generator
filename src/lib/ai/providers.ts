@@ -11,6 +11,7 @@
  * kişisel veri gönderilmez (Gemini ücretsiz katmanı girdileri ürün geliştirmede kullanabilir).
  */
 import { DEFAULT_TEXT_MODELS } from "@/lib/integrations/catalog";
+import { BRAND } from "@/lib/config/brand";
 
 export const TEXT_PROVIDERS = ["gemini", "groq", "openrouter", "mistral", "cloudflare", "anthropic"] as const;
 export type TextProviderId = (typeof TEXT_PROVIDERS)[number];
@@ -106,7 +107,7 @@ export function openAiEndpoint(p: ResolvedProvider): { url: string; headers: Rec
       return {
         url: "https://openrouter.ai/api/v1/chat/completions",
         // X-Title: OpenRouter panelinde uygulamayı tanımlamak için (kişisel bilgi değil)
-        headers: { Authorization: `Bearer ${v.OPENROUTER_API_KEY}`, "X-Title": "Studio OS" },
+        headers: { Authorization: `Bearer ${v.OPENROUTER_API_KEY}`, "X-Title": BRAND.name },
       };
     case "mistral":
       return { url: "https://api.mistral.ai/v1/chat/completions", headers: { Authorization: `Bearer ${v.MISTRAL_API_KEY}` } };

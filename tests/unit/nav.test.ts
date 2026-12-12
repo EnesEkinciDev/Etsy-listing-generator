@@ -1,40 +1,50 @@
 import { describe, expect, it } from "vitest";
-import { locateNav, NAV, NAV_GROUPS } from "@/components/shell/nav";
+import { locateSection, NAV, NAV_SECTIONS, visibleSections } from "@/components/shell/nav";
 import { MODULES } from "@/lib/domain/access";
 import { hiddenNavFor } from "@/lib/domain/shops";
 
-describe("menü gruplaması", () => {
-  it("mağazaya uyan her modül o mağazanın menüsünde tam bir kez yer alır", () => {
+describe("menü bölümleri", () => {
+  it("her iş modelinde menü en fazla 7 bölümdür ve her sayfa tam bir kez yer alır", () => {
     for (const type of ["WALLPAPER_POD", "FIGURE_3D"] as const) {
-      const hrefs = NAV_GROUPS[type].flatMap((g) => g.items.map((i) => i.href));
-      const hidden = hiddenNavFor(type);
-      for (const m of MODULES) expect(hrefs.filter((h) => h === m.href)).toHaveLength(hidden.includes(m.href) ? 0 : 1);
-      expect(hrefs).toContain("/admin");
+      expect(NAV_SECTIONS[type].length).toBeLessThanOrEqual(7);
+      const hrefs = NAV_SECTIONS[type].flatMap((s) => s.items.map((i) => i.href));
       expect(new Set(hrefs).size).toBe(hrefs.length);
-      expect(hrefs.length).toBe(NAV.length - hidden.length);
+      expect(hrefs.length).toBe(NAV.length);
+      expect(hrefs).toContain("/admin");
     }
+  });
+
+  it("iş modeline uymayan sayfalar görünür bölümlerden düşer", () => {
+    const fig = visibleSections("FIGURE_3D", hiddenNavFor("FIGURE_3D")).flatMap((s) => s.items.map((i) => i.href));
+    expect(fig).not.toContain("/design-studio");
+    expect(fig).not.toContain("/production");
+    expect(fig).toContain("/sizes");
+    const wp = visibleSections("WALLPAPER_POD", hiddenNavFor("WALLPAPER_POD")).flatMap((s) => s.items.map((i) => i.href));
+    expect(wp).not.toContain("/sizes");
+    // Yakında gelecek modül menüde görünmez
+    expect(wp).not.toContain("/automations");
   });
 
   it("menü etiketleri Yönetim'deki modül adlarıyla aynıdır", () => {
     for (const m of MODULES) expect(NAV.find((n) => n.href === m.href)?.label).toBe(m.label);
   });
 
-  it("alt sayfa doğru adımı ve sonraki adımı bulur", () => {
-    const loc = locateNav("WALLPAPER_POD", "/mockup-studio/abc");
+  it("alt sayfa doğru bölümü ve sekmeyi bulur", () => {
+    const loc = locateSection("WALLPAPER_POD", "/mockup-studio/abc");
+    expect(loc?.section.key).toBe("products");
     expect(loc?.item.href).toBe("/mockup-studio");
-    expect(loc?.group.step).toBe(2);
-    expect(loc?.next?.item.href).toBe("/production");
+    expect(locateSection("WALLPAPER_POD", "/settings/shops")?.item.href).toBe("/settings");
+    expect(locateSection("WALLPAPER_POD", "/production")?.section.key).toBe("settings");
   });
 
-  it("sonraki adım gizli ve yakında gelecek modülleri atlar", () => {
-    const hidden = hiddenNavFor("FIGURE_3D");
-    expect(locateNav("FIGURE_3D", "/pricing", hidden)?.next?.item.href).toBe("/listings");
-    expect(locateNav("WALLPAPER_POD", "/analytics")?.next).toBeNull();
-    expect(locateNav("WALLPAPER_POD", "/settings/shops")?.next).toBeNull();
+  it("yetkisiz sayfa sekmelerde görünmez; bölümün tüm sayfaları gizliyse bölüm de gizlenir", () => {
+    const loc = locateSection("WALLPAPER_POD", "/listings", ["/pinterest"]);
+    expect(loc?.items.map((i) => i.href)).toEqual(["/listings"]);
+    expect(visibleSections("WALLPAPER_POD", ["/listings", "/pinterest"]).some((s) => s.section.key === "marketing")).toBe(false);
   });
 
-  it("/intelligence yolu /intelligence-x gibi benzer önekle karışmaz", () => {
-    expect(locateNav("WALLPAPER_POD", "/products-x")).toBeNull();
-    expect(locateNav("WALLPAPER_POD", "/erisim-yok")).toBeNull();
+  it("benzer önekli yollar karışmaz", () => {
+    expect(locateSection("WALLPAPER_POD", "/products-x")).toBeNull();
+    expect(locateSection("WALLPAPER_POD", "/erisim-yok")).toBeNull();
   });
 });

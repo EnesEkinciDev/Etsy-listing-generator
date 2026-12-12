@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/brand/brand-mark";
 import Link from "next/link";
 import { ApplicationForm } from "./application-form";
 
@@ -11,11 +12,12 @@ export default function ApplyPage() {
   return (
     <main className="min-h-screen bg-charcoal px-4 py-10">
       <div className="mx-auto w-full max-w-2xl rounded-lg bg-ivory p-8 shadow-xl">
-        <p className="font-serif text-3xl">Vesper Fern</p>
-        <p className="mb-6 text-[11px] uppercase tracking-[0.2em] text-gold">Studio OS · Hesap başvurusu</p>
+        <div className="mb-6">
+          <BrandMark sub="Hesap başvurusu" />
+        </div>
         <h1 className="text-2xl font-semibold">Hesap başvurusu</h1>
         <p className="mt-2 text-sm text-muted">
-          Studio OS ile kendi Etsy mağazanızı yönetebilir ya da siparişlerinizi bize ürettirebilirsiniz. Formu doldurun; başvurunuzu inceleyip
+          Craftspire ile kendi Etsy mağazanızı yönetebilir ya da siparişlerinizi bize ürettirebilirsiniz. Formu doldurun; başvurunuzu inceleyip
           onaylarsak e-postanıza davet gelir.
         </p>
         <ol className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
