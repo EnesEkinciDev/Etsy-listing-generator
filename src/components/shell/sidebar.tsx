@@ -9,6 +9,8 @@ export interface SidebarShop {
   id: string;
   name: string;
   businessType: "WALLPAPER_POD" | "FIGURE_3D";
+  /** false: platform yöneticisinin eriştiği müşteri mağazası. */
+  own: boolean;
 }
 
 export function Sidebar({
@@ -33,6 +35,8 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const active = shops.find((s) => s.id === activeShopId);
+  const ownShops = shops.filter((s) => s.own);
+  const tenantShops = shops.filter((s) => !s.own);
   const type = active?.businessType ?? "WALLPAPER_POD";
   const sections = visibleSections(type, hiddenNav);
   const currentSection = locateSection(type, pathname, hiddenNav)?.section.key ?? null;
@@ -53,13 +57,35 @@ export function Sidebar({
           onChange={(e) => e.currentTarget.form?.requestSubmit()}
           className="mt-1 w-full rounded bg-charcoal px-1 py-1 text-sm text-ivory focus:outline-none"
         >
-          {shops.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
+          {tenantShops.length === 0 ? (
+            ownShops.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))
+          ) : (
+            <>
+              <optgroup label="Mağazalarım">
+                {ownShops.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Müşteri mağazaları">
+                {tenantShops.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </optgroup>
+            </>
+          )}
         </select>
-        <p className="mt-1 px-1 text-[10px] text-gold">{active?.businessType === "FIGURE_3D" ? "3D baskı figür" : "Duvar kâğıdı POD"}</p>
+        <p className="mt-1 px-1 text-[10px] text-gold">
+          {active?.businessType === "FIGURE_3D" ? "3D baskı figür" : "Duvar kâğıdı POD"}
+          {active && !active.own && " · müşteri mağazası"}
+        </p>
         <noscript>
           <button className="mt-1 text-xs text-gold underline">Geç</button>
         </noscript>

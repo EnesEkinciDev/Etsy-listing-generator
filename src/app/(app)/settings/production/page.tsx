@@ -1,8 +1,11 @@
 import { saveFeeScheduleAction, saveMaterialAction, saveSizeAction } from "@/app/actions/settings";
+import { setPlatformFeesFromShopAction, usePlatformFeesAction } from "@/app/actions/platform";
+import { getPlatformDefault } from "@/lib/data/platform-defaults";
+import { isPlatformAdmin } from "@/lib/services/applications";
 import { VerificationBadge } from "@/components/badges";
 import { SettingsNav } from "@/components/settings-nav";
 import { ActionForm } from "@/components/settings-forms";
-import { Card, CardHeader, Field, Input, Notice, PageHeader, Select } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, Field, Input, Notice, PageHeader, Select } from "@/components/ui";
 import { getRepository } from "@/lib/data";
 import { SIZE_KIND_LABELS, SIZE_KINDS, type VerificationStatus } from "@/lib/domain/types";
 
@@ -22,7 +25,15 @@ const pct = (n: number) => Math.round(n * 100000) / 1000;
 
 export default async function ProductionSettingsPage() {
   const repo = await getRepository();
-  const [fees, materials, sizes] = await Promise.all([repo.getActiveFeeSchedule(), repo.listMaterials(), repo.listSizes()]);
+  const [fees, materials, sizes, brand, platformFees, platformAdmin] = await Promise.all([
+    repo.getActiveFeeSchedule(),
+    repo.listMaterials(),
+    repo.listSizes(),
+    repo.getBrandSettings(),
+    getPlatformDefault("FEE_SCHEDULE", "ALL"),
+    isPlatformAdmin(),
+  ]);
+  const ownFees = brand.feeSource === "OWN" || !platformFees;
   const muralCount = sizes.filter((s) => s.kind === "MURAL").length;
   return (
     <div className="max-w-6xl space-y-6">
@@ -34,11 +45,30 @@ export default async function ProductionSettingsPage() {
           title={
             <span className="flex items-center gap-2">
               Etsy ücret tablosu <VerificationBadge status={fees.verification} />
+              {fees.fromPlatform ? <Badge tone="teal">Platform varsayılanı</Badge> : platformFees ? <Badge tone="gold">Bu mağazaya özel</Badge> : null}
             </span>
           }
           description="Ücretler sabit kodlanmaz. Varsayılan tablo ABD'de kurulu mağaza içindir (Etsy ücret politikası, 5 Eki 2026). Offsite Ads: son 365 günde $10.000+ satıştan sonra %12'ye düşer. Etsy ücretleri değiştirirse buradan güncelleyin."
         />
         <div className="p-5">
+          {fees.fromPlatform && (
+            <p className="mb-4 text-sm text-muted" data-testid="fee-source">
+              Bu mağaza platformun ana ücret tablosunu kullanıyor; tablo güncellenince burası da güncellenir. Aşağıdan kaydederseniz mağazaya özel tablo oluşur.
+            </p>
+          )}
+          {!fees.fromPlatform && platformFees && (
+            <form action={usePlatformFeesAction} className="mb-4 flex flex-wrap items-center gap-3 text-sm" data-testid="fee-source">
+              <span className="text-muted">Bu mağaza kendi ücret tablosunu kullanıyor.</span>
+              <Button variant="secondary" className="text-xs">
+                Platform ücret tablosunu kullan
+              </Button>
+            </form>
+          )}
+          {platformAdmin && ownFees && (
+            <ActionForm action={setPlatformFeesFromShopAction} variant="secondary" submitLabel="Bu tabloyu platform varsayılanı yap" className="mb-4 flex flex-wrap items-center gap-3">
+              <span className="text-xs text-muted">Platform yöneticisi: kayıtlı tabloyu kendi tablosu olmayan bütün mağazalara uygular.</span>
+            </ActionForm>
+          )}
           <ActionForm action={saveFeeScheduleAction} className="grid gap-4 md:grid-cols-4">
             <Field label="Ad" htmlFor="name">
               <Input id="name" name="name" defaultValue={fees.name} />

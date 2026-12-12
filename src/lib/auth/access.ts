@@ -28,7 +28,13 @@ export const getMemberAccessForShop = cache(async (shopId: string): Promise<Memb
   // Migration'lar henüz uygulanmamışsa eski davranış: yetki yok / tüm modüller.
   if (res.error && /permissions/.test(res.error.message)) res = await q("role, modules");
   if (res.error && /modules/.test(res.error.message)) res = await q("role");
-  if (res.error || !res.data) return null;
+  if (res.error) return null;
+  if (!res.data) {
+    // Platform yöneticisi üyesi olmadığı müşteri mağazasında sahip yetkisiyle çalışır (RLS de aynı kuralı uygular).
+    const pa = await sb.from("platform_accounts").select("is_admin").eq("user_id", user.id).maybeSingle();
+    if (pa.error || !pa.data?.is_admin) return null;
+    return { workspaceId: shopId, role: "OWNER", modules: null, permissions: [], viaPlatformAdmin: true };
+  }
   const row = res.data as unknown as { role: Role; modules?: string[] | null; permissions?: string[] | null };
   return {
     workspaceId: shopId,

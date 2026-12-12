@@ -75,7 +75,9 @@ export const getSecretContext = cache(async (): Promise<SecretContext> => {
   const material = e.SECRETS_ENCRYPTION_KEY ?? e.AUTH_SECRET;
   const key = material ? deriveKey(material) : null;
   const noKey = "Panelden anahtar kaydetmek için sunucuda SECRETS_ENCRYPTION_KEY (en az 32 karakter) tanımlanmalı.";
-  const [shop, primary] = await Promise.all([getActiveShop(), getPrimaryShop()]);
+  const [shop, ownPrimary] = await Promise.all([getActiveShop(), getPrimaryShop()]);
+  // Platform yöneticisi müşteri mağazasındayken o mağazanın anahtarlarını görür (kendi ortak anahtarlarını değil).
+  const primary = shop.own === false ? shop : ownPrimary;
   const names = { shopName: shop.name, accountShopName: primary.name };
 
   if (backendMode() === "local") {

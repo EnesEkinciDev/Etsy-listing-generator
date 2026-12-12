@@ -63,7 +63,13 @@ export async function proxy(request: NextRequest) {
       if (!portal.error && (portal.data ?? []).length > 0) return withCookies(NextResponse.redirect(new URL("/portal", request.url)));
       return response; // ilk kurulum: mağaza listShops() içinde oluşturulur
     }
-    const active = pickActiveWorkspace(rows, request.cookies.get("vf_shop")?.value, process.env.SUPABASE_WORKSPACE_ID || undefined);
+    const cookieShop = request.cookies.get("vf_shop")?.value;
+    if (cookieShop && !rows.some((r) => r.workspaceId === cookieShop)) {
+      // Üyesi olmadığı mağaza seçili: platform yöneticisiyse sahip yetkisiyle her modül açıktır (RLS aynı kuralı uygular).
+      const pa = await supabase.from("platform_accounts").select("is_admin").eq("user_id", data.user.id).maybeSingle();
+      if (!pa.error && pa.data?.is_admin) return response;
+    }
+    const active = pickActiveWorkspace(rows, cookieShop, process.env.SUPABASE_WORKSPACE_ID || undefined);
     if (isPathAllowed(active, pathname)) return response;
     if (pathname.startsWith("/api/") || request.headers.has("next-action")) {
       return withCookies(NextResponse.json({ error: "Bu modül için yetkiniz yok." }, { status: 403 }));

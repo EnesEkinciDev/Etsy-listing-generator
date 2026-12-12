@@ -44,6 +44,7 @@ const I = {
   materials: { href: "/materials", label: "Malzemeler", hint: "Reçine, filament, boya ve sarfların paket fiyatları; birim fiyat ve boy maliyeti buradan hesaplanır." },
   settings: { href: "/settings", label: "Ayarlar", tab: "Mağaza & anahtarlar", hint: "Marka, mağazalar, üretim ücretleri ve entegrasyon anahtarları." },
   prompts: { href: "/prompts", label: "AI promptları", hint: "“AI ile oluştur”un ilan yazarken izlediği talimatlar: duvar kâğıdı ve 3D yan yana." },
+  platform: { href: "/platform", label: "Tüm mağazalar", hint: "Platformdaki bütün müşteri mağazaları; sorun olduğunda müşterinin panelini buradan açın." },
   admin: { href: "/admin", label: "Yönetim", hint: "Ekip üyeleri, hangi modülü kimin kullanacağı ve özel yetkiler (fiyat, prompt)." },
 } satisfies Record<string, NavItem>;
 
@@ -67,8 +68,8 @@ const S = {
   settings: {
     key: "settings",
     label: "Ayarlar",
-    hint: "Mağaza, katalog, AI talimatları, ekip ve başvurular.",
-    items: [I.settings, I.production, I.prompts, I.admin, I.applications],
+    hint: "Mağaza, katalog, AI talimatları, ekip, başvurular ve tüm mağazalar.",
+    items: [I.settings, I.production, I.prompts, I.admin, I.applications, I.platform],
   },
 } satisfies Record<string, NavSection>;
 

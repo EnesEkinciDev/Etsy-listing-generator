@@ -805,6 +805,23 @@ try {
   const perfText = (await page.getByTestId("pin-performance").textContent()) ?? "";
   check("Performans: gösterim ve dış tıklama oranı, eksik pin tıklaması “Veri yok”", perfText.includes("1,000") && perfText.includes("%2.50") && perfText.includes("Veri yok"));
   await shot("22-pinterest");
+
+  // ───────────── Platform: tüm mağazalar + ana ayarlar ─────────────
+  await page.goto(`${BASE}/platform`);
+  check("Tüm mağazalar ekranı mağazaları listeler", ((await page.getByTestId("platform-shops").last().textContent()) ?? "").includes("MinorDeitiesUS"));
+  check("Ana ayarlar başlangıçta sistem varsayılanı", (await page.getByTestId("platform-defaults").getByText("Ayarlandı").count()) === 0);
+  await page.goto(`${BASE}/settings/production`);
+  await page.getByRole("button", { name: "Bu tabloyu platform varsayılanı yap", exact: true }).click();
+  // Başarıdan sonra form kaybolur (mağaza artık platform tablosunu kullanır); bilgi satırı görünür.
+  await page.getByText("platformun ana ücret tablosunu").waitFor({ timeout: 15_000 });
+  check("Mağaza platform ücret tablosunu kullanır", (await page.getByText("Platform varsayılanı", { exact: true }).count()) >= 1);
+  await page.goto(`${BASE}/prompts`);
+  await page.getByTestId("prompt-WALLPAPER_POD").getByRole("button", { name: /platform varsayılanı yap/ }).click();
+  await page.getByTestId("prompt-WALLPAPER_POD").getByText("Platform varsayılanı", { exact: true }).waitFor({ timeout: 15_000 });
+  check("Duvar kâğıdı talimatı platform varsayılanı olur", true);
+  await page.goto(`${BASE}/platform`);
+  check("Ana ayarlarda iki varsayılan ayarlı görünür", (await page.getByTestId("platform-defaults").getByText("Ayarlandı").count()) === 2);
+  await shot("45-platform");
   }
 } catch (e) {
   check("Beklenmeyen hata", false, String(e));
