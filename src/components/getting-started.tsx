@@ -2,12 +2,12 @@ import Link from "next/link";
 import type { StartStep } from "@/lib/services/getting-started";
 import { cn } from "@/lib/cn";
 
-/** Genel Bakış'taki adım adım başlangıç rehberi. Tamamlanınca kapalı gelir. */
+/** Genel Bakış'taki adım adım başlangıç rehberi. Tüm adımlar tamamlanınca gizlenir. */
 export function GettingStarted({ steps, shopLabel }: { steps: StartStep[]; shopLabel: string }) {
-  if (steps.length === 0) return null;
   const done = steps.filter((s) => s.done).length;
   const nextIdx = steps.findIndex((s) => !s.done);
   const allDone = nextIdx < 0;
+  if (steps.length === 0 || allDone) return null;
   return (
     <details open={!allDone} className="group rounded-lg border border-line bg-white" data-testid="getting-started">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">

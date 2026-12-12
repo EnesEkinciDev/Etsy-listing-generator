@@ -8,7 +8,7 @@ import { hiddenNavFor } from "@/lib/domain/shops";
 import { getMemberAccess } from "@/lib/auth/access";
 import { isPathAllowed } from "@/lib/domain/access";
 import { NAV } from "@/components/shell/nav";
-import { PageGuide } from "@/components/shell/page-guide";
+import { SectionTabs } from "@/components/shell/section-tabs";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
@@ -34,7 +34,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         badges={badges}
       />
       <main className="min-w-0 flex-1 px-8 py-8">
-        <PageGuide businessType={active.businessType} hidden={hidden} />
+        <SectionTabs businessType={active.businessType} hidden={hidden} badges={badges} />
         {children}
       </main>
     </div>

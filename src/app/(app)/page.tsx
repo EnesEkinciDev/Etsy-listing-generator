@@ -53,7 +53,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     <div className="space-y-6">
       <PageHeader
         title="Genel Bakış"
-        description={`${shop.name}: mağazanın durumu, bugünün işleri ve nereden başlayacağınız. Soldaki menü iş akışı sırasındadır; numaralı adımları yukarıdan aşağı izleyin.`}
+        description={`${shop.name}: mağazanın durumu ve bugünün işleri.`}
         action={
           <div className="flex items-center gap-2">
             {demoCount > 0 && (
@@ -94,25 +94,53 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         </Card>
       )}
 
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
-        <Stat label="Bugün (tam boy)" value={d1.fullSizeOrders} sub={`${d1.sampleOrders} numune`} />
-        <Stat label="Son 7 gün" value={d7.fullSizeOrders} sub={`${d7.sampleOrders} numune · ort. ${d7.avgDailyFullSize}/gün`} />
-        <Stat label="Son 30 gün" value={d30.fullSizeOrders} sub={`${d30.sampleOrders} numune · ort. ${d30.avgDailyFullSize}/gün`} />
-        <Stat label="90 gün ortalaması" value={d90.avgDailyFullSize} sub="tam boy sipariş / gün" />
-        <Stat label="Ciro (30 gün)" value={usd(hasOrders ? d30.revenue : null)} sub={d30.averageOrderValue !== null ? `AOV ${usd(d30.averageOrderValue)}` : na} />
-        <Stat
-          label="Net katkı kârı (30 gün)"
-          value={usd(d30.contributionProfit)}
-          sub={d30.ordersMissingProfit ? `${d30.ordersMissingProfit} siparişin kârı bilinmiyor` : hasOrders ? "Sipariş bazlı" : na}
-          tone={d30.contributionProfit === null ? "muted" : undefined}
-        />
-        <Stat label="Ziyaret (30 gün)" value={t30.visits ?? na} tone={t30.visits === null ? "muted" : undefined} />
-        <Stat label="Conversion rate" value={t30.conversionRatePct === null ? na : `%${t30.conversionRatePct}`} tone={t30.conversionRatePct === null ? "muted" : undefined} />
-        <Stat label="Reklam harcaması" value={t30.adSpend === null ? na : usd(t30.adSpend)} tone={t30.adSpend === null ? "muted" : undefined} />
-        <Stat label="Reklam kaynaklı satış" value={t30.adRevenue === null ? na : usd(t30.adRevenue)} tone={t30.adRevenue === null ? "muted" : undefined} />
-        <Stat label="ROAS" value={t30.roas ?? na} tone={t30.roas === null ? "muted" : undefined} />
-        <Stat label="Aktif ilan" value={latestActive ?? active} sub={latestActive !== null ? "Son içe aktarılan değer" : "Sistemdeki yayındaki ürünler"} />
-      </section>
+      {hasOrders && (
+        <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <Stat label="Bugün (tam boy)" value={d1.fullSizeOrders} sub={`${d1.sampleOrders} numune`} />
+          <Stat label="Son 7 gün" value={d7.fullSizeOrders} sub={`${d7.sampleOrders} numune · ort. ${d7.avgDailyFullSize}/gün`} />
+          <Stat label="Son 30 gün" value={d30.fullSizeOrders} sub={`${d30.sampleOrders} numune · 90 gün ort. ${d90.avgDailyFullSize}/gün`} />
+          <Stat label="Ciro (30 gün)" value={usd(d30.revenue)} sub={d30.averageOrderValue !== null ? `Sipariş başı ${usd(d30.averageOrderValue)}` : na} />
+          <Stat
+            label="Kâr (30 gün)"
+            value={usd(d30.contributionProfit)}
+            sub={d30.ordersMissingProfit ? `${d30.ordersMissingProfit} siparişin kârı bilinmiyor` : "Sipariş bazlı net katkı"}
+            tone={d30.contributionProfit === null ? "muted" : undefined}
+          />
+          <Stat label="Aktif ilan" value={latestActive ?? active} sub={latestActive !== null ? "Son içe aktarılan değer" : "Sistemdeki yayındaki ürünler"} />
+        </section>
+      )}
+
+      {/* Trafik ve reklam: yalnızca verisi olan sayılar gösterilir; boşlar tek satırda toplanır. */}
+      {(() => {
+        const traffic = [
+          { label: "Ziyaret (30 gün)", value: t30.visits },
+          { label: "Dönüşüm oranı", value: t30.conversionRatePct === null ? null : `%${t30.conversionRatePct}` },
+          { label: "Reklam harcaması", value: t30.adSpend === null ? null : usd(t30.adSpend) },
+          { label: "Reklamdan satış", value: t30.adRevenue === null ? null : usd(t30.adRevenue) },
+          { label: "Reklam getirisi (ROAS)", value: t30.roas },
+        ];
+        const known = traffic.filter((t) => t.value !== null);
+        const missing = traffic.filter((t) => t.value === null);
+        return (
+          <>
+            {known.length > 0 && (
+              <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+                {known.map((t) => (
+                  <Stat key={t.label} label={t.label} value={t.value} />
+                ))}
+              </section>
+            )}
+            {hasOrders && missing.length > 0 && (
+              <p className="text-xs text-muted">
+                Henüz verisi olmayanlar: {missing.map((t) => t.label).join(", ")}.{" "}
+                <Link href="/analytics" className="text-teal hover:underline">
+                  Raporlar&apos;dan trafik CSV&apos;si içe aktarın →
+                </Link>
+              </p>
+            )}
+          </>
+        );
+      })()}
 
       <div className="grid items-start gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
@@ -150,7 +178,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
       <div className="grid gap-6 md:grid-cols-3">
         <Card>
-          <CardHeader title="Portföy" />
+          <CardHeader title="Ürünler" />
           <dl className="grid grid-cols-2 gap-3 p-5 text-sm">
             <dt className="text-muted">Toplam ürün</dt>
             <dd className="text-right font-medium">{products.length}</dd>
@@ -159,20 +187,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
             <dt className="text-muted">Bekleyen üretim</dt>
             <dd className="text-right font-medium">{pendingProduction}</dd>
           </dl>
-        </Card>
-        <Card className="md:col-span-2">
-          <CardHeader title="AI Daily Brief" description="Claude API ve veri entegrasyonları bağlandığında (Faz 2 ve 8) etkinleşir." />
-          <div className="space-y-2 p-5 text-sm text-muted">
-            <p>
-              Bu bölüm; hangi ürünlerin üretileceği, yükselen ürünler, kapak görseli/fiyat sorunları, Pinterest içerik ihtiyacı ve reklam
-              denemeleri gibi soruları gerekçe, veri kaynağı ve güven seviyesiyle yanıtlayacak. Şu an veri kaynağı ve AI sağlayıcısı
-              bağlı olmadığı için öneri üretilmiyor; boş öneri uydurulmaz.
-            </p>
-            <p>
-              Ürün başına satış getiren / getirmeyen ilan, en başarılı tasarım aileleri ve keyword kümeleri için ürün bazlı satış verisi
-              (Faz 7) gerekir.
-            </p>
-          </div>
         </Card>
       </div>
 
