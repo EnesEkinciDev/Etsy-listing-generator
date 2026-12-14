@@ -104,8 +104,8 @@ describe("3D figür AI ilanı", () => {
 
     const merged = mergeFigureAiListing(draft, ai);
     expect(merged.description.startsWith("Samus stands ready")).toBe(true);
-    expect(merged.description).toMatch(/not a digital STL file/);
-    expect(merged.description).toMatch(/PRODUCT DETAILS/);
+    expect(merged.description).toMatch(/No digital STL file is included/);
+    expect(merged.description).toMatch(/✨ Product Highlights/);
     expect(validateTitle(merged.title).valid).toBe(true);
   });
 

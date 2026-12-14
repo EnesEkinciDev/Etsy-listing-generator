@@ -540,6 +540,11 @@ try {
   const title = (await page.getByTestId("listing-title").textContent()) ?? "";
   check("US English ilan başlığı üretilir", title.startsWith("Apollo Figure, Greek Mythology God, 3D Printed Collectible Statue"));
   await shot("18-figure-listing");
+  check("Kural seti komut paneli 22 komut sunar", (await page.locator("#figure-command option").count()) === 22);
+  await page.selectOption("#figure-command", "tagset");
+  check("Seçilen komut ürün verisiyle birleşir", /KOMUT 05 \/ 13 ETİKET[\s\S]*<<<VERI/.test((await page.getByTestId("figure-commands").textContent()) ?? ""));
+  await page.getByTestId("figure-commands").scrollIntoViewIfNeeded();
+  await shot("46-figure-commands");
 
   await page.goto(figUrl);
   await page.selectOption("#status", "READY_TO_PUBLISH");
@@ -816,6 +821,7 @@ try {
   await page.getByText("platformun ana ücret tablosunu").waitFor({ timeout: 15_000 });
   check("Mağaza platform ücret tablosunu kullanır", (await page.getByText("Platform varsayılanı", { exact: true }).count()) >= 1);
   await page.goto(`${BASE}/prompts`);
+  check("AI promptları sayfasında MinorDeitiesUS kural seti görünür", ((await page.getByTestId("figure-playbook").textContent()) ?? "").includes("panel-1.0"));
   await page.getByTestId("prompt-WALLPAPER_POD").getByRole("button", { name: /platform varsayılanı yap/ }).click();
   await page.getByTestId("prompt-WALLPAPER_POD").getByText("Platform varsayılanı", { exact: true }).waitFor({ timeout: 15_000 });
   check("Duvar kâğıdı talimatı platform varsayılanı olur", true);

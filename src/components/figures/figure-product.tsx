@@ -2,6 +2,8 @@ import Link from "next/link";
 import { clearFigureListingAiAction, deleteFigureVariantAction, generateFigureListingWithAiAction, saveFigureSpecAction, saveFigureVariantAction } from "@/app/actions/figures";
 import type { TextProviderStatus } from "@/lib/ai/text";
 import { CopyButton } from "@/components/design/copy-button";
+import { FigureCommandPanel } from "@/components/figures/figure-commands";
+import { figurePromptInputs, playbookForShop } from "@/lib/domain/figure-playbook";
 import { ActionForm } from "@/components/settings-forms";
 import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Notice, Select } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -25,8 +27,9 @@ const val = (n: number | null | undefined) => (n === null || n === undefined ? "
 
 // ───────────────────────────── Figür bilgisi ─────────────────────────────
 
-export function FigureIdentityTab({ productId, data }: { productId: string; data: Data }) {
+export function FigureIdentityTab({ productId, data, shopName }: { productId: string; data: Data; shopName?: string }) {
   const s = data.spec;
+  const sections = playbookForShop(shopName).sections;
   return (
     <Card className="max-w-4xl">
       <CardHeader
@@ -41,8 +44,21 @@ export function FigureIdentityTab({ productId, data }: { productId: string; data
           <Field label="Seri / oyun" htmlFor="franchise" hint="Rakip araştırmasında kullanılır; Etsy marka kuralı nedeniyle başlık ve etiketlere eklenmez.">
             <Input id="franchise" name="franchise" defaultValue={s?.franchise ?? ""} />
           </Field>
-          <Field label="Mağaza bölümü" htmlFor="shopSection" hint="Etsy shop section, ör. Mythology & History">
-            <Input id="shopSection" name="shopSection" defaultValue={s?.shopSection ?? ""} />
+          <Field
+            label="Mağaza bölümü"
+            htmlFor="shopSection"
+            hint={sections.length ? "Mağazanın 12 bölümünden birini seçin (her ilanın en çok bir bölümü olur). Özel sipariş: Custom Orders." : "Etsy shop section, ör. Mythology & History"}
+          >
+            <Input id="shopSection" name="shopSection" defaultValue={s?.shopSection ?? ""} list={sections.length ? "figure-sections" : undefined} />
+            {sections.length > 0 && (
+              <datalist id="figure-sections">
+                {sections.map((x) => (
+                  <option key={x.id} value={x.name}>
+                    {x.id}
+                  </option>
+                ))}
+              </datalist>
+            )}
           </Field>
           <Field label="Model tasarımcısı (isteğe bağlı)" htmlFor="designerName" hint="Doluysa ilanda “3D model designed by …” satırı eklenir.">
             <Input id="designerName" name="designerName" defaultValue={s?.designerName ?? ""} />
@@ -316,7 +332,7 @@ export function FigurePricingTab({ data }: { data: Data }) {
 
 // ───────────────────────────── İlan taslağı ─────────────────────────────
 
-export function FigureListingTab({ productId, data, providers }: { productId: string; data: Data; providers: TextProviderStatus[] }) {
+export function FigureListingTab({ productId, data, providers, shopName }: { productId: string; data: Data; providers: TextProviderStatus[]; shopName?: string }) {
   const l = data.listing;
   if (!l)
     return (
@@ -325,6 +341,21 @@ export function FigureListingTab({ productId, data, providers }: { productId: st
       </Card>
     );
   const ai = data.ai;
+  const profile = playbookForShop(shopName);
+  const sizeById = new Map(data.sizes.map((z) => [z.id, z]));
+  const commandInputs = figurePromptInputs(
+    {
+      product: data.listingContext?.product ?? { name: l.title },
+      spec: data.spec,
+      sizes: data.listingContext?.sizes ?? [],
+      finishes: data.listingContext?.finishes ?? [],
+      priceRows: data.variants
+        .filter((v) => v.active)
+        .map((v) => ({ finish: v.finish, sizeLabel: sizeById.get(v.sizeId)?.label ?? "?", heightIn: sizeById.get(v.sizeId)?.heightIn ?? null, price: v.price, currency: v.currency })),
+      listing: { title: l.title, tags: l.tags, description: l.description },
+    },
+    profile,
+  );
   return (
     <div className="space-y-4">
       <Card>
@@ -402,6 +433,14 @@ export function FigureListingTab({ productId, data, providers }: { productId: st
       <Card>
         <CardHeader title="Açıklama" action={<CopyButton text={l.description} />} />
         <pre className="whitespace-pre-wrap p-5 font-sans text-sm">{l.description}</pre>
+      </Card>
+      <Card>
+        <CardHeader
+          title="Claude komutları (kural seti)"
+          description="22 komuttan birini seçin: sistem mesajı, yalnız o komut ve bu ürünün kayıtlı verisi tek metin olur. Kopyalayıp Claude'a yapıştırın; görselleri ayrıca ekleyin."
+          action={<Badge tone="teal">{profile.profile} · {profile.version}</Badge>}
+        />
+        <FigureCommandPanel profile={profile} inputs={commandInputs} />
       </Card>
       <Card>
         <CardHeader title="Malzemeler (Etsy materials)" />
