@@ -81,6 +81,19 @@ describe("sağlayıcı sırası ve çözümleme", () => {
     const body = buildOpenAiBody(ready[0], { system: "s", user: "u", maxTokens: 100, json: true });
     expect(body.messages.map((m) => m.role)).toEqual(["system", "user"]);
     expect(body.response_format).toEqual({ type: "json_object" });
+    // Varsayılan Gemini modeli düşünme seviyeli: düşük seviye + düşünme payı
+    expect(ready[0].model).toBe("gemini-4-hydrogen");
+    expect(body.reasoning_effort).toBe("low");
+    expect(body.max_tokens).toBe(100 + 8192);
+    const cf = buildOpenAiBody(ready[1], { system: "s", user: "u", maxTokens: 100 });
+    expect(cf.max_tokens).toBe(100);
+    expect("reasoning_effort" in cf).toBe(false);
+  });
+  it("eski Gemini modellerine düşünme seviyesi göndermez", () => {
+    const { ready } = resolveProviders(["gemini"], { ...KEYS, GEMINI_MODEL: "gemini-2.0-flash" });
+    const body = buildOpenAiBody(ready[0], { system: "s", user: "u", maxTokens: 100 });
+    expect("reasoning_effort" in body).toBe(false);
+    expect(body.max_tokens).toBe(100);
   });
   it("sağlayıcı sırası alanı biçimi doğrular", () => {
     const f = getField("AI_TEXT_PROVIDER_ORDER")!;

@@ -235,7 +235,7 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 - `src/lib/ai/providers.ts`: Gemini, Groq, OpenRouter, Mistral, Cloudflare Workers AI (OpenAI uyumlu tek istemci) ve Claude (resmi SDK). Sıra Ayarlar → Entegrasyonlar → “AI metin sağlayıcı sırası”ndan; anahtarı olmayan atlanır, limit/hata/bozuk JSON'da sıradakine geçilir.
 - `src/lib/domain/listing-ai.ts`: AI yalnızca başlık, 13 tag ve açıklama girişini yazar; malzeme/ölçü/üretim/uyarı bölümleri kural motorundan gelir. Tag'ler 20 karakter ve karakter setine göre temizlenir, eksikler kural motorundan tamamlanır. Sonuç `validateListing`'den geçer (uydurma iddia → DRAFT).
 - İlan sayfasında “AI ile oluştur” (anahtar yoksa gizli, yerine bağlantı notu). Sürümde `generator = ai:<sağlayıcı>:<model>`, atlanan sağlayıcılar SEO notlarında.
-- Varsayılan modeller (2026-12-05): gemini-3.8-flash, openai/gpt-oss-120b (Groq), openrouter/free, mistral-small-latest, @cf/openai/gpt-oss-120b, claude-opus-5-5. Hepsi panelden değiştirilebilir.
+- Varsayılan modeller (2026-12-05; Gemini 2026-12-14'te gemini-4-hydrogen oldu, düşünme seviyesi `low`): gemini-4-hydrogen, openai/gpt-oss-120b (Groq), openrouter/free, mistral-small-latest, @cf/openai/gpt-oss-120b, claude-opus-5-5. Hepsi panelden değiştirilebilir.
 
 ### Test edilenler
 - `tests/unit/ai-text.test.ts` (12 test): sıra çözümleme, uç noktalar, zincirde geri düşme, anahtarın hata kaydına sızmaması, JSON ayıklama, tag temizliği, mural/seamless cümlesinin korunması, uydurma iddianın doğrulamada yakalanması.

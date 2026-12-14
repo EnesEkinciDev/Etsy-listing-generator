@@ -22,9 +22,9 @@ export const INTEGRATION_KEYS = [
 ] as const;
 export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
 
-/** Metin sağlayıcılarının varsayılan modelleri (2026-12-05 itibarıyla ücretsiz katmanda olanlar). */
+/** Metin sağlayıcılarının varsayılan modelleri (ücretsiz katmanda olanlar; Gemini 2026-12-14'te güncellendi). */
 export const DEFAULT_TEXT_MODELS = {
-  gemini: "gemini-3.8-flash",
+  gemini: "gemini-4-hydrogen",
   groq: "openai/gpt-oss-120b",
   openrouter: "openrouter/free",
   mistral: "mistral-small-latest",

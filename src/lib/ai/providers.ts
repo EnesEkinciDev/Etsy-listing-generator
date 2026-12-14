@@ -121,14 +121,30 @@ export function openAiEndpoint(p: ResolvedProvider): { url: string; headers: Rec
   }
 }
 
+/**
+ * Düşünme seviyeli Gemini modelleri (3.x, 4.x; ör. gemini-4-hydrogen).
+ * Bu modellerde düşünme token'ları çıktı sınırından yer; varsayılan seviye
+ * (Gemini 4'te `high`) küçük bir `max_tokens` ile boş yanıta yol açabilir.
+ */
+export function isGeminiThinkingModel(p: ResolvedProvider): boolean {
+  return p.spec.id === "gemini" && /^(models\/)?gemini-([3-9]|\d{2,})/i.test(p.model);
+}
+
+/** Gemini düşünme modellerinde metin için yeterli seviye ve düşünmeye ayrılan pay. */
+export const GEMINI_REASONING_EFFORT = "low";
+export const GEMINI_THINKING_HEADROOM = 8192;
+
 export function buildOpenAiBody(p: ResolvedProvider, req: TextRequest) {
+  const thinking = isGeminiThinkingModel(p);
   return {
     model: p.model,
     messages: [
       { role: "system", content: req.system },
       { role: "user", content: req.user },
     ],
-    max_tokens: req.maxTokens,
+    max_tokens: thinking ? req.maxTokens + GEMINI_THINKING_HEADROOM : req.maxTokens,
+    // İlan metni derin akıl yürütme gerektirmez: düşük seviye hızlı ve ücretsiz kotayı korur.
+    ...(thinking ? { reasoning_effort: GEMINI_REASONING_EFFORT } : {}),
     ...(req.json ? { response_format: { type: "json_object" } } : {}),
   };
 }
