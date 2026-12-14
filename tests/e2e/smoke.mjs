@@ -540,6 +540,25 @@ try {
   const title = (await page.getByTestId("listing-title").textContent()) ?? "";
   check("US English ilan başlığı üretilir", title.startsWith("Apollo Figure, Greek Mythology God, 3D Printed Collectible Statue"));
   await shot("18-figure-listing");
+  check("Kural seti komut paneli KISA İLAN + 30 komut sunar (panel-2.0)", (await page.locator("#figure-command option").count()) === 31);
+  await page.selectOption("#figure-command", "tagset");
+  check("Seçilen komut ürün verisiyle birleşir", /KOMUT 05 \/ 13 ETİKET[\s\S]*<<<VERI/.test((await page.getByTestId("figure-commands").textContent()) ?? ""));
+  await page.getByTestId("figure-commands").scrollIntoViewIfNeeded();
+  await shot("46-figure-commands");
+
+  // Görselden ilan: ürün kartı açmadan görsel + kısa bilgi → kural seti promptu
+  await page.goto(`${BASE}/listings/from-image`);
+  check("Görselden ilan sayfası figür mağazasında açılır", (await page.getByTestId("image-listing").count()) === 1);
+  await page.setInputFiles("#image-listing-files", pngPath);
+  await page.getByTestId("image-listing-thumbs").waitFor();
+  await page.fill("#il-character", "Orin");
+  await page.fill("#il-sizes", "6 in, 45 cm");
+  const ilSizes = (await page.getByTestId("image-listing-sizes").textContent()) ?? "";
+  check("Boylar cm ve malzemeye çevrilir (40 cm eşiği)", ilSizes.includes("15.24 cm · Resin") && ilSizes.includes("45 cm · PLA"));
+  const ilPrompt = (await page.getByTestId("image-listing-prompt").textContent()) ?? "";
+  check("Prompt KISA İLAN + görsel dosya adı + girilen bilgiyi taşır", /KOMUT 00 \/ KISA İLAN/.test(ilPrompt) && ilPrompt.includes('"file": "pattern.png"') && ilPrompt.includes('"character": "Orin"'));
+  check("Görselden ilan yalnız görsel kabul eden 5 komutu sunar", (await page.locator("#image-listing-command option").count()) === 5);
+  await shot("50-image-listing");
 
   await page.goto(figUrl);
   await page.selectOption("#status", "READY_TO_PUBLISH");
@@ -716,6 +735,11 @@ try {
   check("Onaylı ilan export: ZIP listing.json + README + görseller + alt text", zip.status() === 200 && zbuf.readUInt32LE(0) === 0x04034b50 && names.includes("listing.json") && names.includes("README.txt") && names.some((n) => n.endsWith(".jpg")) && names.some((n) => n.endsWith(".alt.txt")) && !(zip.headers()["content-disposition"] ?? "").includes("_DRAFT"));
   check("Export README eksik gerçek fotoğrafı bildirir", zbuf.toString("utf8").includes("DETAIL"));
   await shot("19-listing-approved");
+  check("Duvar kâğıdı prompt paneli 23 komut sunar (vf-gemini-1.0)", (await page.locator("#wallpaper-command option").count()) === 23);
+  await page.selectOption("#wallpaper-command", "etsy_research");
+  check("Prompt yer tutucuları ürün verisiyle dolar", /ETSY ARAŞTIRMA[\s\S]*(SEAMLESS|MURAL) fiziksel[\s\S]*<<<VERI/.test((await page.getByTestId("wallpaper-commands").textContent()) ?? ""));
+  await page.getByTestId("wallpaper-commands").scrollIntoViewIfNeeded();
+  await shot("48-wallpaper-commands");
   await page.goto(`${BASE}/listings`);
   await shot("20-listings");
   await page.goto(`${BASE}/products/${pid}?tab=listing`);
@@ -816,6 +840,25 @@ try {
   await page.getByText("platformun ana ücret tablosunu").waitFor({ timeout: 15_000 });
   check("Mağaza platform ücret tablosunu kullanır", (await page.getByText("Platform varsayılanı", { exact: true }).count()) >= 1);
   await page.goto(`${BASE}/prompts`);
+  check("AI promptları sayfasında MinorDeitiesUS kural seti görünür", ((await page.getByTestId("figure-playbook").textContent()) ?? "").includes("panel-2.0"));
+  await shot("47-figure-playbook");
+  await page.getByTestId("figure-playbook").locator("select[name=playbookVersion]").selectOption("panel-1.0");
+  await page.getByTestId("figure-playbook").getByRole("button", { name: "Sürümü uygula" }).click();
+  await page.getByTestId("figure-playbook").getByText("Önceki sürüm seçili").waitFor({ timeout: 15_000 });
+  check("Önceki kural seti sürümüne dönülebilir (panel-1.0)", ((await page.getByTestId("figure-playbook").textContent()) ?? "").includes("22 komut"));
+  await page.getByTestId("figure-playbook").locator("select[name=playbookVersion]").selectOption("panel-2.0");
+  await page.getByTestId("figure-playbook").getByRole("button", { name: "Sürümü uygula" }).click();
+  await page.getByTestId("figure-playbook").getByText("En güncel sürüm").waitFor({ timeout: 15_000 });
+  check("En güncel sürüme geri dönülür", true);
+  check("Duvar kâğıdı kural seti kartı görünür", ((await page.getByTestId("wallpaper-playbook").textContent()) ?? "").includes("vf-gemini-1.0"));
+  await shot("49-wallpaper-playbook");
+  await page.getByTestId("wallpaper-playbook").locator("select[name=wallpaperPlaybookVersion]").selectOption("vf-legacy");
+  await page.getByTestId("wallpaper-playbook").getByRole("button", { name: "Sürümü uygula" }).click();
+  await page.getByTestId("wallpaper-playbook").getByText("Önceki sürüm seçili").waitFor({ timeout: 15_000 });
+  check("Duvar kâğıdında önceki düzene dönülür (eski AI talimatı)", ((await page.getByTestId("prompt-WALLPAPER_POD").textContent()) ?? "").includes("You write Etsy listing copy for an independent US wallpaper studio"));
+  await page.getByTestId("wallpaper-playbook").locator("select[name=wallpaperPlaybookVersion]").selectOption("vf-gemini-1.0");
+  await page.getByTestId("wallpaper-playbook").getByRole("button", { name: "Sürümü uygula" }).click();
+  await page.getByTestId("wallpaper-playbook").getByText("En güncel sürüm").waitFor({ timeout: 15_000 });
   await page.getByTestId("prompt-WALLPAPER_POD").getByRole("button", { name: /platform varsayılanı yap/ }).click();
   await page.getByTestId("prompt-WALLPAPER_POD").getByText("Platform varsayılanı", { exact: true }).waitFor({ timeout: 15_000 });
   check("Duvar kâğıdı talimatı platform varsayılanı olur", true);

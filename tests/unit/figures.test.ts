@@ -161,15 +161,18 @@ describe("Figür ilan taslağı", () => {
 
   it("Etsy kurallarına uyan başlık, etiket ve açıklama üretir", () => {
     const d = buildFigureListingDraft({ product, spec: spec({ designerName: "CarlosE" }), sizes, finishes: ["UNPAINTED", "PAINTED"], settings: RATES });
-    expect(d.title).toBe("Apollo Figure, Greek Mythology God, 3D Printed Collectible Statue, Painted or Unpainted");
+    expect(d.title).toBe("Apollo Figure, Greek Mythology God, 3D Printed Collectible Statue");
+    expect(d.title).not.toMatch(/Painted or Unpainted/);
     expect(validateTitle(d.title).valid).toBe(true);
     expect(validateTags(d.tags).valid).toBe(true);
     expect(d.tags.length).toBeLessThanOrEqual(13);
     expect(d.tags).toContain("greek god statue");
-    expect(d.description).toMatch(/not a digital STL file/);
-    expect(d.description).toMatch(/Up to 40 cm \(15.75 in\): 3D printing resin/);
+    expect(d.description).toMatch(/No digital STL file is included/);
+    expect(d.description).toMatch(/up to 15.75 in \(40 cm\) finished height are printed in resin/);
     expect(d.description).toMatch(/3D model designed by CarlosE/);
-    expect(d.description).toMatch(/up to 5 business days/);
+    expect(d.description).toMatch(/Production time: 1–5 business days/);
+    expect(d.description).toMatch(/Estimated shipping: 2–5 business days/);
+    expect(d.description).toMatch(/✨ Product Highlights[\s\S]*🎨 Painted & Unpainted Options[\s\S]*📏 Available Sizes & Materials[\s\S]*🚚 Processing & Shipping[\s\S]*💚 Design Credit/);
     expect(d.materials).toEqual(["Resin", "PLA", "Acrylic paint"]);
     expect(d.problems.filter((p) => /Doğrulanmamış/.test(p))).toEqual([]);
   });
@@ -225,7 +228,7 @@ describe("Mağaza iş modeli", () => {
     expect(productTypesFor("FIGURE_3D")).toEqual(["FIGURE", "FIGURE_SET", "CUSTOM_FIGURE"]);
     expect(productTypesFor("WALLPAPER_POD")).not.toContain("FIGURE");
     expect(hiddenNavFor("FIGURE_3D")).toContain("/design-studio");
-    expect(hiddenNavFor("WALLPAPER_POD")).toEqual(["/sizes", "/materials"]);
+    expect(hiddenNavFor("WALLPAPER_POD")).toEqual(["/sizes", "/materials", "/listings/from-image"]);
   });
   it("SKU ön eki önerisi ve figür varsayılanları", () => {
     expect(suggestSkuPrefix("MinorDeitiesUS")).toBe("MD");

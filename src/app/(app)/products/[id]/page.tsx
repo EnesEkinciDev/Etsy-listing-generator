@@ -349,10 +349,10 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
         </div>
       )}
 
-      {fig && tab === "figure" && <FigureIdentityTab productId={id} data={fig} />}
+      {fig && tab === "figure" && <FigureIdentityTab productId={id} data={fig} shopName={shop.name} />}
       {fig && tab === "variants" && <FigureVariantsTab productId={id} data={fig} />}
       {fig && tab === "pricing" && <FigurePricingTab data={fig} />}
-      {fig && tab === "listing" && <FigureListingTab productId={id} data={fig} providers={(await getTextProviderStatuses()).filter((p) => p.configured)} />}
+      {fig && tab === "listing" && <FigureListingTab productId={id} data={fig} shopName={shop.name} providers={(await getTextProviderStatuses()).filter((p) => p.configured)} />}
 
       {!figure && tab === "variants" && (
         <Card>
