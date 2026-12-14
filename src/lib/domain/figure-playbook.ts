@@ -20,22 +20,99 @@ import {
   FIGURE_SYSTEM_MESSAGE_TR,
 } from "./figure-playbook-content";
 
-export const FIGURE_PLAYBOOK_VERSION = FIGURE_PROFILE_JSON.version; // "panel-1.0"
-export const FIGURE_PLAYBOOK_BASIS = FIGURE_PROFILE_JSON.basis;
+import {
+  FIGURE_COMMAND_DEFS_V2,
+  FIGURE_ORIN_EXAMPLE_V2,
+  FIGURE_PERSONALIZATION_TEXTS_V2,
+  FIGURE_QUICK_START_TR_V2,
+  FIGURE_SHORT_OUTPUT_TR_V2,
+  FIGURE_SYSTEM_MESSAGE_TR_V2,
+} from "./figure-playbook-content-v2";
 
-export type FigureCommandId = (typeof FIGURE_COMMAND_DEFS)[number]["id"];
+// ───────────────────────────── Sürümler ─────────────────────────────
+
 export interface FigureCommand {
   no: string;
   label: string;
-  id: FigureCommandId;
+  id: string;
   inputs: readonly string[];
   text: string;
 }
-export const FIGURE_COMMANDS: readonly FigureCommand[] = FIGURE_COMMAND_DEFS;
-export const FIGURE_COMMAND_IDS = FIGURE_COMMANDS.map((c) => c.id) as FigureCommandId[];
 
-export function figureCommand(id: string): FigureCommand | null {
-  return FIGURE_COMMANDS.find((c) => c.id === id) ?? null;
+export interface FigurePlaybookVersionDef {
+  version: string;
+  basis: string;
+  /** Kaynak belgenin tarihi. */
+  date: string;
+  systemMessage: string;
+  commands: readonly FigureCommand[];
+  /** Alt metin çalışma sınırı (karakter). */
+  altMaxChars: number;
+  /** Alıcı kişiselleştirme talimatı sınırı (karakter); tanımsızsa null. */
+  personalizationMaxChars: number | null;
+  quickStart: string | null;
+  personalizationTexts: readonly { label: string; chars: number; text: string }[];
+  /** Referans örnek ilan; sistem komutu olarak gönderilmez. */
+  example: typeof FIGURE_ORIN_EXAMPLE_V2 | null;
+}
+
+/** KISA İLAN: yalnız seçili başlık, açıklama ve 13 etiket (panel-2.0). */
+const SHORT_COMMAND: FigureCommand = {
+  no: "00",
+  label: "KISA İLAN",
+  id: "short",
+  inputs: ["product", "images", "evidence"],
+  text: FIGURE_SHORT_OUTPUT_TR_V2.replace(/^KISA İLAN\s*—\s*/, ""),
+};
+
+export const FIGURE_PLAYBOOK_VERSIONS = {
+  "panel-1.0": {
+    version: "panel-1.0",
+    basis: FIGURE_PROFILE_JSON.basis,
+    date: "2026-12-14",
+    systemMessage: FIGURE_SYSTEM_MESSAGE_TR,
+    commands: FIGURE_COMMAND_DEFS,
+    altMaxChars: FIGURE_PROFILE_JSON.gallery.alt_max_internal,
+    personalizationMaxChars: null,
+    quickStart: null,
+    personalizationTexts: [],
+    example: null,
+  },
+  "panel-2.0": {
+    version: "panel-2.0",
+    basis: "V7.0 + 2026-12-06 Mina + DigiStudio 2026-12-14",
+    date: "2026-12-14",
+    systemMessage: FIGURE_SYSTEM_MESSAGE_TR_V2,
+    commands: [SHORT_COMMAND, ...FIGURE_COMMAND_DEFS_V2],
+    altMaxChars: 250,
+    personalizationMaxChars: 120,
+    quickStart: FIGURE_QUICK_START_TR_V2,
+    personalizationTexts: FIGURE_PERSONALIZATION_TEXTS_V2,
+    example: FIGURE_ORIN_EXAMPLE_V2,
+  },
+} as const satisfies Record<string, FigurePlaybookVersionDef>;
+
+export type FigurePlaybookVersion = keyof typeof FIGURE_PLAYBOOK_VERSIONS;
+export const FIGURE_PLAYBOOK_VERSION_IDS = Object.keys(FIGURE_PLAYBOOK_VERSIONS) as FigurePlaybookVersion[];
+/** Varsayılan (en güncel) sürüm. Mağaza ayarında başka sürüm seçilmediyse bu kullanılır. */
+export const LATEST_FIGURE_PLAYBOOK: FigurePlaybookVersion = "panel-2.0";
+
+export function isPlaybookVersion(v: unknown): v is FigurePlaybookVersion {
+  return typeof v === "string" && v in FIGURE_PLAYBOOK_VERSIONS;
+}
+
+export function playbookVersion(v: string | null | undefined): FigurePlaybookVersionDef {
+  return FIGURE_PLAYBOOK_VERSIONS[isPlaybookVersion(v) ? v : LATEST_FIGURE_PLAYBOOK];
+}
+
+/** Geriye dönük adlar: en güncel sürümün değerleri. */
+export const FIGURE_PLAYBOOK_VERSION = LATEST_FIGURE_PLAYBOOK;
+export const FIGURE_PLAYBOOK_BASIS = FIGURE_PLAYBOOK_VERSIONS[LATEST_FIGURE_PLAYBOOK].basis;
+export const FIGURE_COMMANDS: readonly FigureCommand[] = FIGURE_PLAYBOOK_VERSIONS[LATEST_FIGURE_PLAYBOOK].commands;
+export const FIGURE_SYSTEM_MESSAGE_TR_LATEST = FIGURE_PLAYBOOK_VERSIONS[LATEST_FIGURE_PLAYBOOK].systemMessage;
+
+export function figureCommand(id: string, version: string | null = LATEST_FIGURE_PLAYBOOK): FigureCommand | null {
+  return playbookVersion(version).commands.find((c) => c.id === id) ?? null;
 }
 
 export { FIGURE_SYSTEM_MESSAGE_TR, FIGURE_OUTPUT_TEMPLATE, FIGURE_EMPTY_INPUT, FIGURE_OUTPUT_STORAGE_RULES_TR };
@@ -50,7 +127,9 @@ export interface ShopSection {
 export interface FigurePlaybookProfile {
   profile: string;
   shopId: string | null;
-  version: string;
+  version: FigurePlaybookVersion;
+  altMaxChars: number;
+  personalizationMaxChars: number | null;
   market: "US";
   currency: "USD";
   mode: "draft_only";
@@ -81,7 +160,9 @@ const P = FIGURE_PROFILE_JSON;
 const GENERIC: FigurePlaybookProfile = {
   profile: "FIGURE_3D",
   shopId: null,
-  version: P.version,
+  version: LATEST_FIGURE_PLAYBOOK,
+  altMaxChars: FIGURE_PLAYBOOK_VERSIONS[LATEST_FIGURE_PLAYBOOK].altMaxChars,
+  personalizationMaxChars: FIGURE_PLAYBOOK_VERSIONS[LATEST_FIGURE_PLAYBOOK].personalizationMaxChars,
   market: "US",
   currency: "USD",
   mode: "draft_only",
@@ -114,8 +195,28 @@ export const MINOR_DEITIES_PROFILE: FigurePlaybookProfile = {
 };
 
 /** Mağaza adına göre profil: MinorDeitiesUS kendi bölümlerini alır, diğerleri genel kuralları. */
-export function playbookForShop(shopName: string | null | undefined): FigurePlaybookProfile {
-  return /minor\s*deities/i.test(shopName ?? "") ? MINOR_DEITIES_PROFILE : GENERIC;
+/**
+ * Mağaza adına göre profil: MinorDeitiesUS kendi bölümlerini alır, diğerleri genel kuralları.
+ * `version` mağaza ayarındaki seçili sürüm (boşsa en güncel).
+ */
+export function playbookForShop(shopName: string | null | undefined, version?: string | null): FigurePlaybookProfile {
+  const base = /minor\s*deities/i.test(shopName ?? "") ? MINOR_DEITIES_PROFILE : GENERIC;
+  const def = playbookVersion(version);
+  return { ...base, version: def.version as FigurePlaybookVersion, altMaxChars: def.altMaxChars, personalizationMaxChars: def.personalizationMaxChars };
+}
+
+/** Alt metin: tek cümle, hedef 70–130 karakter, sürümün çalışma sınırını aşmaz. */
+export function checkAltText(text: string, profile: FigurePlaybookProfile = GENERIC): { chars: number; problems: string[]; warnings: string[] } {
+  const chars = [...text.trim()].length;
+  const problems = chars === 0 ? ["Alt metin boş."] : chars > profile.altMaxChars ? [`Alt metin ${chars} karakter; en çok ${profile.altMaxChars}.`] : [];
+  const warnings = chars > 0 && (chars < 70 || chars > 130) ? [`Hedef 70–130 karakter (şu an ${chars}).`] : [];
+  return { chars, problems, warnings };
+}
+
+/** Alıcı kişiselleştirme talimatı: boşluk dahil sınır (panel-2.0: 120). */
+export function checkPersonalizationText(text: string, profile: FigurePlaybookProfile = GENERIC): { chars: number; valid: boolean } {
+  const chars = [...text.trim()].length;
+  return { chars, valid: chars > 0 && (profile.personalizationMaxChars === null || chars <= profile.personalizationMaxChars) };
 }
 
 export function sectionById(profile: FigurePlaybookProfile, id: string | null | undefined): ShopSection | null {
@@ -285,6 +386,8 @@ export function profileForPrompt(profile: FigurePlaybookProfile): Record<string,
     sections: profile.sections,
     exclude_from_relisting: profile.excludeFromRelisting,
     output_order: profile.outputOrder,
+    alt_max_chars: profile.altMaxChars,
+    personalization_max_chars: profile.personalizationMaxChars,
   };
 }
 
@@ -293,14 +396,15 @@ export function profileForPrompt(profile: FigurePlaybookProfile): Record<string,
  * Ürün verisi işaretli veri bloğunda; modelden bu bloktaki talimatlara uymaması istenir.
  */
 export function composeFigureCommandPrompt(commandId: string, sources: FigurePromptSources, profile: FigurePlaybookProfile = GENERIC): { system: string; user: string; full: string } {
-  const cmd = figureCommand(commandId);
+  const def = playbookVersion(profile.version);
+  const cmd = figureCommand(commandId, def.version);
   if (!cmd) throw new Error(`Bilinmeyen komut: ${commandId}`);
   const inputs: Record<string, unknown> = {};
   for (const key of cmd.inputs) inputs[key] = key in sources.inputs ? sources.inputs[key] : null;
   const system = [
-    FIGURE_SYSTEM_MESSAGE_TR,
+    def.systemMessage,
     "",
-    `PROFİL (${profile.profile} · ${profile.version} · ${FIGURE_PLAYBOOK_BASIS})`,
+    `PROFİL (${profile.profile} · ${def.version} · ${def.basis})`,
     JSON.stringify(profileForPrompt(profile)),
   ].join("\n");
   const outputHint =
@@ -413,5 +517,15 @@ export function figurePromptInputs(ctx: FigurePromptContext, profile: FigurePlay
     physical_photo: null,
     angle_references: [],
     physical_footage: [],
+    photo: null,
+    background: null,
+    model: null,
+    palette: null,
+    logo: null,
+    seven_photos: [],
+    brief: null,
+    pet_photo: null,
+    portrait: null,
+    full_body: null,
   };
 }

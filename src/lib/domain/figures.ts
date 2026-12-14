@@ -125,6 +125,8 @@ export interface FigureShopSettings {
   activeSalePct: number | null;
   /** İndirimin başladığı gün (YYYY-MM-DD). Kalıcı indirim uyarısı için. */
   saleStartedOn: string | null;
+  /** İlan kural seti sürümü (ör. "panel-2.0"). null: en güncel sürüm. */
+  playbookVersion?: string | null;
 }
 
 export const DEFAULT_FIGURE_SETTINGS: FigureShopSettings = {
@@ -137,6 +139,7 @@ export const DEFAULT_FIGURE_SETTINGS: FigureShopSettings = {
   resinMaxHeightIn: 15.75,
   activeSalePct: null,
   saleStartedOn: null,
+  playbookVersion: null,
 };
 
 export function figureSettingsOf(s: { figureSettings?: FigureShopSettings }): FigureShopSettings {
@@ -295,6 +298,8 @@ export interface ListingContext {
   sizes: { label: string; heightIn: number }[];
   finishes: FigureFinish[];
   settings: FigureShopSettings;
+  /** Fiziksel üretim kredisi için mağaza adı (kural seti: isimsiz sunumda “our studio”). */
+  shopName?: string | null;
 }
 
 const cap = (s: string) => s.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
@@ -410,7 +415,7 @@ export function buildFigureListingDraft(ctx: ListingContext): FigureListingDraft
   if (spec.designerName) {
     lines.push("");
     lines.push("💚 Design Credit");
-    lines.push(`3D model designed by ${spec.designerName}. Physical production${painted ? " and hand-painting" : ""} by our studio.`);
+    lines.push(`3D model designed by ${spec.designerName}. Physical production${painted ? " and hand-painting" : ""} by ${ctx.shopName?.trim() || "our studio"}.`);
   }
   lines.push("");
   lines.push("Questions about size, finish or parts? Send us a message.");

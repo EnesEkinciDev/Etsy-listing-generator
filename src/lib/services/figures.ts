@@ -46,7 +46,7 @@ export async function figureReadiness(repo: Repository, product: Product) {
   const usedSizes = [...new Set(active.map((v) => v.sizeId))].map((id) => sizeById.get(id)).filter((s) => s !== undefined);
   const finishes = (["UNPAINTED", "PAINTED"] as FigureFinish[]).filter((f) => active.some((v) => v.finish === f));
   const listingContext: ListingContext | null = spec
-    ? { product, spec, sizes: usedSizes.map((s) => ({ label: s.label, heightIn: s.heightIn ?? s.widthIn })), finishes, settings }
+    ? { product, spec, sizes: usedSizes.map((s) => ({ label: s.label, heightIn: s.heightIn ?? s.widthIn })), finishes, settings, shopName: brand.etsyShopName || null }
     : null;
   const templateListing = listingContext ? buildFigureListingDraft(listingContext) : null;
   // Son AI üretimi varsa başlık, etiketler ve giriş paragrafı ondan; diğer bölümler her zaman güncel şablondan.

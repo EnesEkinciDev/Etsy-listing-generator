@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { CopyButton } from "@/components/design/copy-button";
 import { Badge, Field, Select } from "@/components/ui";
-import { composeFigureCommandPrompt, FIGURE_COMMANDS, type FigurePlaybookProfile } from "@/lib/domain/figure-playbook";
+import { composeFigureCommandPrompt, playbookVersion, type FigurePlaybookProfile } from "@/lib/domain/figure-playbook";
 
 /**
  * Kural seti komutları: komut seç → sistem mesajı + yalnız o komut + bu ürünün
@@ -10,15 +10,16 @@ import { composeFigureCommandPrompt, FIGURE_COMMANDS, type FigurePlaybookProfile
  * veya yayımlanmaz.
  */
 export function FigureCommandPanel({ profile, inputs }: { profile: FigurePlaybookProfile; inputs: Record<string, unknown> }) {
+  const commands = playbookVersion(profile.version).commands;
   const [id, setId] = useState<string>("listing");
   const prompt = useMemo(() => composeFigureCommandPrompt(id, { inputs }, profile), [id, inputs, profile]);
-  const cmd = FIGURE_COMMANDS.find((c) => c.id === id)!;
+  const cmd = commands.find((c) => c.id === id) ?? commands[0];
   return (
     <div className="space-y-3 p-5" data-testid="figure-commands">
       <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
         <Field label="Komut" htmlFor="figure-command">
           <Select id="figure-command" value={id} onChange={(e) => setId(e.target.value)}>
-            {FIGURE_COMMANDS.map((c) => (
+            {commands.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.no} / {c.label}
               </option>

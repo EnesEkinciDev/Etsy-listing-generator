@@ -540,7 +540,7 @@ try {
   const title = (await page.getByTestId("listing-title").textContent()) ?? "";
   check("US English ilan başlığı üretilir", title.startsWith("Apollo Figure, Greek Mythology God, 3D Printed Collectible Statue"));
   await shot("18-figure-listing");
-  check("Kural seti komut paneli 22 komut sunar", (await page.locator("#figure-command option").count()) === 22);
+  check("Kural seti komut paneli KISA İLAN + 30 komut sunar (panel-2.0)", (await page.locator("#figure-command option").count()) === 31);
   await page.selectOption("#figure-command", "tagset");
   check("Seçilen komut ürün verisiyle birleşir", /KOMUT 05 \/ 13 ETİKET[\s\S]*<<<VERI/.test((await page.getByTestId("figure-commands").textContent()) ?? ""));
   await page.getByTestId("figure-commands").scrollIntoViewIfNeeded();
@@ -821,7 +821,16 @@ try {
   await page.getByText("platformun ana ücret tablosunu").waitFor({ timeout: 15_000 });
   check("Mağaza platform ücret tablosunu kullanır", (await page.getByText("Platform varsayılanı", { exact: true }).count()) >= 1);
   await page.goto(`${BASE}/prompts`);
-  check("AI promptları sayfasında MinorDeitiesUS kural seti görünür", ((await page.getByTestId("figure-playbook").textContent()) ?? "").includes("panel-1.0"));
+  check("AI promptları sayfasında MinorDeitiesUS kural seti görünür", ((await page.getByTestId("figure-playbook").textContent()) ?? "").includes("panel-2.0"));
+  await shot("47-figure-playbook");
+  await page.getByTestId("figure-playbook").locator("select[name=playbookVersion]").selectOption("panel-1.0");
+  await page.getByTestId("figure-playbook").getByRole("button", { name: "Sürümü uygula" }).click();
+  await page.getByTestId("figure-playbook").getByText("Önceki sürüm seçili").waitFor({ timeout: 15_000 });
+  check("Önceki kural seti sürümüne dönülebilir (panel-1.0)", ((await page.getByTestId("figure-playbook").textContent()) ?? "").includes("22 komut"));
+  await page.getByTestId("figure-playbook").locator("select[name=playbookVersion]").selectOption("panel-2.0");
+  await page.getByTestId("figure-playbook").getByRole("button", { name: "Sürümü uygula" }).click();
+  await page.getByTestId("figure-playbook").getByText("En güncel sürüm").waitFor({ timeout: 15_000 });
+  check("En güncel sürüme geri dönülür", true);
   await page.getByTestId("prompt-WALLPAPER_POD").getByRole("button", { name: /platform varsayılanı yap/ }).click();
   await page.getByTestId("prompt-WALLPAPER_POD").getByText("Platform varsayılanı", { exact: true }).waitFor({ timeout: 15_000 });
   check("Duvar kâğıdı talimatı platform varsayılanı olur", true);

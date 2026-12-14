@@ -13,6 +13,9 @@ import { hasPermission } from "@/lib/domain/access";
 import { PROMPT_KEYS, PROMPT_MAX_LENGTH, PROMPT_MIN_LENGTH } from "@/lib/domain/ai-prompts";
 import { formObject, zodFieldErrors } from "@/lib/forms";
 import { getStoredPrompt } from "@/lib/services/ai-prompts";
+import { listShops } from "@/lib/data/shops";
+import { figureSettingsOf } from "@/lib/domain/figures";
+import { FIGURE_PLAYBOOK_VERSION_IDS, LATEST_FIGURE_PLAYBOOK, type FigurePlaybookVersion } from "@/lib/domain/figure-playbook";
 import type { ActionState } from "./products";
 
 const schema = z.object({
@@ -79,4 +82,36 @@ export async function resetAiPromptAction(shopId: string, fd: FormData): Promise
   const me = await requireUser();
   await r.repo.logActivity({ actor: me.label, action: "ai_prompt.reset", entityType: "ai_prompt", entityId: key.data, details: { previousLength: existing.instructions.length } });
   revalidatePath("/prompts");
+}
+
+const versionSchema = z.object({ playbookVersion: z.enum(FIGURE_PLAYBOOK_VERSION_IDS as [FigurePlaybookVersion, ...FigurePlaybookVersion[]]) });
+
+/**
+ * 3D figür kural seti sürümünü seçer (mağaza başına). Önceki sürüme dönmek için de
+ * kullanılır; hiçbir sürüm silinmez. Yalnızca figür mağazası ve “Prompt yönetimi” yetkisi.
+ */
+export async function saveFigurePlaybookVersionAction(shopId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const r = await promptRepo(shopId);
+  if (r.error !== null) return { error: r.error };
+  const p = versionSchema.safeParse(formObject(fd));
+  if (!p.success) return { error: "Geçersiz kural seti sürümü." };
+  const shop = (await listShops()).find((s) => s.id === shopId);
+  if (shop?.businessType !== "FIGURE_3D") return { error: "Kural seti yalnızca 3D figür mağazalarında seçilir." };
+  const me = await requireUser();
+  const brand = await r.repo.getBrandSettings();
+  const current = figureSettingsOf(brand);
+  const previous = current.playbookVersion ?? null;
+  // En güncel sürüm seçilirse null saklanır: sonraki sürümler otomatik gelir.
+  const next = p.data.playbookVersion === LATEST_FIGURE_PLAYBOOK ? null : p.data.playbookVersion;
+  await r.repo.updateBrandSettings({ ...brand, figureSettings: { ...current, playbookVersion: next } });
+  await r.repo.logActivity({
+    actor: me.label,
+    action: "figure_playbook.version",
+    entityType: "brand_settings",
+    entityId: shopId,
+    details: { previous, next: p.data.playbookVersion },
+  });
+  revalidatePath("/prompts");
+  revalidatePath("/products", "layout");
+  return { ok: `Kural seti ${p.data.playbookVersion} olarak ayarlandı.` };
 }
