@@ -34,6 +34,7 @@ const I = {
   production: { href: "/production", label: "Baskı kataloğu", hint: "Printseekers ölçü, malzeme, maliyet ve kargo bilgileri. Fiyat hesabı buradan beslenir." },
   pricing: { href: "/pricing", label: "Fiyat hesaplayıcı", hint: "Etsy ücretleri ve maliyetle satış fiyatını ve kârı hesaplayın." },
   listings: { href: "/listings", label: "Etsy ilanları", hint: "Başlık, 13 tag, açıklama ve görsel sırasını hazırlayın; onaylayıp Etsy'ye aktarın." },
+  imageListing: { href: "/listings/from-image", label: "Görselden ilan", hint: "Ürün eklemeden figür görselinden ilan taslağı: görseli yükleyin, kural seti promptu veya AI taslağı hazır." },
   pinterest: { href: "/pinterest", label: "Pinterest", hint: "Ürün için pin içerikleri hazırlayın, onaylayın ve sonuçlarını takip edin." },
   analytics: { href: "/analytics", label: "Satış verisi", hint: "Etsy sipariş ve trafik CSV'lerini içe aktarın; Genel Bakış bu veriyle dolar." },
   automations: { href: "/automations", label: "Otomasyonlar", hint: "Planlanan modül: tekrarlayan işlerin otomatik yapılması.", soon: true },
@@ -57,7 +58,7 @@ const S = {
     hint: "Ürün kartları, tasarım, mockup ve fiyat.",
     items: [I.products, I.designStudio, I.mockups, I.pricing],
   },
-  marketing: { key: "marketing", label: "Pazarlama", hint: "Etsy ilanları ve Pinterest pinleri.", items: [I.listings, I.pinterest] },
+  marketing: { key: "marketing", label: "Pazarlama", hint: "Etsy ilanları ve Pinterest pinleri.", items: [I.listings, I.imageListing, I.pinterest] },
   clients: {
     key: "clients",
     label: "Müşteriler",

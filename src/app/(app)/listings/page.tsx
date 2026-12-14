@@ -3,6 +3,7 @@ import { StatusBadge } from "@/components/badges";
 import { IntegrationStatus } from "@/components/research/shared";
 import { Badge, Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
 import { getRepository } from "@/lib/data";
+import { getActiveShop } from "@/lib/data/shops";
 import { LISTING_VERSION_STATUS_LABELS, type ListingVersion } from "@/lib/domain/listing-records";
 import { isFigureType } from "@/lib/domain/shops";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
@@ -11,6 +12,7 @@ export const metadata = { title: "Etsy ilanları" };
 
 export default async function ListingsPage() {
   const repo = await getRepository();
+  const shop = await getActiveShop();
   const [products, listings, versions] = await Promise.all([repo.listProducts({}), repo.list("etsyListings", { limit: 2000 }), repo.list("listingVersions", { limit: 5000 })]);
   // 3D figürlerin ilan taslağı ürün sayfasındaki İlan sekmesindedir (duvar kâğıdı motoru figür metni üretmez)
   const figures = products.filter((p) => p.status !== "ARCHIVED" && isFigureType(p.productType));
@@ -33,6 +35,11 @@ export default async function ListingsPage() {
       {figures.length > 0 && (
         <p className="mb-4 text-sm text-muted">
           Bu mağazadaki {figures.length} figür ürününün ilan taslağı ürün sayfasındaki <span className="font-medium">İlan</span> sekmesindedir.
+        </p>
+      )}
+      {shop.businessType === "FIGURE_3D" && (
+        <p className="mb-4 text-sm text-muted">
+          Ürün eklemeden ilan mı? <Link className="font-medium text-teal hover:underline" href="/listings/from-image">Görselden ilan</Link> sayfasında görseli yükleyip taslak hazırlayın.
         </p>
       )}
       <Card>

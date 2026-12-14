@@ -31,7 +31,17 @@ const callAnthropic: AnthropicCall = async (p, req, signal) => {
       model: p.model,
       max_tokens: req.maxTokens,
       system: req.system,
-      messages: [{ role: "user" as const, content: req.user }],
+      messages: [
+        {
+          role: "user" as const,
+          content: req.images?.length
+            ? [
+                ...req.images.map((im) => ({ type: "image" as const, source: { type: "base64" as const, media_type: im.mediaType, data: im.data } })),
+                { type: "text" as const, text: req.user },
+              ]
+            : req.user,
+        },
+      ],
     };
     const res = FALLBACK_MODELS.has(p.model)
       ? await client.beta.messages.create({ ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }, { signal })
@@ -62,6 +72,8 @@ export interface TextProviderStatus {
   free: boolean;
   configured: boolean;
   model: string;
+  /** Görsel girdi kabul ediyor mu (görselden ilan için). */
+  vision: boolean;
 }
 
 /** Arayüz için: sıradaki sağlayıcılar ve anahtar durumu (değer içermez). */
@@ -71,7 +83,7 @@ export async function getTextProviderStatuses(): Promise<TextProviderStatus[]> {
   const { ready } = resolveProviders(order, values);
   return order.map((id) => {
     const r = ready.find((x) => x.spec.id === id);
-    return { id, label: PROVIDER_SPECS[id].label, free: PROVIDER_SPECS[id].free, configured: Boolean(r), model: r?.model ?? values[PROVIDER_SPECS[id].modelField] ?? PROVIDER_SPECS[id].defaultModel };
+    return { id, label: PROVIDER_SPECS[id].label, free: PROVIDER_SPECS[id].free, vision: Boolean(PROVIDER_SPECS[id].vision), configured: Boolean(r), model: r?.model ?? values[PROVIDER_SPECS[id].modelField] ?? PROVIDER_SPECS[id].defaultModel };
   });
 }
 

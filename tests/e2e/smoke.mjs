@@ -546,6 +546,20 @@ try {
   await page.getByTestId("figure-commands").scrollIntoViewIfNeeded();
   await shot("46-figure-commands");
 
+  // Görselden ilan: ürün kartı açmadan görsel + kısa bilgi → kural seti promptu
+  await page.goto(`${BASE}/listings/from-image`);
+  check("Görselden ilan sayfası figür mağazasında açılır", (await page.getByTestId("image-listing").count()) === 1);
+  await page.setInputFiles("#image-listing-files", pngPath);
+  await page.getByTestId("image-listing-thumbs").waitFor();
+  await page.fill("#il-character", "Orin");
+  await page.fill("#il-sizes", "6 in, 45 cm");
+  const ilSizes = (await page.getByTestId("image-listing-sizes").textContent()) ?? "";
+  check("Boylar cm ve malzemeye çevrilir (40 cm eşiği)", ilSizes.includes("15.24 cm · Resin") && ilSizes.includes("45 cm · PLA"));
+  const ilPrompt = (await page.getByTestId("image-listing-prompt").textContent()) ?? "";
+  check("Prompt KISA İLAN + görsel dosya adı + girilen bilgiyi taşır", /KOMUT 00 \/ KISA İLAN/.test(ilPrompt) && ilPrompt.includes('"file": "pattern.png"') && ilPrompt.includes('"character": "Orin"'));
+  check("Görselden ilan yalnız görsel kabul eden 5 komutu sunar", (await page.locator("#image-listing-command option").count()) === 5);
+  await shot("50-image-listing");
+
   await page.goto(figUrl);
   await page.selectOption("#status", "READY_TO_PUBLISH");
   await submit("Durumu güncelle");
