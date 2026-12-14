@@ -341,7 +341,7 @@ export function FigureListingTab({ productId, data, providers, shopName }: { pro
       </Card>
     );
   const ai = data.ai;
-  const profile = playbookForShop(shopName);
+  const profile = playbookForShop(shopName, data.settings.playbookVersion);
   const sizeById = new Map(data.sizes.map((z) => [z.id, z]));
   const commandInputs = figurePromptInputs(
     {
@@ -437,7 +437,7 @@ export function FigureListingTab({ productId, data, providers, shopName }: { pro
       <Card>
         <CardHeader
           title="Claude komutları (kural seti)"
-          description="22 komuttan birini seçin: sistem mesajı, yalnız o komut ve bu ürünün kayıtlı verisi tek metin olur. Kopyalayıp Claude'a yapıştırın; görselleri ayrıca ekleyin."
+          description="Bir komut seçin: sistem mesajı, yalnız o komut ve bu ürünün kayıtlı verisi tek metin olur. Kopyalayıp Claude'a yapıştırın; görselleri ayrıca ekleyin. Sürüm AI promptları sayfasından seçilir."
           action={<Badge tone="teal">{profile.profile} · {profile.version}</Badge>}
         />
         <FigureCommandPanel profile={profile} inputs={commandInputs} />

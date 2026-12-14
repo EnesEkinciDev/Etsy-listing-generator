@@ -23,9 +23,13 @@ export async function getStoredPrompt(repo: Repository, key: PromptKey = "LISTIN
  * platform yöneticisinin varsayılanı (iş modeline göre) → kodda tanımlı sistem varsayılanı.
  */
 export async function getEffectivePrompt(repo: Repository, businessType: BusinessType): Promise<{ instructions: string; source: SettingSource; stored: AiPrompt | null }> {
-  const [stored, platform] = await Promise.all([getStoredPrompt(repo, "LISTING"), getPlatformDefault<{ instructions?: string }>("LISTING_PROMPT", businessType)]);
+  const [stored, platform, brand] = await Promise.all([
+    getStoredPrompt(repo, "LISTING"),
+    getPlatformDefault<{ instructions?: string }>("LISTING_PROMPT", businessType),
+    repo.getBrandSettings().catch(() => null),
+  ]);
   const valid = (t: string) => t.trim().length >= PROMPT_MIN_LENGTH;
-  const picked = pickSetting(stored?.instructions ?? null, platform?.value.instructions ?? null, resolveInstructions(null, businessType, "LISTING"), valid);
+  const picked = pickSetting(stored?.instructions ?? null, platform?.value.instructions ?? null, resolveInstructions(null, businessType, "LISTING", brand?.wallpaperPlaybookVersion ?? null), valid);
   return { instructions: picked.value.trim(), source: picked.source, stored };
 }
 

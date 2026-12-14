@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkAltText,
+  checkPersonalizationText,
   checkPlaybookTags,
+  figureCommand,
+  LATEST_FIGURE_PLAYBOOK,
+  playbookVersion,
   checkPlaybookTitle,
   composeFigureCommandPrompt,
   customerCopy,
-  FIGURE_COMMANDS,
   FIGURE_PLAYBOOK_VERSION,
   figurePromptInputs,
   isExcludedFromRelisting,
@@ -34,14 +38,58 @@ const MINA_TAGS = [
 ];
 
 describe("figür kural seti panel-1.0", () => {
-  it("22 komut, benzersiz kimlikler, prompts.json kimlikleri", () => {
-    expect(FIGURE_PLAYBOOK_VERSION).toBe("panel-1.0");
-    expect(FIGURE_COMMANDS).toHaveLength(22);
-    const ids = FIGURE_COMMANDS.map((c) => c.id);
-    expect(new Set(ids).size).toBe(22);
-    expect(ids[0]).toBe("listing");
-    expect(ids.at(-1)).toBe("qa");
-    expect(ids).toEqual(expect.arrayContaining(["extract", "title", "tagset", "variations", "golden", "rights", "pricing"]));
+  it("sürümler: panel-1.0 22 komut, panel-2.0 KISA İLAN + 30 komut; varsayılan en güncel", () => {
+    expect(FIGURE_PLAYBOOK_VERSION).toBe("panel-2.0");
+    expect(LATEST_FIGURE_PLAYBOOK).toBe("panel-2.0");
+    const v1 = playbookVersion("panel-1.0");
+    expect(v1.commands).toHaveLength(22);
+    expect(v1.commands[0].id).toBe("listing");
+    expect(v1.commands.at(-1)?.id).toBe("qa");
+    const v2 = playbookVersion(null);
+    expect(v2.version).toBe("panel-2.0");
+    expect(v2.commands).toHaveLength(31);
+    expect(v2.commands[0].id).toBe("short");
+    const ids = v2.commands.map((c) => c.id);
+    expect(new Set(ids).size).toBe(31);
+    expect(ids.slice(-8)).toEqual(["place", "paint", "silver", "banner", "person", "pet", "big_head", "brief"]);
+    expect(playbookVersion("bilinmeyen").version).toBe("panel-2.0");
+    // panel-2.0 değişiklikleri
+    expect(v2.systemMessage).toMatch(/^KULLANIM/);
+    expect(v2.systemMessage).toMatch(/ÖZEL SİPARİŞ/);
+    expect(v2.systemMessage).toMatch(/MAĞAZA BÖLÜMLERİ/);
+    expect(v2.systemMessage).toMatch(/250 karakterlik çalışma sınırı/);
+    expect(v1.systemMessage).not.toMatch(/KULLANIM/);
+    expect(figureCommand("custom_copy", "panel-2.0")?.text).toMatch(/120 karakter/);
+    expect(figureCommand("video", "panel-2.0")?.text).toMatch(/8–15 saniye/);
+    expect(figureCommand("place", "panel-1.0")).toBeNull();
+    // Orin örneği sistem mesajına girmez
+    expect(v2.systemMessage).not.toMatch(/Orin/);
+  });
+
+  it("panel-2.0: alt metin 250, kişiselleştirme 120 karakter; panel-1.0 alt metin 500", () => {
+    const p2 = playbookForShop("MinorDeitiesUS");
+    const p1 = playbookForShop("MinorDeitiesUS", "panel-1.0");
+    expect(p2.altMaxChars).toBe(250);
+    expect(p1.altMaxChars).toBe(500);
+    expect(p1.sections).toHaveLength(12);
+    expect(checkAltText("x".repeat(251), p2).problems.length).toBe(1);
+    expect(checkAltText("x".repeat(251), p1).problems.length).toBe(0);
+    for (const t of playbookVersion("panel-2.0").personalizationTexts) {
+      expect([...t.text].length).toBe(t.chars);
+      expect(checkPersonalizationText(t.text, p2).valid).toBe(true);
+    }
+    expect(checkPersonalizationText("x".repeat(121), p2).valid).toBe(false);
+  });
+
+  it("Orin örneği kurallara uyar (başlıklar, 13 etiket, alt metinler)", () => {
+    const ex = playbookVersion("panel-2.0").example!;
+    const p2 = playbookForShop("MinorDeitiesUS");
+    expect(checkPlaybookTitle(ex.primary_title, p2).problems).toEqual([]);
+    expect(checkPlaybookTitle(ex.alternative_title, p2).problems).toEqual([]);
+    expect(checkPlaybookTags(ex.tags, p2).valid).toBe(true);
+    expect(ex.alt_texts).toHaveLength(10);
+    for (const a of ex.alt_texts) expect(checkAltText(a, p2).problems).toEqual([]);
+    expect(ex.description).toMatch(/No digital STL file is included/);
   });
 
   it("MinorDeitiesUS profili: 12 bölüm, yeniden listeleme dışı ilan, diğer mağazalar genel", () => {
@@ -129,6 +177,9 @@ describe("figür kural seti panel-1.0", () => {
     );
     const p = composeFigureCommandPrompt("title", { inputs }, MINOR_DEITIES_PROFILE);
     expect(p.system).toMatch(/MinorDeitiesUS mağazasının/);
+    expect(p.system).toMatch(/panel-2\.0/);
+    expect(composeFigureCommandPrompt("title", { inputs }, playbookForShop("MinorDeitiesUS", "panel-1.0")).system).not.toMatch(/KULLANIM/);
+    expect(composeFigureCommandPrompt("short", { inputs }, MINOR_DEITIES_PROFILE).user).toMatch(/KOMUT 00 \/ KISA İLAN/);
     expect(p.system).toMatch(/"shop_id":"67300395"/);
     expect(p.user).toMatch(/KOMUT 03 \/ BAŞLIK/);
     expect(p.user).not.toMatch(/KOMUT 04/);

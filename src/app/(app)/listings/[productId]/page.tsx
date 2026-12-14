@@ -11,7 +11,9 @@ import { GALLERY_SLOT_INFO, galleryReadyCount } from "@/lib/domain/gallery";
 import { LISTING_VERSION_STATUS_LABELS } from "@/lib/domain/listing-records";
 import { isFigureType } from "@/lib/domain/shops";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
-import { loadListingContext } from "@/lib/services/listing-context";
+import { loadListingContext, pickSourceArtwork } from "@/lib/services/listing-context";
+import { WallpaperCommandPanel } from "@/components/listings/wallpaper-commands";
+import { composeAllWallpaperPrompts, wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
 
 export const metadata = { title: "İlan" };
 
@@ -33,6 +35,35 @@ export default async function ListingProductPage({ params, searchParams }: PageP
   const readyProviders = providers.filter((p) => p.configured);
   const report = v && "issues" in v.validationReport ? v.validationReport : null;
   const gallery = ctx.gallery;
+  const brand = await repo.getBrandSettings();
+  const playbook = wallpaperPlaybook(brand.wallpaperPlaybookVersion);
+  const source = pickSourceArtwork(ctx.artwork, product.designVersion);
+  const prompts = playbook.systemMessage
+    ? composeAllWallpaperPrompts(
+        {
+          name: product.name,
+          sku: product.sku,
+          productType: product.productType,
+          repeatType: ctx.input.repeatType,
+          repeatWidthIn: ctx.input.repeatWidthIn,
+          repeatHeightIn: ctx.input.repeatHeightIn,
+          primaryKeyword: ctx.input.primaryKeyword,
+          designStyle: ctx.input.designStyle,
+          targetRoom: ctx.input.targetRoom,
+          motifs: ctx.input.motifs,
+          paletteNames: ctx.input.paletteNames,
+          background: ctx.input.background,
+          physicalScale: ctx.input.physicalScale,
+          designVersion: product.designVersion,
+          sourceFile: source?.fileName ?? null,
+          sizes: ctx.usedSizes.map((s) => ({ label: s.label, verified: s.verification === "VERIFIED" })),
+          materials: ctx.usedMaterials.map((m) => ({ name: m.name, verified: m.verification === "VERIFIED" })),
+          hasSample: ctx.hasSample,
+          listing: v ? { title: v.title, tags: v.tags, description: v.description } : null,
+        },
+        playbook.version,
+      )
+    : [];
 
   return (
     <div className="max-w-7xl">
@@ -253,6 +284,17 @@ export default async function ListingProductPage({ params, searchParams }: PageP
           })}
         </ol>
       </Card>
+
+      {prompts.length > 0 && (
+        <Card className="mt-6">
+          <CardHeader
+            title="Vesper Fern promptları (kural seti)"
+            description="Bir prompt seçin: ana talimat, prompt ve bu ürünün kartı tek metin olur; köşeli parantezler ürün verisiyle doldurulur. Gemini veya Claude'a yapıştırın. Sürüm AI promptları sayfasından seçilir."
+            action={<Badge tone="teal">{playbook.version}</Badge>}
+          />
+          <WallpaperCommandPanel prompts={prompts} />
+        </Card>
+      )}
     </div>
   );
 }
