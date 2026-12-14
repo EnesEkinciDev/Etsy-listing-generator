@@ -11,6 +11,7 @@ import { z } from "zod";
 import { composeSystemPrompt, DEFAULT_LISTING_INSTRUCTIONS } from "./ai-prompts";
 import { DEFAULT_ETSY_LIMITS, normalizeTag, validateTitle } from "./etsy-validation";
 import { FINISH_LABELS_EN, type FigureListingDraft, type ListingContext } from "./figures";
+import { checkPlaybookTitle } from "./figure-playbook";
 import { findUnverifiedClaims, RESTRICTED_CLAIMS } from "./readiness";
 
 /** Seri/marka adı yalnızca lisanslıysa kullanılabilir (Etsy marka kuralı). */
@@ -22,7 +23,7 @@ export function figureBrandAllowed(ctx: Pick<ListingContext, "spec">): boolean {
 export function figureLockedRules(franchise: string | null, brandAllowed: boolean): string[] {
   return [
     'Return ONLY one JSON object with exactly these keys: {"title": string, "tags": string[13], "intro": string}',
-    "title: at most 140 characters.",
+    "title: at most 140 characters. Never include \"Painted or Unpainted\" or any phrase listing both finishes.",
     "tags: exactly 13 unique tags, lowercase, each at most 20 characters including spaces, only letters, numbers, spaces, apostrophes and hyphens.",
     "intro: only the opening paragraph of the description. No headings, no bullet points, no prices, no exact dimensions, no shipping promises.",
     "This is a PHYSICAL 3D printed figure shipped to the buyer. Never describe it as a digital file, STL, download or printable model.",
@@ -96,6 +97,8 @@ export function parseFigureAiListing(raw: unknown, ctx: ListingContext, draft: F
       ? "lisanssız seri/marka adı içeriyordu"
       : DIGITAL.test(title)
         ? "dijital dosya ifadesi içeriyordu"
+        : checkPlaybookTitle(title).problems.length
+          ? "iki bitişi (Painted or Unpainted) veya yer tutucu içeriyordu"
         : findUnverifiedClaims(title, []).length
           ? "doğrulanmamış iddia içeriyordu"
           : null;

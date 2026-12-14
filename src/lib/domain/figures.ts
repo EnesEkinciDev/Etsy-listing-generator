@@ -11,6 +11,7 @@
  */
 import { validateTags, validateTitle } from "./etsy-validation";
 import { recommendPrice, type PriceRecommendation, type RecommendationOptions } from "./pricing";
+import { materialForHeightCm, playbookForShop } from "./figure-playbook";
 import { findUnverifiedClaims } from "./readiness";
 import type { FeeSchedule, Product, VerificationStatus } from "./types";
 
@@ -320,8 +321,8 @@ export function buildFigureListingDraft(ctx: ListingContext): FigureListingDraft
     `${cap(subject)} Figure`,
     descriptor ? cap(descriptor) : null,
     brandAllowed ? cap(spec.franchise!) : null,
-    "3D Printed Collectible Statue",
-    ctx.finishes.includes("PAINTED") ? (ctx.finishes.includes("UNPAINTED") ? "Painted or Unpainted" : "Hand-Painted") : null,
+    // Kural seti panel-1.0: iki bitiş başlıkta sayılmaz; yalnız boyalı ürün gerçekse “Hand Painted”.
+    ctx.finishes.length === 1 && ctx.finishes[0] === "PAINTED" ? "Hand Painted 3D Printed Collectible Statue" : "3D Printed Collectible Statue",
   ].filter(Boolean) as string[];
   let title = titleParts.join(", ");
   if ([...title].length > 140) title = titleParts.slice(0, 3).join(", ");
@@ -355,59 +356,64 @@ export function buildFigureListingDraft(ctx: ListingContext): FigureListingDraft
   }
 
   const sizes = [...ctx.sizes].sort((a, b) => a.heightIn - b.heightIn);
-  const resinMax = settings.resinMaxHeightIn;
-  const usesResin = resinMax === null ? null : sizes.some((x) => x.heightIn <= resinMax);
-  const usesPla = resinMax === null ? null : sizes.some((x) => x.heightIn > resinMax);
+  void settings;
+  const usesResin = sizes.some((x) => materialForHeightCm(x.heightIn * 2.54) === "Resin");
+  const usesPla = sizes.some((x) => materialForHeightCm(x.heightIn * 2.54) === "PLA");
   const materials = [usesResin ? "Resin" : null, usesPla ? "PLA" : null, ctx.finishes.includes("PAINTED") ? "Acrylic paint" : null].filter(Boolean) as string[];
 
+  const profile = playbookForShop(null);
+  const painted = ctx.finishes.includes("PAINTED");
+  const unpainted = ctx.finishes.includes("UNPAINTED");
+  const [pMin, pMax] = profile.productionDays;
+  const [sMin, sMax] = profile.shippingEstimateDays;
   const lines: string[] = [];
-  lines.push(`Add ${subject} to your collection with this detailed 3D printed figure${ctx.finishes.length > 1 ? ", available in painted and unpainted finishes" : ""}.`);
+  lines.push(
+    `${subject} is brought to life as a detailed physical 3D printed figure${descriptor ? ` with a ${descriptor.toLowerCase()} look` : ""}, made to order for your display shelf.`,
+  );
   lines.push("");
-  lines.push("PRODUCT DETAILS");
-  lines.push(`Character: ${subject}`);
-  if (spec.shopSection) lines.push(`Theme: ${spec.shopSection}`);
-  lines.push("Product type: Physical 3D printed collectible (this listing is not a digital STL file)");
-  lines.push(`Finish options: ${ctx.finishes.map((f) => FINISH_LABELS_EN[f]).join(" / ") || "—"}`);
-  lines.push("Production: Made to order");
-  if (spec.designerName) lines.push(`Design: ${spec.designerName}`);
+  lines.push("Your order includes a physical 3D-printed collectible. No digital STL file is included.");
+  lines.push("");
+  lines.push("✨ Product Highlights");
+  lines.push(`• Character: ${subject}`);
+  if (descriptor) lines.push(`• Style: ${cap(descriptor)}`);
+  if (spec.shopSection) lines.push(`• Theme: ${spec.shopSection}`);
+  lines.push("• Physical 3D printed collectible, made to order");
+  if (ctx.finishes.length) lines.push(`• Finish options: ${ctx.finishes.map((f) => FINISH_LABELS_EN[f]).join(" / ")}`);
+  if (spec.requiresAssembly) lines.push(`• Ships in ${spec.partCount ? `${spec.partCount} parts` : "several parts"} for safe transport; simple assembly may be required`);
   lines.push("");
   if (ctx.finishes.length) {
-    lines.push("CHOOSE YOUR FINISH");
-    if (ctx.finishes.includes("PAINTED"))
-      lines.push("Painted: individually hand-painted with acrylic paints. Small variations in color and brushwork make every piece unique.");
-    if (ctx.finishes.includes("UNPAINTED"))
-      lines.push("Unpainted: supplied without decorative paint, ready for miniature painters and hobbyists to finish their own way.");
+    lines.push("🎨 Painted & Unpainted Options");
+    if (painted) lines.push("Painted: individually hand-painted with acrylic paints. Small variations in brushwork and tone make every piece unique.");
+    if (unpainted) lines.push("Unpainted: arrives without decorative color, ready for you to paint and finish your own way.");
     lines.push("");
   }
-  if (sizes.length) {
-    lines.push("AVAILABLE SIZES");
-    lines.push(sizes.map((x) => x.label).join(" · "));
-    lines.push("Need exact finished dimensions for a shelf or cabinet? Message us before ordering.");
-    lines.push("");
-  }
-  if (resinMax !== null) {
-    lines.push("MATERIALS");
-    const cmMax = Math.round(resinMax * 2.54);
-    lines.push(`Up to ${cmMax} cm (${resinMax} in): 3D printing resin. Over ${cmMax} cm: 3D printed PLA.`);
-    lines.push("");
-  }
-  if (spec.requiresAssembly) {
-    lines.push("ASSEMBLY");
-    lines.push(`Ships in ${spec.partCount ? `${spec.partCount} parts` : "several parts"} for safe transport; simple assembly may be required.`);
-    lines.push("");
-  }
-  if (product.processingTimeDays) {
-    lines.push("PRODUCTION & SHIPPING");
-    lines.push(`Production time: up to ${product.processingTimeDays} business days. See the estimated delivery date at checkout.`);
-    lines.push("");
-  }
-  lines.push("CARE");
+  const resinMaxCm = profile.resinMaxHeightCm;
+  const resinMaxIn = Math.round((resinMaxCm / 2.54) * 100) / 100;
+  lines.push("📏 Available Sizes & Materials");
+  if (sizes.length) lines.push(sizes.map((x) => (/\bcm\b/i.test(x.label) ? x.label : `${x.label} (${Math.round(x.heightIn * 2.54 * 10) / 10} cm)`)).join(" · "));
+  else lines.push("Please see the size menu for the available options.");
+  lines.push(`Figures up to ${resinMaxIn} in (${resinMaxCm} cm) finished height are printed in resin; taller figures are printed in PLA.`);
+  lines.push("Need exact finished dimensions for a shelf or cabinet? Message us before ordering.");
+  lines.push("");
+  lines.push("🖌️ Craftsmanship & Production");
+  lines.push(`Each figure is 3D printed${painted ? " and, for the Painted option, hand-painted" : ""} in our studio after you order.`);
+  lines.push("");
+  lines.push("🚚 Processing & Shipping");
+  lines.push(`Production time: ${pMin}–${pMax} business days.`);
+  lines.push(`Estimated shipping: ${sMin}–${sMax} business days after dispatch. See the estimated delivery date at checkout.`);
+  lines.push("");
+  lines.push("📌 Important Information");
   lines.push("Decorative collectible for display, not a toy. Handle thin parts with care and keep out of prolonged direct sunlight and heat.");
+  lines.push("");
+  lines.push("📦 Delivery Check");
+  lines.push("When your package arrives, please check the box and the figure. If you notice any visible damage, message us with photos and we will help.");
   if (spec.designerName) {
     lines.push("");
-    lines.push("DESIGN CREDIT");
-    lines.push(`3D model designed by ${spec.designerName}. Printing${ctx.finishes.includes("PAINTED") ? ", finishing and hand-painting" : " and finishing"} by our workshop.`);
+    lines.push("💚 Design Credit");
+    lines.push(`3D model designed by ${spec.designerName}. Physical production${painted ? " and hand-painting" : ""} by our studio.`);
   }
+  lines.push("");
+  lines.push("Questions about size, finish or parts? Send us a message.");
   const description = lines.join("\n");
 
   const tv = validateTitle(title);

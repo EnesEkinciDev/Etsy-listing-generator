@@ -16,6 +16,7 @@ import { setPlatformPromptFromShopAction } from "@/app/actions/platform";
 import { SETTING_SOURCE_LABELS } from "@/lib/domain/platform-defaults";
 import { isPlatformAdmin } from "@/lib/services/applications";
 import Link from "next/link";
+import { FIGURE_COMMANDS, FIGURE_PLAYBOOK_BASIS, FIGURE_SYSTEM_MESSAGE_TR, playbookForShop } from "@/lib/domain/figure-playbook";
 
 export const metadata = { title: "AI promptları" };
 
@@ -146,6 +147,70 @@ export default async function PromptsPage() {
           );
         })}
       </div>
+
+      {editable
+        .filter((r) => r.shop.businessType === "FIGURE_3D")
+        .map(({ shop }) => {
+          const pb = playbookForShop(shop.name);
+          return (
+            <Card key={`playbook-${shop.id}`} data-testid="figure-playbook">
+              <CardHeader
+                title={`3D figür kural seti · ${shop.name}`}
+                description={`${pb.profile} · ${pb.version} (${FIGURE_PLAYBOOK_BASIS}). Claude'a giden sistem mesajı ve 22 kısayol komutu. Ürün sayfasındaki İlan sekmesinden komut seçip ürünün verisiyle kopyalanır. Yalnız taslak üretir; yayın kapalı.`}
+                action={<Badge tone="teal">Salt okunur</Badge>}
+              />
+              <div className="space-y-3 p-5 text-sm">
+                <ul className="grid gap-1 text-xs md:grid-cols-2">
+                  <li>Üretim {pb.productionDays.join("–")} iş günü · tahmini kargo {pb.shippingEstimateDays.join("–")} iş günü</li>
+                  <li>Gerçek yükseklik ≤ {pb.resinMaxHeightCm} cm Resin, üstü PLA; bilinmiyorsa boş</li>
+                  <li>Başlık en çok {pb.title.maxChars} karakter (hedef {pb.title.targetChars.join("–")}), 2 aday, biri seçili</li>
+                  <li>Tam {pb.tags.count} benzersiz etiket, her biri en çok {pb.tags.maxChars} karakter</li>
+                  <li>Varyasyon: {pb.variations.standard.join(" × ")} (çoklu sürümde {pb.variations.editions.join(" × ")})</li>
+                  <li>
+                    Anahtar kelime ağırlıkları:{" "}
+                    {Object.entries(pb.weights)
+                      .map(([k, v]) => `${k} ${v}`)
+                      .join(", ")}
+                  </li>
+                  {pb.sections.length > 0 && <li>{pb.sections.length} mağaza bölümü (kimlikleriyle)</li>}
+                  {pb.excludeFromRelisting.length > 0 && <li>Yeniden listelenmeyecek: {pb.excludeFromRelisting.join(", ")}</li>}
+                </ul>
+                <details>
+                  <summary className="cursor-pointer text-teal">Sistem mesajı</summary>
+                  <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-ivory p-3 font-mono text-xs">{FIGURE_SYSTEM_MESSAGE_TR}</pre>
+                </details>
+                <details>
+                  <summary className="cursor-pointer text-teal">22 komut</summary>
+                  <ol className="mt-2 space-y-2 text-xs">
+                    {FIGURE_COMMANDS.map((c) => (
+                      <li key={c.id}>
+                        <b>
+                          {c.no} / {c.label}
+                        </b>{" "}
+                        <span className="text-muted">
+                          ({c.id} · girdiler: {c.inputs.join(", ")})
+                        </span>
+                        <p className="whitespace-pre-wrap">{c.text}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+                {pb.sections.length > 0 && (
+                  <details>
+                    <summary className="cursor-pointer text-teal">Mağaza bölümleri</summary>
+                    <ul className="mt-2 grid gap-1 text-xs md:grid-cols-2">
+                      {pb.sections.map((x) => (
+                        <li key={x.id}>
+                          {x.name} <span className="text-muted">({x.id})</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            </Card>
+          );
+        })}
 
       <p className="text-xs text-muted">
         Hangi AI sağlayıcısının hangi sırayla deneneceği{" "}
