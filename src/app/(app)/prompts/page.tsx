@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { resetAiPromptAction, saveAiPromptAction, saveFigurePlaybookVersionAction } from "@/app/actions/ai-prompts";
+import { resetAiPromptAction, saveAiPromptAction, saveFigurePlaybookVersionAction, saveWallpaperPlaybookVersionAction } from "@/app/actions/ai-prompts";
+import { LATEST_WALLPAPER_PLAYBOOK, WALLPAPER_PLAYBOOK_VERSION_IDS, WALLPAPER_PLAYBOOK_VERSIONS, wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
 import { ActionForm } from "@/components/settings-forms";
 import { Badge, Button, Card, CardHeader, Field, Notice, PageHeader, Select, Textarea } from "@/components/ui";
 import { getMemberAccessForShop } from "@/lib/auth/access";
@@ -42,8 +43,10 @@ export default async function PromptsPage() {
       const repo = await getRepositoryForShop(shop.id);
       if (!repo) return null;
       const eff = await getEffectivePrompt(repo, shop.businessType);
-      const version = shop.businessType === "FIGURE_3D" ? (figureSettingsOf(await repo.getBrandSettings()).playbookVersion ?? null) : null;
-      return { shop, stored: eff.stored, source: eff.source, current: eff.instructions, version };
+      const brand = await repo.getBrandSettings();
+      const version = shop.businessType === "FIGURE_3D" ? (figureSettingsOf(brand).playbookVersion ?? null) : null;
+      const wallpaperVersion = shop.businessType === "WALLPAPER_POD" ? (brand.wallpaperPlaybookVersion ?? null) : null;
+      return { shop, stored: eff.stored, source: eff.source, current: eff.instructions, version, wallpaperVersion };
     }),
   );
   const editable = rows.filter((r) => r !== null);
@@ -52,6 +55,7 @@ export default async function PromptsPage() {
   // Duvar kâğıdı önce, sonra 3D.
   editable.sort((a, b) => a.shop.businessType.localeCompare(b.shop.businessType) * -1);
   const figureRows = editable.filter((r) => r.shop.businessType === "FIGURE_3D");
+  const wallpaperRows = editable.filter((r) => r.shop.businessType === "WALLPAPER_POD");
 
   return (
     <div className="max-w-7xl space-y-6">
@@ -66,7 +70,7 @@ export default async function PromptsPage() {
       </Notice>
 
       <div className={editable.length > 1 ? "grid gap-6 xl:grid-cols-2" : "grid gap-6"}>
-        {editable.map(({ shop, stored, source, current }) => {
+        {editable.map(({ shop, stored, source, current, wallpaperVersion }) => {
           const figure = shop.businessType === "FIGURE_3D";
           const locked = figure ? figureLockedRules("<seri adı>", false) : wallpaperLockedRules(false, Object.keys(RESTRICTED_CLAIMS));
           const s = SECTION[shop.businessType];
@@ -140,7 +144,7 @@ export default async function PromptsPage() {
                 </details>
                 <details className="text-sm">
                   <summary className="cursor-pointer text-teal">Varsayılan talimatı göster</summary>
-                  <pre className="mt-2 whitespace-pre-wrap rounded-md bg-ivory p-3 font-mono text-xs">{defaultInstructions(shop.businessType)}</pre>
+                  <pre className="mt-2 whitespace-pre-wrap rounded-md bg-ivory p-3 font-mono text-xs">{defaultInstructions(shop.businessType, "LISTING", wallpaperVersion)}</pre>
                 </details>
                 <details className="text-sm">
                   <summary className="cursor-pointer text-teal">AI&apos;ye giden tam mesajın önizlemesi</summary>
@@ -151,6 +155,79 @@ export default async function PromptsPage() {
           );
         })}
       </div>
+
+      {wallpaperRows.map(({ shop, wallpaperVersion }) => {
+        const def = wallpaperPlaybook(wallpaperVersion);
+        const example = def.commands.find((c) => c.referenceOnly);
+        return (
+          <Card key={`wp-playbook-${shop.id}`} data-testid="wallpaper-playbook">
+            <CardHeader
+              title={`Duvar kâğıdı kural seti · ${shop.name}`}
+              description={
+                def.systemMessage
+                  ? `${def.version}: ana talimat ve ${def.commands.length} prompt (${def.commands.filter((c) => !c.referenceOnly).length} komut + eğitim örneği). İlanlar → ürün sayfasında seçilip ürünün verisiyle kopyalanır. Yalnız metin hazırlar; Etsy'ye yükleme ve yayın sizde.`
+                  : `${def.version}: önceki düzen. Yalnız “AI ile oluştur” talimatı kullanılır, prompt paneli kapalı.`
+              }
+              action={<Badge tone={wallpaperVersion ? "gold" : "teal"}>{wallpaperVersion ? "Önceki sürüm seçili" : "En güncel sürüm"}</Badge>}
+            />
+            <div className="space-y-3 p-5 text-sm">
+              <ActionForm
+                key={`${shop.id}:${def.version}`}
+                action={saveWallpaperPlaybookVersionAction.bind(null, shop.id)}
+                submitLabel="Sürümü uygula"
+                resetOnSuccess={false}
+                className="flex flex-wrap items-end gap-3"
+              >
+                <Field label="Kural seti sürümü" htmlFor={`wp-playbook-${shop.id}`} hint="Önceki düzene dönmek için “vf-legacy” seçin; AI talimatı da eski varsayılana döner.">
+                  <Select id={`wp-playbook-${shop.id}`} name="wallpaperPlaybookVersion" defaultValue={def.version}>
+                    {WALLPAPER_PLAYBOOK_VERSION_IDS.map((v) => (
+                      <option key={v} value={v}>
+                        {v} · {WALLPAPER_PLAYBOOK_VERSIONS[v].label}
+                        {v === LATEST_WALLPAPER_PLAYBOOK ? " (en güncel)" : ""}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </ActionForm>
+              {def.intro && <p className="rounded-md bg-ivory p-3 text-xs">{def.intro}</p>}
+              {def.systemMessage && (
+                <details>
+                  <summary className="cursor-pointer text-teal">Ana talimat</summary>
+                  <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-ivory p-3 font-mono text-xs">{def.systemMessage}</pre>
+                </details>
+              )}
+              {def.commands.length > 0 && (
+                <details>
+                  <summary className="cursor-pointer text-teal">{def.commands.length} prompt</summary>
+                  <ol className="mt-2 space-y-2 text-xs">
+                    {def.commands.map((c) => (
+                      <li key={c.id}>
+                        <b>
+                          {c.no} / {c.label}
+                        </b>{" "}
+                        <span className="text-muted">
+                          ({c.id}
+                          {c.referenceOnly ? " · yalnız eğitim örneği" : ""}
+                          {c.placeholders.length ? ` · yer tutucular: ${c.placeholders.join(", ")}` : ""})
+                        </span>
+                        <p className="whitespace-pre-wrap">{c.text}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+              {example && (
+                <details>
+                  <summary className="cursor-pointer text-teal">
+                    Eğitim örneği: {example.no} / {example.label} (komut olarak gönderilmez)
+                  </summary>
+                  <pre className="mt-2 whitespace-pre-wrap rounded-md bg-ivory p-3 font-mono text-xs">{example.text}</pre>
+                </details>
+              )}
+            </div>
+          </Card>
+        );
+      })}
 
       {figureRows.map(({ shop, version }) => {
         const pb = playbookForShop(shop.name, version);

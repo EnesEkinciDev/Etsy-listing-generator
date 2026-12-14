@@ -28,11 +28,12 @@ export interface AiPrompt {
 }
 
 export const DEFAULT_LISTING_INSTRUCTIONS: Record<BusinessType, string> = {
+  // Vesper Fern kural seti vf-gemini-1.0 (14 Ara 2026). Önceki: LEGACY_WALLPAPER_LISTING_INSTRUCTIONS_V1.
   WALLPAPER_POD: [
-    "You write Etsy listing copy for an independent US wallpaper studio. Write natural US English for American shoppers, using inches and US home decor terms.",
-    "Title: put the primary keyword first and keep it to about 15 words or fewer. Readable for people, no keyword lists, no ALL CAPS, no emojis.",
-    "Tags: mix broad, niche (style and motif) and room-based phrases. Do not repeat the same word in more than 2 tags (the word wallpaper is fine).",
-    "Intro: 2 to 4 sentences, warm and specific, describing the design and the feeling it brings to the room.",
+    "You write Etsy listing copy for Vesper Fern Art Co., an independent studio selling physical wallpaper to US shoppers (brand direction: Art Inspired by Nature After Dark). Write natural US English with inches and US home decor terms. Use only verified facts; never guess price, material, shipping, returns, certifications, durability or performance.",
+    "Title: readable, at most 140 characters and ideally fewer than 15 words. Lead with the main search phrase, then motif, style and room. No keyword lists, no ALL CAPS, no emojis, no shop or competitor names.",
+    "Tags: 13 different search intents across motif, color, style and room. Never name an application type (for example peel and stick) unless it is verified for this product.",
+    "Intro: open with something specific to this design, then the effect it has in a room and where it fits. Keep it to 2 to 4 sentences; the order and measuring details come from the listing template.",
   ].join("\n"),
   // Kural seti panel-1.0 (V7.0 + 2026-12-06 Mina). Önceki sürüm: LEGACY_FIGURE_LISTING_INSTRUCTIONS_V1.
   FIGURE_3D: [
@@ -44,6 +45,14 @@ export const DEFAULT_LISTING_INSTRUCTIONS: Record<BusinessType, string> = {
   ].join("\n"),
 };
 
+/** vf-gemini-1.0 öncesi duvar kâğıdı varsayılanı (kural seti “vf-legacy” seçilince kullanılır). */
+export const LEGACY_WALLPAPER_LISTING_INSTRUCTIONS_V1 = [
+    "You write Etsy listing copy for an independent US wallpaper studio. Write natural US English for American shoppers, using inches and US home decor terms.",
+    "Title: put the primary keyword first and keep it to about 15 words or fewer. Readable for people, no keyword lists, no ALL CAPS, no emojis.",
+    "Tags: mix broad, niche (style and motif) and room-based phrases. Do not repeat the same word in more than 2 tags (the word wallpaper is fine).",
+    "Intro: 2 to 4 sentences, warm and specific, describing the design and the feeling it brings to the room.",
+  ].join("\n");
+
 /** panel-1.0 öncesi figür varsayılanı (geri dönüş için saklanır). */
 export const LEGACY_FIGURE_LISTING_INSTRUCTIONS_V1 = [
     "You write Etsy listing copy for a small US workshop that sells physical 3D printed collectible figures and statues. Write natural US English for American collectors, gamers and miniature painters.",
@@ -52,15 +61,20 @@ export const LEGACY_FIGURE_LISTING_INSTRUCTIONS_V1 = [
     "Intro: 2 to 4 sentences, vivid and specific, describing the character, the pose and detail, and how it looks on a shelf or desk. Mention the available finishes naturally when more than one is offered.",
   ].join("\n");
 
-export function defaultInstructions(businessType: BusinessType, key: PromptKey = "LISTING"): string {
+/**
+ * Sistem varsayılan talimatı. Duvar kâğıdında seçili kural seti “vf-legacy” ise önceki
+ * talimat döner (geri alınabilirlik).
+ */
+export function defaultInstructions(businessType: BusinessType, key: PromptKey = "LISTING", wallpaperPlaybookVersion?: string | null): string {
   void key;
+  if (businessType === "WALLPAPER_POD" && wallpaperPlaybookVersion === "vf-legacy") return LEGACY_WALLPAPER_LISTING_INSTRUCTIONS_V1;
   return DEFAULT_LISTING_INSTRUCTIONS[businessType];
 }
 
 /** Kayıtlı talimat yoksa veya boşsa varsayılan. */
-export function resolveInstructions(stored: Pick<AiPrompt, "instructions"> | null | undefined, businessType: BusinessType, key: PromptKey = "LISTING"): string {
+export function resolveInstructions(stored: Pick<AiPrompt, "instructions"> | null | undefined, businessType: BusinessType, key: PromptKey = "LISTING", wallpaperPlaybookVersion?: string | null): string {
   const t = stored?.instructions?.trim();
-  return t && t.length >= PROMPT_MIN_LENGTH ? t : defaultInstructions(businessType, key);
+  return t && t.length >= PROMPT_MIN_LENGTH ? t : defaultInstructions(businessType, key, wallpaperPlaybookVersion);
 }
 
 /** Düzenlenebilir talimat + kilitli kurallar → sistem promptu. */

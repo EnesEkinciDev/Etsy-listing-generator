@@ -122,6 +122,8 @@ export interface BrandSettings {
   scoreThresholds?: { minConfidenceForAutoQueue: number; minCoverageForAutoQueue: number };
   /** Yalnızca 3D figür mağazaları: atölye maliyet oranları ve satış ayarları (bkz. domain/figures.ts). */
   figureSettings?: import("./figures").FigureShopSettings;
+  /** Duvar kâğıdı kural seti sürümü (ör. "vf-gemini-1.0"); null/yok: en güncel. */
+  wallpaperPlaybookVersion?: string | null;
   /** Ücret tablosu: platform varsayılanını mı (varsayılan) yoksa mağazanın kendi tablosunu mu kullanır. */
   feeSource?: import("./platform-defaults").FeeSource;
   updatedAt: string;

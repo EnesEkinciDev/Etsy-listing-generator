@@ -721,6 +721,11 @@ try {
   check("Onaylı ilan export: ZIP listing.json + README + görseller + alt text", zip.status() === 200 && zbuf.readUInt32LE(0) === 0x04034b50 && names.includes("listing.json") && names.includes("README.txt") && names.some((n) => n.endsWith(".jpg")) && names.some((n) => n.endsWith(".alt.txt")) && !(zip.headers()["content-disposition"] ?? "").includes("_DRAFT"));
   check("Export README eksik gerçek fotoğrafı bildirir", zbuf.toString("utf8").includes("DETAIL"));
   await shot("19-listing-approved");
+  check("Duvar kâğıdı prompt paneli 23 komut sunar (vf-gemini-1.0)", (await page.locator("#wallpaper-command option").count()) === 23);
+  await page.selectOption("#wallpaper-command", "etsy_research");
+  check("Prompt yer tutucuları ürün verisiyle dolar", /ETSY ARAŞTIRMA[\s\S]*(SEAMLESS|MURAL) fiziksel[\s\S]*<<<VERI/.test((await page.getByTestId("wallpaper-commands").textContent()) ?? ""));
+  await page.getByTestId("wallpaper-commands").scrollIntoViewIfNeeded();
+  await shot("48-wallpaper-commands");
   await page.goto(`${BASE}/listings`);
   await shot("20-listings");
   await page.goto(`${BASE}/products/${pid}?tab=listing`);
@@ -831,6 +836,15 @@ try {
   await page.getByTestId("figure-playbook").getByRole("button", { name: "Sürümü uygula" }).click();
   await page.getByTestId("figure-playbook").getByText("En güncel sürüm").waitFor({ timeout: 15_000 });
   check("En güncel sürüme geri dönülür", true);
+  check("Duvar kâğıdı kural seti kartı görünür", ((await page.getByTestId("wallpaper-playbook").textContent()) ?? "").includes("vf-gemini-1.0"));
+  await shot("49-wallpaper-playbook");
+  await page.getByTestId("wallpaper-playbook").locator("select[name=wallpaperPlaybookVersion]").selectOption("vf-legacy");
+  await page.getByTestId("wallpaper-playbook").getByRole("button", { name: "Sürümü uygula" }).click();
+  await page.getByTestId("wallpaper-playbook").getByText("Önceki sürüm seçili").waitFor({ timeout: 15_000 });
+  check("Duvar kâğıdında önceki düzene dönülür (eski AI talimatı)", ((await page.getByTestId("prompt-WALLPAPER_POD").textContent()) ?? "").includes("You write Etsy listing copy for an independent US wallpaper studio"));
+  await page.getByTestId("wallpaper-playbook").locator("select[name=wallpaperPlaybookVersion]").selectOption("vf-gemini-1.0");
+  await page.getByTestId("wallpaper-playbook").getByRole("button", { name: "Sürümü uygula" }).click();
+  await page.getByTestId("wallpaper-playbook").getByText("En güncel sürüm").waitFor({ timeout: 15_000 });
   await page.getByTestId("prompt-WALLPAPER_POD").getByRole("button", { name: /platform varsayılanı yap/ }).click();
   await page.getByTestId("prompt-WALLPAPER_POD").getByText("Platform varsayılanı", { exact: true }).waitFor({ timeout: 15_000 });
   check("Duvar kâğıdı talimatı platform varsayılanı olur", true);
