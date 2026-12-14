@@ -47,8 +47,8 @@ export const isFigureType = (t: ProductType) => FIGURE_PRODUCT_TYPES.includes(t)
 /** Bir mağazada görünmeyen (iş modeline uymayan) panel modülleri. */
 export function hiddenNavFor(t: BusinessType): string[] {
   // Tasarım stüdyosu (seamless/mural brief + baskı QC), Printseekers kataloğu ve duvar mockup'ı duvar kâğıdına özgüdür.
-  // Figür boy listesi ve boy maliyetleri yalnızca 3D figür mağazasında.
-  return t === "FIGURE_3D" ? ["/design-studio", "/production", "/mockup-studio"] : ["/sizes", "/materials"];
+  // Figür boy listesi, boy maliyetleri ve görselden ilan yalnızca 3D figür mağazasında.
+  return t === "FIGURE_3D" ? ["/design-studio", "/production", "/mockup-studio"] : ["/sizes", "/materials", "/listings/from-image"];
 }
 
 export const SKU_PREFIX_RE = /^[A-Z]{2,4}$/;

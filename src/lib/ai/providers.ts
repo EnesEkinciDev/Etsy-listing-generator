@@ -27,10 +27,12 @@ export interface ProviderSpec {
   modelField: string;
   defaultModel: string;
   kind: "openai" | "anthropic";
+  /** Görsel girdi kabul ediyor mu (varsayılan modelle). Görselli istekte görsel desteklemeyen sağlayıcı atlanır. */
+  vision?: boolean;
 }
 
 export const PROVIDER_SPECS: Record<TextProviderId, ProviderSpec> = {
-  gemini: { id: "gemini", label: "Google Gemini", free: true, requiredFields: ["GEMINI_API_KEY"], modelField: "GEMINI_MODEL", defaultModel: DEFAULT_TEXT_MODELS.gemini, kind: "openai" },
+  gemini: { id: "gemini", label: "Google Gemini", free: true, requiredFields: ["GEMINI_API_KEY"], modelField: "GEMINI_MODEL", defaultModel: DEFAULT_TEXT_MODELS.gemini, kind: "openai", vision: true },
   groq: { id: "groq", label: "Groq", free: true, requiredFields: ["GROQ_API_KEY"], modelField: "GROQ_MODEL", defaultModel: DEFAULT_TEXT_MODELS.groq, kind: "openai" },
   openrouter: { id: "openrouter", label: "OpenRouter", free: true, requiredFields: ["OPENROUTER_API_KEY"], modelField: "OPENROUTER_MODEL", defaultModel: DEFAULT_TEXT_MODELS.openrouter, kind: "openai" },
   mistral: { id: "mistral", label: "Mistral", free: true, requiredFields: ["MISTRAL_API_KEY"], modelField: "MISTRAL_MODEL", defaultModel: DEFAULT_TEXT_MODELS.mistral, kind: "openai" },
@@ -43,7 +45,7 @@ export const PROVIDER_SPECS: Record<TextProviderId, ProviderSpec> = {
     defaultModel: DEFAULT_TEXT_MODELS.cloudflare,
     kind: "openai",
   },
-  anthropic: { id: "anthropic", label: "Claude", free: false, requiredFields: ["ANTHROPIC_API_KEY"], modelField: "ANTHROPIC_MODEL", defaultModel: DEFAULT_TEXT_MODELS.anthropic, kind: "anthropic" },
+  anthropic: { id: "anthropic", label: "Claude", free: false, requiredFields: ["ANTHROPIC_API_KEY"], modelField: "ANTHROPIC_MODEL", defaultModel: DEFAULT_TEXT_MODELS.anthropic, kind: "anthropic", vision: true },
 };
 
 /** Sağlayıcı alanlarının tümü (anahtar çözümlemesi için). */
@@ -94,6 +96,15 @@ export interface TextRequest {
   maxTokens: number;
   /** Yanıtın tek bir JSON nesnesi olması isteniyor mu. */
   json?: boolean;
+  /** Kullanıcı mesajına eklenen görseller (base64, önek yok). Yalnızca `vision` sağlayıcılara gider. */
+  images?: TextImage[];
+}
+
+export const TEXT_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export interface TextImage {
+  mediaType: (typeof TEXT_IMAGE_TYPES)[number];
+  /** Base64 gövde (data: öneki olmadan). */
+  data: string;
 }
 
 export function openAiEndpoint(p: ResolvedProvider): { url: string; headers: Record<string, string> } {
@@ -122,11 +133,14 @@ export function openAiEndpoint(p: ResolvedProvider): { url: string; headers: Rec
 }
 
 export function buildOpenAiBody(p: ResolvedProvider, req: TextRequest) {
+  const user = req.images?.length
+    ? [{ type: "text", text: req.user }, ...req.images.map((im) => ({ type: "image_url", image_url: { url: `data:${im.mediaType};base64,${im.data}` } }))]
+    : req.user;
   return {
     model: p.model,
     messages: [
       { role: "system", content: req.system },
-      { role: "user", content: req.user },
+      { role: "user", content: user },
     ],
     max_tokens: req.maxTokens,
     ...(req.json ? { response_format: { type: "json_object" } } : {}),
@@ -228,6 +242,10 @@ async function callOne(p: ResolvedProvider, req: TextRequest, deps: ChainDeps, s
 export async function runTextChain(providers: ResolvedProvider[], req: TextRequest, deps: ChainDeps, validate?: (text: string) => string | null): Promise<ChainResult> {
   const attempts: ChainAttempt[] = [];
   for (const p of providers) {
+    if (req.images?.length && !p.spec.vision) {
+      attempts.push({ provider: p.spec.id, model: p.model, ok: false, error: "görsel girdiyi desteklemiyor" });
+      continue;
+    }
     const signal = AbortSignal.timeout(deps.timeoutMs ?? 60_000);
     try {
       const text = await callOne(p, req, deps, signal);
