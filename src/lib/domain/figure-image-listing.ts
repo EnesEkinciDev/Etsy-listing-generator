@@ -1,15 +1,39 @@
 /**
- * Görselden figür ilanı: ürün kartı açmadan, yüklenen ürün görselleri ve kısa
- * bilgilerle kural seti komutu (KISA İLAN / YENİ İLAN / ÇÖZÜMLE / ALT TEXT /
+ * Görselden figür ilanı: ürün kartı açmadan, yüklenen ürün görselleri (AI inceler)
+ * ve isteğe bağlı kısa bilgilerle kural seti komutu (KISA İLAN / YENİ İLAN / ÇÖZÜMLE / ALT TEXT /
  * GALERİ) hazırlanır. Saf mantık; hiçbir şey kaydedilmez veya yayımlanmaz.
  * Bilinmeyen alanlar null kalır (asla tahmin veya 0 değil).
  */
 import type { TextImage } from "@/lib/ai/providers";
 import { matchSection, materialForHeightCm, type FigurePlaybookProfile, type PlaybookMaterial } from "./figure-playbook";
 
-/** Görsel kabul eden komutlar; ilk ikisi tam ilan üretir. */
+/** Görselden ilan için önerilen komutlar (seçicide üstte); kural setinin diğer komutları da seçilebilir. */
 export const IMAGE_LISTING_COMMAND_IDS = ["short", "listing", "extract", "alt", "gallery"] as const;
 export type ImageListingCommandId = (typeof IMAGE_LISTING_COMMAND_IDS)[number];
+
+/** Komut girdilerinde görsel bekleyen anahtarlar: yüklenen görseller bunlara gider. */
+export const IMAGE_INPUT_KEYS = [
+  "images",
+  "physical_photo",
+  "reference",
+  "photo",
+  "model",
+  "angle_references",
+  "pet_photo",
+  "portrait",
+  "full_body",
+  "seven_photos",
+  "physical_footage",
+  "logo",
+] as const;
+/** Ürün kartı veya ayardan gelen anahtarlar; ek metinle doldurulmaz. */
+const STRUCTURED_KEYS = new Set<string>(["product", "evidence", "settings", ...IMAGE_INPUT_KEYS]);
+
+/** Önerilenler önce, sonra kural setinin kalan komutları (sıra korunur). */
+export function groupImageListingCommands<T extends { id: string }>(commands: readonly T[]): { recommended: T[]; other: T[] } {
+  const rec = IMAGE_LISTING_COMMAND_IDS as readonly string[];
+  return { recommended: commands.filter((c) => rec.includes(c.id)), other: commands.filter((c) => !rec.includes(c.id)) };
+}
 
 export const IMAGE_LISTING_MAX_IMAGES = 6;
 export const IMAGE_LISTING_TYPES = ["image/jpeg", "image/png", "image/webp"] as const satisfies readonly TextImage["mediaType"][];
@@ -26,6 +50,11 @@ export interface ImageListingFields {
   /** Serbest metin: "6 in, 8 in, 30 cm". */
   sizes: string | null;
   notes: string | null;
+  /**
+   * Diğer komutların istediği metin (mevcut ilan, rakip, maliyet, müşteri isteği…).
+   * Komutun ürün/görsel dışındaki girdilerine olduğu gibi gider; boşsa null.
+   */
+  extra?: string | null;
 }
 
 export interface ImageListingImage {
@@ -71,7 +100,7 @@ export function parseSizeList(text: string | null | undefined, profile?: FigureP
 }
 
 /** Komut girdileri: ürün kartı yalnız girilen bilgiden; görseller dosya adıyla listelenir. */
-export function imageListingInputs(fields: ImageListingFields, images: ImageListingImage[], profile?: FigurePlaybookProfile): Record<string, unknown> {
+export function imageListingInputs(fields: ImageListingFields, images: ImageListingImage[], profile?: FigurePlaybookProfile, inputKeys: readonly string[] = []): Record<string, unknown> {
   const t = (v: string | null | undefined) => v?.trim() || null;
   const section = profile ? matchSection(profile, fields.section) : null;
   const product = {
@@ -92,11 +121,15 @@ export function imageListingInputs(fields: ImageListingFields, images: ImageList
     notes: t(fields.notes),
     source: "images_only",
   };
-  return {
-    product,
-    images: images.map((im, i) => ({ file: im.name || `image-${i + 1}`, order: i + 1, width_px: im.width, height_px: im.height, attached: true })),
-    evidence: [],
-  };
+  const imageList = images.map((im, i) => ({ file: im.name || `image-${i + 1}`, order: i + 1, width_px: im.width, height_px: im.height, attached: true }));
+  const extra = t(fields.extra);
+  const out: Record<string, unknown> = { product, images: imageList, evidence: [] };
+  for (const key of inputKeys) {
+    if (key in out) continue;
+    if ((IMAGE_INPUT_KEYS as readonly string[]).includes(key)) out[key] = imageList.length ? imageList : null;
+    else if (!STRUCTURED_KEYS.has(key)) out[key] = extra;
+  }
+  return out;
 }
 
 /** "data:image/jpeg;base64,...." → sağlayıcı görseli. Tür veya boyut uygun değilse hata metni. */

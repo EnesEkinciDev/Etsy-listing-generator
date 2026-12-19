@@ -5,11 +5,10 @@ import { audit, getRepository } from "@/lib/data";
 import { getActiveShop } from "@/lib/data/shops";
 import { generateText } from "@/lib/ai/text";
 import type { TextImage } from "@/lib/ai/providers";
-import { composeFigureCommandPrompt, playbookForShop, profileForPrompt } from "@/lib/domain/figure-playbook";
+import { composeFigureCommandPrompt, figureCommand, playbookForShop, profileForPrompt } from "@/lib/domain/figure-playbook";
 import { figureSettingsOf } from "@/lib/domain/figures";
 import {
   IMAGE_LISTING_AI_NOTE,
-  IMAGE_LISTING_COMMAND_IDS,
   IMAGE_LISTING_MAX_IMAGES,
   imageListingInputs,
   parseImageDataUrl,
@@ -24,7 +23,7 @@ const text = (max: number) =>
     .transform((v) => v || null);
 
 const schema = z.object({
-  command: z.enum(IMAGE_LISTING_COMMAND_IDS),
+  command: z.string().trim().min(1).max(40),
   fields: z.object({
     model: text(160),
     character: text(160),
@@ -34,6 +33,7 @@ const schema = z.object({
     finishes: z.array(z.enum(["Unpainted", "Painted"])).max(2),
     sizes: text(400),
     notes: text(2000),
+    extra: text(12000).optional(),
   }),
   images: z
     .array(
@@ -44,7 +44,7 @@ const schema = z.object({
         dataUrl: z.string().max(5_000_000),
       }),
     )
-    .min(1, "En az bir görsel ekleyin.")
+    .min(1, "En az bir görsel ekleyin; ilan görsellerden çıkarılır.")
     .max(IMAGE_LISTING_MAX_IMAGES, `En fazla ${IMAGE_LISTING_MAX_IMAGES} görsel ekleyebilirsiniz.`),
 });
 
@@ -56,13 +56,13 @@ export type ImageListingResult =
 
 /**
  * Görselden figür ilanı (AI). Ürün kartı açılmaz, hiçbir şey kaydedilmez veya yayımlanmaz:
- * kural seti komutu + görseller görsel destekli sağlayıcıya gider, taslak metin geri döner.
+ * kural seti komutu + görseller görsel destekli sağlayıcıya gider, AI görselleri inceleyip taslak yazar.
  */
 export async function generateImageListingAction(input: ImageListingInput): Promise<ImageListingResult> {
   await requireAnyModule("listings", "products");
   const repo = await getRepository();
   const shop = await getActiveShop();
-  if (shop.businessType !== "FIGURE_3D") return { ok: false, error: "Görselden ilan yalnızca 3D figür mağazalarında kullanılabilir." };
+  if (shop.businessType !== "FIGURE_3D") return { ok: false, error: "Bu form 3D figür mağazaları içindir; duvar kâğıdı formunu kullanın." };
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz bilgi." };
   const v = parsed.data;
@@ -79,7 +79,9 @@ export async function generateImageListingAction(input: ImageListingInput): Prom
 
   const brand = await repo.getBrandSettings().catch(() => null);
   const profile = playbookForShop(shop.name, brand ? figureSettingsOf(brand).playbookVersion : null);
-  const inputs = imageListingInputs(v.fields, v.images.map(({ name, width, height }) => ({ name, width, height })), profile);
+  const cmd = figureCommand(v.command, profile.version);
+  if (!cmd) return { ok: false, error: "Bu komut seçili kural setinde yok." };
+  const inputs = imageListingInputs(v.fields, v.images.map(({ name, width, height }) => ({ name, width, height })), profile, cmd.inputs);
   const prompt = composeFigureCommandPrompt(v.command, { inputs, settings: profileForPrompt(profile) }, profile);
 
   const result = await generateText({ system: prompt.system, user: `${prompt.user}\n\n${IMAGE_LISTING_AI_NOTE}`, maxTokens: 8000, images });
