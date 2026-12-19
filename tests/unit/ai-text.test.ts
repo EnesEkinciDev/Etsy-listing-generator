@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PROVIDER_ORDER,
   buildOpenAiBody,
+  GEMINI_REASONING_EFFORT,
+  GEMINI_THINKING_HEADROOM,
   extractJsonObject,
   openAiEndpoint,
   parseProviderOrder,
@@ -124,6 +126,33 @@ describe("zincir (runTextChain)", () => {
     expect(r.ok && r.model).toBe(DEFAULT_TEXT_MODELS.gemini);
     expect(r.attempts[0].error).toBe("sağlayıcı geçici hata verdi (HTTP 503)");
     expect(logs.join("\n")).not.toContain("g-key");
+  });
+  it("düşünen Gemini modellerinde düşük düşünme seviyesi ve ek token payı gönderir", () => {
+    const hydro = resolveProviders(["gemini"], { ...KEYS, GEMINI_MODEL: "gemini-4-hydrogen" }).ready[0];
+    const body = buildOpenAiBody(hydro, { system: "s", user: "u", maxTokens: 100 }) as Record<string, unknown>;
+    expect(body.reasoning_effort).toBe(GEMINI_REASONING_EFFORT);
+    expect(body.max_tokens).toBe(100 + GEMINI_THINKING_HEADROOM);
+    const old = resolveProviders(["gemini"], { ...KEYS, GEMINI_MODEL: "gemini-2.5-flash" }).ready[0];
+    expect((buildOpenAiBody(old, { system: "s", user: "u", maxTokens: 100 }) as Record<string, unknown>).reasoning_effort).toBeUndefined();
+    const groq = resolveProviders(["groq"], KEYS).ready[0];
+    expect((buildOpenAiBody(groq, { system: "s", user: "u", maxTokens: 100 }) as Record<string, unknown>).max_tokens).toBe(100);
+  });
+  it("sağlayıcı hata ayrıntısını yalnızca sunucu kaydına yazar; toplam süre dolunca yeni deneme başlatmaz", async () => {
+    const { ready } = resolveProviders(["gemini"], { ...KEYS, GEMINI_MODEL: "gemini-4-hydrogen" });
+    let t = 0;
+    let calls = 0;
+    const fetch: FetchLike = async () => {
+      calls++;
+      t += 100_000;
+      return { ok: false, status: 503, json: async () => ({}), text: async () => '{"error":{"message":"The model is overloaded."}}' };
+    };
+    const logs: string[] = [];
+    const r = await runTextChain(ready, { system: "s", user: "u", maxTokens: 10 }, { fetch, sleep: async () => {}, log: (l) => logs.push(l), now: () => t, budgetMs: 150_000 });
+    expect(r.ok).toBe(false);
+    expect(calls).toBe(2);
+    expect(r.attempts.at(-1)?.error).toBe("süre doldu, denenmedi");
+    expect(logs[0]).toContain("The model is overloaded.");
+    expect(JSON.stringify(r.attempts)).not.toContain("overloaded");
   });
   it("doğrulayıcı reddederse sıradakine geçer; hepsi başarısızsa ok=false", async () => {
     const { ready } = resolveProviders(["gemini", "groq"], KEYS);

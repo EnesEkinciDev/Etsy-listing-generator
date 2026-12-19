@@ -132,7 +132,21 @@ export function openAiEndpoint(p: ResolvedProvider): { url: string; headers: Rec
   }
 }
 
+/**
+ * Düşünme seviyeli Gemini modelleri (3.x, 4.x; ör. gemini-4-hydrogen, gemini-3.8-flash).
+ * Varsayılan düşünme seviyesi (Gemini 4'te `high`) uzun sürer, düşünme token'ları
+ * çıktı sınırından yer ve büyük görselli isteklerde 503/zaman aşımına yol açar.
+ */
+export function isGeminiThinkingModel(p: ResolvedProvider): boolean {
+  return p.spec.id === "gemini" && /^(models\/)?gemini-([3-9]|\d{2,})/i.test(p.model);
+}
+
+/** İlan metni derin akıl yürütme gerektirmez: düşük seviye hızlıdır ve kotayı korur. */
+export const GEMINI_REASONING_EFFORT = "low";
+export const GEMINI_THINKING_HEADROOM = 8192;
+
 export function buildOpenAiBody(p: ResolvedProvider, req: TextRequest) {
+  const thinking = isGeminiThinkingModel(p);
   const user = req.images?.length
     ? [{ type: "text", text: req.user }, ...req.images.map((im) => ({ type: "image_url", image_url: { url: `data:${im.mediaType};base64,${im.data}` } }))]
     : req.user;
@@ -142,7 +156,8 @@ export function buildOpenAiBody(p: ResolvedProvider, req: TextRequest) {
       { role: "system", content: req.system },
       { role: "user", content: user },
     ],
-    max_tokens: req.maxTokens,
+    max_tokens: thinking ? req.maxTokens + GEMINI_THINKING_HEADROOM : req.maxTokens,
+    ...(thinking ? { reasoning_effort: GEMINI_REASONING_EFFORT } : {}),
     ...(req.json ? { response_format: { type: "json_object" } } : {}),
   };
 }
@@ -152,6 +167,8 @@ export class ProviderError extends Error {
     readonly provider: TextProviderId,
     message: string,
     readonly status: number | null = null,
+    /** Yalnızca sunucu kaydı için sağlayıcı hata ayrıntısı. */
+    readonly detail?: string,
   ) {
     super(message);
   }
@@ -194,6 +211,7 @@ export type FetchLike = (url: string, init: { method: string; headers: Record<st
   ok: boolean;
   status: number;
   json(): Promise<unknown>;
+  text?(): Promise<string>;
 }>;
 
 export type AnthropicCall = (p: ResolvedProvider, req: TextRequest, signal: AbortSignal) => Promise<string>;
@@ -201,7 +219,11 @@ export type AnthropicCall = (p: ResolvedProvider, req: TextRequest, signal: Abor
 export interface ChainDeps {
   fetch: FetchLike;
   anthropic?: AnthropicCall;
+  /** Tek deneme için süre sınırı. */
   timeoutMs?: number;
+  /** Tüm zincir için toplam süre (sunucu fonksiyonu süre sınırının altında kalmak için). */
+  budgetMs?: number;
+  now?: () => number;
   /** Yeniden deneme beklemesi (testte anında). */
   sleep?: (ms: number) => Promise<void>;
   /** Sunucu kaydı (gizli değer içermez). */
@@ -211,6 +233,10 @@ export interface ChainDeps {
 /** 5xx geçicidir (ör. 503 aşırı yük): aynı model bir kez daha denenir, sonra sağlayıcının varsayılan modeline düşülür. 429 (kota) beklemeden sıradakine geçer. */
 const isTransient = (status: number | null) => status !== null && status >= 500;
 const RETRY_DELAY_MS = 1500;
+/** Tek deneme: görselli tam ilan uzun sürebilir. Toplam bütçe sayfanın maxDuration (300 sn) değerinin altında. */
+const DEFAULT_ATTEMPT_MS = 120_000;
+const DEFAULT_BUDGET_MS = 270_000;
+const MIN_ATTEMPT_MS = 15_000;
 
 export interface ChainAttempt {
   provider: TextProviderId;
@@ -235,7 +261,11 @@ async function callOne(p: ResolvedProvider, req: TextRequest, deps: ChainDeps, s
   } catch {
     throw new ProviderError(p.spec.id, describeStatus(null));
   }
-  if (!res.ok) throw new ProviderError(p.spec.id, describeStatus(res.status), res.status);
+  if (!res.ok) {
+    // Sağlayıcının hata açıklaması yalnızca sunucu kaydına (kısaltılmış; anahtar içermez)
+    const detail = await res.text?.().catch(() => "");
+    throw new ProviderError(p.spec.id, describeStatus(res.status), res.status, detail ? detail.replace(/\s+/g, " ").slice(0, 300) : undefined);
+  }
   try {
     return parseOpenAiResponse(await res.json());
   } catch (e) {
@@ -249,6 +279,8 @@ async function callOne(p: ResolvedProvider, req: TextRequest, deps: ChainDeps, s
  */
 export async function runTextChain(providers: ResolvedProvider[], req: TextRequest, deps: ChainDeps, validate?: (text: string) => string | null): Promise<ChainResult> {
   const attempts: ChainAttempt[] = [];
+  const now = deps.now ?? Date.now;
+  const deadline = now() + (deps.budgetMs ?? DEFAULT_BUDGET_MS);
   for (const p of providers) {
     if (req.images?.length && !p.spec.vision) {
       attempts.push({ provider: p.spec.id, model: p.model, ok: false, error: "görsel girdiyi desteklemiyor" });
@@ -260,7 +292,12 @@ export async function runTextChain(providers: ResolvedProvider[], req: TextReque
       const step = plan[i];
       const run: ResolvedProvider = step.model === p.model ? p : { ...p, model: step.model };
       if (step.wait) await (deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(RETRY_DELAY_MS);
-      const signal = AbortSignal.timeout(deps.timeoutMs ?? 60_000);
+      const left = deadline - now();
+      if (left < MIN_ATTEMPT_MS) {
+        attempts.push({ provider: p.spec.id, model: run.model, ok: false, error: "süre doldu, denenmedi" });
+        return { ok: false, attempts };
+      }
+      const signal = AbortSignal.timeout(Math.min(deps.timeoutMs ?? DEFAULT_ATTEMPT_MS, left));
       try {
         const text = await callOne(run, req, deps, signal);
         const problem = validate?.(text) ?? null;
@@ -274,7 +311,8 @@ export async function runTextChain(providers: ResolvedProvider[], req: TextReque
         const msg = e instanceof ProviderError ? e.message : "beklenmeyen hata";
         const status = e instanceof ProviderError ? e.status : null;
         attempts.push({ provider: p.spec.id, model: run.model, ok: false, error: msg });
-        deps.log?.(`[ai] ${p.spec.id} ${run.model} başarısız: ${msg}`);
+        const detail = e instanceof ProviderError && e.detail ? ` | ${e.detail}` : "";
+        deps.log?.(`[ai] ${p.spec.id} ${run.model} başarısız: ${msg}${detail}`);
         if (p.spec.kind === "openai" && isTransient(status) && plan.length === 1) {
           plan.push({ model: p.model, wait: true });
           if (p.spec.defaultModel !== p.model) plan.push({ model: p.spec.defaultModel, wait: false });
