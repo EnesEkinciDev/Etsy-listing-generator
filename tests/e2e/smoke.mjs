@@ -546,9 +546,10 @@ try {
   await page.getByTestId("figure-commands").scrollIntoViewIfNeeded();
   await shot("46-figure-commands");
 
-  // Görselden ilan: ürün kartı açmadan görsel + kısa bilgi → kural seti promptu
+  // İlan oluştur (figür): ürün kartı açmadan görsel + kısa bilgi → kural seti promptu / AI taslağı
   await page.goto(`${BASE}/listings/from-image`);
-  check("Görselden ilan sayfası figür mağazasında açılır", (await page.getByTestId("image-listing").count()) === 1);
+  await page.waitForURL(`${BASE}/listings/new`);
+  check("Eski Görselden ilan adresi İlan oluştur'a yönlenir; figür formu açılır", (await page.getByTestId("image-listing").count()) === 1);
   await page.setInputFiles("#image-listing-files", pngPath);
   await page.getByTestId("image-listing-thumbs").waitFor();
   await page.fill("#il-character", "Orin");
@@ -557,8 +558,8 @@ try {
   check("Boylar cm ve malzemeye çevrilir (40 cm eşiği)", ilSizes.includes("15.24 cm · Resin") && ilSizes.includes("45 cm · PLA"));
   const ilPrompt = (await page.getByTestId("image-listing-prompt").textContent()) ?? "";
   check("Prompt KISA İLAN + görsel dosya adı + girilen bilgiyi taşır", /KOMUT 00 \/ KISA İLAN/.test(ilPrompt) && ilPrompt.includes('"file": "pattern.png"') && ilPrompt.includes('"character": "Orin"'));
-  check("Görselden ilan yalnız görsel kabul eden 5 komutu sunar", (await page.locator("#image-listing-command option").count()) === 5);
-  await shot("50-image-listing");
+  check("Figür formu görsel kabul eden 5 komutu sunar", (await page.locator("#image-listing-command option").count()) === 5);
+  await shot("50-figure-quick-listing");
 
   await page.goto(figUrl);
   await page.selectOption("#status", "READY_TO_PUBLISH");
@@ -652,6 +653,21 @@ try {
   await page.goto(`${BASE}/products`);
   const vfRows = (await page.locator("tbody").textContent()) ?? "";
   check("Vesper Fern'e geri dönülür; figür ürünü görünmez", vfRows.includes("VF-") && !vfRows.includes("Apollo"));
+
+  // İlan oluştur (duvar kâğıdı): ürün kartı olmadan görsel + kısa bilgi → Vesper Fern kural seti promptu
+  await page.goto(`${BASE}/listings/new`);
+  check("Duvar kâğıdı mağazasında ürünsüz görselden ilan formu açılır", (await page.getByTestId("wallpaper-quick-listing").count()) === 1);
+  await page.setInputFiles("#image-listing-files", pngPath);
+  await page.getByTestId("image-listing-thumbs").waitFor();
+  await page.fill("#wq-name", "Midnight Fern");
+  await page.selectOption("#wq-kind", "SEAMLESS");
+  await page.fill("#wq-keyword", "dark botanical wallpaper");
+  await page.fill("#wq-motifs", "fern, moth");
+  await page.getByTestId("wallpaper-quick-prompt").filter({ hasText: '"fern"' }).waitFor({ timeout: 5_000 }).catch(() => {});
+  const wqPrompt = (await page.getByTestId("wallpaper-quick-prompt").textContent()) ?? "";
+  check("Tam Etsy ilanı promptu girilen bilgiyle hazırlanır", wqPrompt.startsWith("İLAN") && wqPrompt.includes('"name": "Midnight Fern"') && wqPrompt.includes('"kind": "SEAMLESS"') && wqPrompt.includes('"file": "pattern.png"'), wqPrompt.slice(0, 120) + " … " + wqPrompt.slice(-400));
+  check("Duvar kâğıdı formu yalnız ilan promptlarını sunar (6)", (await page.locator("#wallpaper-quick-command option").count()) === 6);
+  await shot("51-wallpaper-quick-listing");
 
   {
   // ───────────── Faz 5: Listing & SEO Studio, galeri, export ─────────────

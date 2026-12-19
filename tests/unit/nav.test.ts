@@ -19,12 +19,14 @@ describe("menü bölümleri", () => {
     expect(fig).not.toContain("/design-studio");
     expect(fig).not.toContain("/production");
     expect(fig).toContain("/sizes");
-    expect(fig).toContain("/listings/from-image");
-    // Görselden ilan, /listings sekmesi altında kendi sekmesini seçer
-    expect(locateSection("FIGURE_3D", "/listings/from-image", hiddenNavFor("FIGURE_3D"))?.item.href).toBe("/listings/from-image");
+    expect(fig).toContain("/listings/new");
+    // İlan oluştur, /listings sekmesi altında kendi sekmesini seçer
+    expect(locateSection("FIGURE_3D", "/listings/new", hiddenNavFor("FIGURE_3D"))?.item.href).toBe("/listings/new");
     const wp = visibleSections("WALLPAPER_POD", hiddenNavFor("WALLPAPER_POD")).flatMap((s) => s.items.map((i) => i.href));
     expect(wp).not.toContain("/sizes");
-    expect(wp).not.toContain("/listings/from-image");
+    // Ürünsüz ilan her iki mağazada da var
+    expect(wp).toContain("/listings/new");
+    expect(locateSection("WALLPAPER_POD", "/listings/new", hiddenNavFor("WALLPAPER_POD"))?.item.href).toBe("/listings/new");
     // Yakında gelecek modül menüde görünmez
     expect(wp).not.toContain("/automations");
   });
@@ -42,9 +44,10 @@ describe("menü bölümleri", () => {
   });
 
   it("yetkisiz sayfa sekmelerde görünmez; bölümün tüm sayfaları gizliyse bölüm de gizlenir", () => {
-    const loc = locateSection("WALLPAPER_POD", "/listings", [...hiddenNavFor("WALLPAPER_POD"), "/pinterest"]);
+    // /listings/new, /listings yetkisine bağlıdır (isPathAllowed): yetkisiz üyede ikisi birlikte gizlenir
+    const loc = locateSection("WALLPAPER_POD", "/listings", [...hiddenNavFor("WALLPAPER_POD"), "/listings/new", "/pinterest"]);
     expect(loc?.items.map((i) => i.href)).toEqual(["/listings"]);
-    expect(visibleSections("WALLPAPER_POD", [...hiddenNavFor("WALLPAPER_POD"), "/listings", "/pinterest"]).some((s) => s.section.key === "marketing")).toBe(false);
+    expect(visibleSections("WALLPAPER_POD", [...hiddenNavFor("WALLPAPER_POD"), "/listings", "/listings/new", "/pinterest"]).some((s) => s.section.key === "marketing")).toBe(false);
   });
 
   it("benzer önekli yollar karışmaz", () => {

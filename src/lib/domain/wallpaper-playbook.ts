@@ -69,7 +69,7 @@ export function selectableWallpaperCommands(v: string | null | undefined): reado
 
 export interface WallpaperPromptFacts {
   name: string;
-  sku: string;
+  sku: string | null;
   productType: string;
   repeatType: string | null;
   repeatWidthIn: number | null;
@@ -86,11 +86,24 @@ export interface WallpaperPromptFacts {
   sourceFile: string | null;
   sizes: { label: string; verified: boolean }[];
   materials: { name: string; verified: boolean }[];
-  hasSample: boolean;
+  hasSample: boolean | null;
   listing: { title: string; tags: string[]; description: string } | null;
+  /**
+   * Ürün kartı olmadan (hızlı ilan) girilen tür. Alan varsa ürün tipinin yerine geçer;
+   * null = bilinmiyor (SEAMLESS varsayılmaz).
+   */
+  kind?: "SEAMLESS" | "MURAL" | null;
+  /** Hızlı ilanda serbest notlar. */
+  notes?: string | null;
+  /** Hızlı ilanda eklenen görseller (dosya adı ve piksel ölçüsü). */
+  images?: { file: string; order: number; width_px: number | null; height_px: number | null }[];
+  /** Verinin kaynağı: ürün kartı yoksa "images_only". */
+  source?: string;
 }
 
 const isMural = (f: Pick<WallpaperPromptFacts, "productType" | "repeatType">) => f.productType === "WALLPAPER_MURAL" || f.repeatType === "NONE";
+/** SEAMLESS / MURAL; hızlı ilanda bilinmiyorsa null. */
+const kindOf = (f: WallpaperPromptFacts): "SEAMLESS" | "MURAL" | null => (f.kind !== undefined ? f.kind : isMural(f) ? "MURAL" : "SEAMLESS");
 
 /** Yer tutucu → ürün verisinden değer. Bilinmeyen null (yer tutucu kalır). */
 export function placeholderValues(f: WallpaperPromptFacts): Record<string, string | null> {
@@ -100,7 +113,7 @@ export function placeholderValues(f: WallpaperPromptFacts): Record<string, strin
     f.repeatType === "STRAIGHT" ? "Düz tekrar" : f.repeatType === "HALF_DROP" || f.repeatType === "BRICK" ? `doğrulanmış ofset (${f.repeatType === "HALF_DROP" ? "half-drop" : "brick"})` : null;
   return {
     tema: theme,
-    "SEAMLESS / MURAL": isMural(f) ? "MURAL" : "SEAMLESS",
+    "SEAMLESS / MURAL": kindOf(f),
     "dosya adı": f.sourceFile,
     "Dosya adı": f.sourceFile,
     "dosya adı ve sürümü": fileWithVersion,
@@ -128,10 +141,14 @@ export function fillPlaceholders(text: string, values: Record<string, string | n
 
 /** Modele giden ürün kartı (bilinmeyen null). */
 export function wallpaperProductCard(f: WallpaperPromptFacts): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (f.notes !== undefined) extra.notes = f.notes;
+  if (f.images !== undefined) extra.images = f.images;
+  if (f.source !== undefined) extra.source = f.source;
   return {
     name: f.name,
     sku: f.sku,
-    kind: isMural(f) ? "MURAL" : "SEAMLESS",
+    kind: kindOf(f),
     design_version: f.designVersion,
     source_file: f.sourceFile,
     repeat_type: f.repeatType,
@@ -147,6 +164,7 @@ export function wallpaperProductCard(f: WallpaperPromptFacts): Record<string, un
     materials: f.materials.map((m) => ({ name: m.name, status: m.verified ? "onaylanan" : "bekleyen" })),
     sample_offered: f.hasSample,
     current_listing: f.listing,
+    ...extra,
   };
 }
 

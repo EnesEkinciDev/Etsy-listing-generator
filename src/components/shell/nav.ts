@@ -34,7 +34,7 @@ const I = {
   production: { href: "/production", label: "Baskı kataloğu", hint: "Printseekers ölçü, malzeme, maliyet ve kargo bilgileri. Fiyat hesabı buradan beslenir." },
   pricing: { href: "/pricing", label: "Fiyat hesaplayıcı", hint: "Etsy ücretleri ve maliyetle satış fiyatını ve kârı hesaplayın." },
   listings: { href: "/listings", label: "Etsy ilanları", hint: "Başlık, 13 tag, açıklama ve görsel sırasını hazırlayın; onaylayıp Etsy'ye aktarın." },
-  imageListing: { href: "/listings/from-image", label: "Görselden ilan", hint: "Ürün eklemeden figür görselinden ilan taslağı: görseli yükleyin, kural seti promptu veya AI taslağı hazır." },
+  imageListing: { href: "/listings/new", label: "İlan oluştur", hint: "Ürün eklemeden görselden ilan: görseli yükleyin, AI inceleyip kural setine göre ilanı yazar." },
   pinterest: { href: "/pinterest", label: "Pinterest", hint: "Ürün için pin içerikleri hazırlayın, onaylayın ve sonuçlarını takip edin." },
   analytics: { href: "/analytics", label: "Satış verisi", hint: "Etsy sipariş ve trafik CSV'lerini içe aktarın; Genel Bakış bu veriyle dolar." },
   automations: { href: "/automations", label: "Otomasyonlar", hint: "Planlanan modül: tekrarlayan işlerin otomatik yapılması.", soon: true },

@@ -1,0 +1,106 @@
+/**
+ * Görselden duvar kâğıdı ilanı: ürün kartı açmadan, yüklenen desen/mockup görselleri
+ * (AI inceler) ve isteğe bağlı kısa bilgilerle Vesper Fern kural setinin ilan promptları hazırlanır.
+ * Saf mantık; hiçbir şey kaydedilmez veya yayımlanmaz. Bilinmeyen alanlar null kalır
+ * (asla tahmin veya 0 değil); ölçü ve malzemeler doğrulanmamış ("bekleyen") gider.
+ */
+import type { ImageListingImage } from "./figure-image-listing";
+import { selectableWallpaperCommands, type WallpaperCommand, type WallpaperPromptFacts } from "./wallpaper-playbook";
+
+/** İlan metniyle ilgili promptlar (görsel üretim promptları bu sayfada sunulmaz). */
+export const QUICK_WALLPAPER_COMMAND_IDS = ["listing", "tags", "full_package", "audit", "size_card", "card"] as const;
+export type QuickWallpaperCommandId = (typeof QUICK_WALLPAPER_COMMAND_IDS)[number];
+
+export interface QuickWallpaperFields {
+  name: string | null;
+  kind: "SEAMLESS" | "MURAL" | null;
+  primaryKeyword: string | null;
+  style: string | null;
+  targetRoom: string | null;
+  /** Virgülle ayrılmış. */
+  motifs: string | null;
+  palette: string | null;
+  background: string | null;
+  repeatWidthIn: number | null;
+  repeatHeightIn: number | null;
+  /** Virgül veya satırla ayrılmış ölçüler: "24 in x 108 in, Sample 8.5 x 11". */
+  sizes: string | null;
+  materials: string | null;
+  notes: string | null;
+  /** Var olan ilanı düzenlemek / denetlemek için (isteğe bağlı). */
+  currentTitle: string | null;
+  currentTags: string | null;
+  currentDescription: string | null;
+}
+
+export const EMPTY_QUICK_WALLPAPER: QuickWallpaperFields = {
+  name: null,
+  kind: null,
+  primaryKeyword: null,
+  style: null,
+  targetRoom: null,
+  motifs: null,
+  palette: null,
+  background: null,
+  repeatWidthIn: null,
+  repeatHeightIn: null,
+  sizes: null,
+  materials: null,
+  notes: null,
+  currentTitle: null,
+  currentTags: null,
+  currentDescription: null,
+};
+
+const t = (v: string | null | undefined) => v?.trim() || null;
+const list = (v: string | null | undefined, sep: RegExp = /[,;\n]+/) =>
+  (v ?? "")
+    .split(sep)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .slice(0, 30);
+const pos = (n: number | null | undefined) => (typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null);
+
+/** Kural setindeki ilan promptları (sürümde yoksa boş: önceki düzen). */
+export function quickWallpaperCommands(version: string | null | undefined): readonly WallpaperCommand[] {
+  return selectableWallpaperCommands(version).filter((c) => (QUICK_WALLPAPER_COMMAND_IDS as readonly string[]).includes(c.id));
+}
+
+/** Formdan prompt verisi: yalnız girilen bilgi; ölçü ve malzemeler doğrulanmamış. */
+export function quickWallpaperFacts(fields: QuickWallpaperFields, images: ImageListingImage[]): WallpaperPromptFacts {
+  const kind = fields.kind;
+  const w = pos(fields.repeatWidthIn);
+  const h = pos(fields.repeatHeightIn);
+  const title = t(fields.currentTitle);
+  const description = t(fields.currentDescription);
+  const tags = list(fields.currentTags);
+  return {
+    name: t(fields.name) ?? "",
+    sku: null,
+    productType: kind === "MURAL" ? "WALLPAPER_MURAL" : kind === "SEAMLESS" ? "SEAMLESS_WALLPAPER" : "UNKNOWN",
+    repeatType: kind === "MURAL" ? "NONE" : null,
+    repeatWidthIn: kind === "MURAL" ? null : w,
+    repeatHeightIn: kind === "MURAL" ? null : h,
+    primaryKeyword: t(fields.primaryKeyword),
+    designStyle: t(fields.style),
+    targetRoom: t(fields.targetRoom),
+    motifs: list(fields.motifs),
+    paletteNames: list(fields.palette),
+    background: t(fields.background),
+    physicalScale: null,
+    designVersion: 1,
+    sourceFile: images[0]?.name || null,
+    sizes: list(fields.sizes).map((label) => ({ label, verified: false })),
+    materials: list(fields.materials).map((name) => ({ name, verified: false })),
+    hasSample: null,
+    listing: title || description || tags.length ? { title: title ?? "", tags, description: description ?? "" } : null,
+    kind,
+    notes: t(fields.notes),
+    images: images.map((im, i) => ({ file: im.name || `image-${i + 1}`, order: i + 1, width_px: im.width, height_px: im.height })),
+    source: "images_only",
+  };
+}
+
+/** AI ile oluşturmada modele eklenen kısa yönerge. */
+export const QUICK_WALLPAPER_AI_NOTE =
+  "Ürün kartı panelde açılmadı. Görseller bu mesaja eklidir (sıra: images listesi): motif, renk, stil, SEAMLESS/MURAL ve oda kullanımını önce görsellerden çıkar, kartta verilen bilgiyle birleştir. Görselde görünmeyen veya kartta verilmeyen ölçü, malzeme, üretici ve tekrar bilgisini uydurma; bilinmiyorsa belirt. Çıktı yalnız taslaktır.";

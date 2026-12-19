@@ -44,7 +44,7 @@ const schema = z.object({
         dataUrl: z.string().max(5_000_000),
       }),
     )
-    .min(1, "En az bir görsel ekleyin.")
+    .min(1, "En az bir görsel ekleyin; ilan görsellerden çıkarılır.")
     .max(IMAGE_LISTING_MAX_IMAGES, `En fazla ${IMAGE_LISTING_MAX_IMAGES} görsel ekleyebilirsiniz.`),
 });
 
@@ -56,13 +56,13 @@ export type ImageListingResult =
 
 /**
  * Görselden figür ilanı (AI). Ürün kartı açılmaz, hiçbir şey kaydedilmez veya yayımlanmaz:
- * kural seti komutu + görseller görsel destekli sağlayıcıya gider, taslak metin geri döner.
+ * kural seti komutu + görseller görsel destekli sağlayıcıya gider, AI görselleri inceleyip taslak yazar.
  */
 export async function generateImageListingAction(input: ImageListingInput): Promise<ImageListingResult> {
   await requireAnyModule("listings", "products");
   const repo = await getRepository();
   const shop = await getActiveShop();
-  if (shop.businessType !== "FIGURE_3D") return { ok: false, error: "Görselden ilan yalnızca 3D figür mağazalarında kullanılabilir." };
+  if (shop.businessType !== "FIGURE_3D") return { ok: false, error: "Bu form 3D figür mağazaları içindir; duvar kâğıdı formunu kullanın." };
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Geçersiz bilgi." };
   const v = parsed.data;

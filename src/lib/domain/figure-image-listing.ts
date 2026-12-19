@@ -1,6 +1,6 @@
 /**
- * Görselden figür ilanı: ürün kartı açmadan, yüklenen ürün görselleri ve kısa
- * bilgilerle kural seti komutu (KISA İLAN / YENİ İLAN / ÇÖZÜMLE / ALT TEXT /
+ * Görselden figür ilanı: ürün kartı açmadan, yüklenen ürün görselleri (AI inceler)
+ * ve isteğe bağlı kısa bilgilerle kural seti komutu (KISA İLAN / YENİ İLAN / ÇÖZÜMLE / ALT TEXT /
  * GALERİ) hazırlanır. Saf mantık; hiçbir şey kaydedilmez veya yayımlanmaz.
  * Bilinmeyen alanlar null kalır (asla tahmin veya 0 değil).
  */
