@@ -558,7 +558,12 @@ try {
   check("Boylar cm ve malzemeye çevrilir (40 cm eşiği)", ilSizes.includes("15.24 cm · Resin") && ilSizes.includes("45 cm · PLA"));
   const ilPrompt = (await page.getByTestId("image-listing-prompt").textContent()) ?? "";
   check("Prompt KISA İLAN + görsel dosya adı + girilen bilgiyi taşır", /KOMUT 00 \/ KISA İLAN/.test(ilPrompt) && ilPrompt.includes('"file": "pattern.png"') && ilPrompt.includes('"character": "Orin"'));
-  check("Figür formu görsel kabul eden 5 komutu sunar", (await page.locator("#image-listing-command option").count()) === 5);
+  check("Figür formu kural setinin tüm komutlarını sunar (KISA İLAN + 30, 5'i önerilen)", (await page.locator("#image-listing-command option").count()) === 31 && (await page.locator("#image-listing-command optgroup").first().locator("option").count()) === 5);
+  await page.selectOption("#image-listing-command", "audit");
+  await page.fill("#il-extra", "Orin Wanderer Figure, 3D Printed Statue");
+  const ilAudit = (await page.getByTestId("image-listing-prompt").textContent()) ?? "";
+  check("Diğer komut ek metni kendi girdisine taşır (SEO KONTROLÜ → listing)", /KOMUT 17 \/ SEO KONTROLÜ/.test(ilAudit) && ilAudit.includes('"listing": "Orin Wanderer Figure, 3D Printed Statue"'));
+  await page.selectOption("#image-listing-command", "short");
   await shot("50-figure-quick-listing");
 
   await page.goto(figUrl);
@@ -666,7 +671,7 @@ try {
   await page.getByTestId("wallpaper-quick-prompt").filter({ hasText: '"fern"' }).waitFor({ timeout: 5_000 }).catch(() => {});
   const wqPrompt = (await page.getByTestId("wallpaper-quick-prompt").textContent()) ?? "";
   check("Tam Etsy ilanı promptu girilen bilgiyle hazırlanır", wqPrompt.startsWith("İLAN") && wqPrompt.includes('"name": "Midnight Fern"') && wqPrompt.includes('"kind": "SEAMLESS"') && wqPrompt.includes('"file": "pattern.png"'), wqPrompt.slice(0, 120) + " … " + wqPrompt.slice(-400));
-  check("Duvar kâğıdı formu yalnız ilan promptlarını sunar (6)", (await page.locator("#wallpaper-quick-command option").count()) === 6);
+  check("Duvar kâğıdı formu 23 promptun hepsini sunar (6'sı ilan grubunda)", (await page.locator("#wallpaper-quick-command option").count()) === 23 && (await page.locator("#wallpaper-quick-command optgroup").first().locator("option").count()) === 6);
   await shot("51-wallpaper-quick-listing");
 
   {

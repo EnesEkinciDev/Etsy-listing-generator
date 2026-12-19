@@ -6,8 +6,8 @@ import { getActiveShop } from "@/lib/data/shops";
 import { generateText } from "@/lib/ai/text";
 import type { TextImage } from "@/lib/ai/providers";
 import { IMAGE_LISTING_MAX_IMAGES, parseImageDataUrl } from "@/lib/domain/figure-image-listing";
-import { composeWallpaperCommandPrompt, wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
-import { QUICK_WALLPAPER_AI_NOTE, QUICK_WALLPAPER_COMMAND_IDS, quickWallpaperFacts } from "@/lib/domain/wallpaper-quick-listing";
+import { composeWallpaperCommandPrompt, selectableWallpaperCommands, wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
+import { QUICK_WALLPAPER_AI_NOTE, quickWallpaperFacts } from "@/lib/domain/wallpaper-quick-listing";
 
 const text = (max: number) =>
   z
@@ -19,7 +19,7 @@ const text = (max: number) =>
 const inches = z.number().positive().max(1000).nullable();
 
 const schema = z.object({
-  command: z.enum(QUICK_WALLPAPER_COMMAND_IDS),
+  command: z.string().trim().min(1).max(40),
   fields: z.object({
     name: text(160),
     kind: z.enum(["SEAMLESS", "MURAL"]).nullable(),
@@ -83,6 +83,7 @@ export async function generateQuickWallpaperListingAction(input: QuickWallpaperI
   const brand = await repo.getBrandSettings().catch(() => null);
   const def = wallpaperPlaybook(brand?.wallpaperPlaybookVersion ?? null);
   if (!def.systemMessage) return { ok: false, error: "Seçili kural seti (önceki düzen) prompt içermiyor. AI talimatları sayfasından vf-gemini-1.0'ı seçin." };
+  if (!selectableWallpaperCommands(def.version).some((c) => c.id === v.command)) return { ok: false, error: "Bu prompt seçili kural setinde yok." };
   const facts = quickWallpaperFacts(v.fields, v.images.map(({ name, width, height }) => ({ name, width, height })));
   const prompt = composeWallpaperCommandPrompt(v.command, facts, def.version);
 

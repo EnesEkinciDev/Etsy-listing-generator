@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { composeWallpaperCommandPrompt } from "@/lib/domain/wallpaper-playbook";
-import { EMPTY_QUICK_WALLPAPER, QUICK_WALLPAPER_COMMAND_IDS, quickWallpaperCommands, quickWallpaperFacts } from "@/lib/domain/wallpaper-quick-listing";
+import { EMPTY_QUICK_WALLPAPER, groupedWallpaperCommands, QUICK_WALLPAPER_COMMAND_IDS, quickWallpaperCommands, quickWallpaperFacts } from "@/lib/domain/wallpaper-quick-listing";
 
 describe("hızlı duvar kâğıdı ilanı", () => {
   it("ilan promptları güncel kural setinde vardır; önceki düzende prompt yok", () => {
@@ -8,6 +8,14 @@ describe("hızlı duvar kâğıdı ilanı", () => {
     expect([...ids].sort()).toEqual([...QUICK_WALLPAPER_COMMAND_IDS].sort());
     expect(ids).toHaveLength(QUICK_WALLPAPER_COMMAND_IDS.length);
     expect(quickWallpaperCommands("vf-legacy")).toEqual([]);
+  });
+
+  it("seçicide 23 promptun hepsi var (eğitim örneği 15 hariç), ilan promptları önce", () => {
+    const g = groupedWallpaperCommands("vf-gemini-1.0");
+    expect(g.recommended).toHaveLength(6);
+    expect(g.recommended.length + g.other.length).toBe(23);
+    expect([...g.recommended, ...g.other].some((c) => c.id === "v42_example")).toBe(false);
+    for (const c of [...g.recommended, ...g.other]) expect(() => composeWallpaperCommandPrompt(c.id, quickWallpaperFacts(EMPTY_QUICK_WALLPAPER, []), "vf-gemini-1.0")).not.toThrow();
   });
 
   it("boş formda bilinmeyenler null kalır; tür SEAMLESS varsayılmaz, numune bilgisi null", () => {

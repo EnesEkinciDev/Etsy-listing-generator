@@ -5,13 +5,10 @@ import { CopyButton } from "@/components/design/copy-button";
 import { ImagePicker, type PickedImage } from "@/components/listings/image-picker";
 import { Badge, Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
 import { composeFigureCommandPrompt, playbookVersion, profileForPrompt, type FigurePlaybookProfile } from "@/lib/domain/figure-playbook";
-import {
-  IMAGE_LISTING_COMMAND_IDS,
-  imageListingInputs,
-  parseSizeList,
-  type ImageListingCommandId,
-  type ImageListingFields,
-} from "@/lib/domain/figure-image-listing";
+import { groupImageListingCommands, IMAGE_INPUT_KEYS, imageListingInputs, parseSizeList, type ImageListingFields } from "@/lib/domain/figure-image-listing";
+
+/** Ürün kartı / görsel dışında kalan komut girdileri (ek metin alanının karşılığı). */
+const textInputsOf = (inputs: readonly string[]) => inputs.filter((k) => !["product", "evidence", "settings", ...IMAGE_INPUT_KEYS].includes(k));
 
 const EMPTY: ImageListingFields = { model: null, character: null, franchise: null, designer: null, section: null, finishes: [], sizes: null, notes: null };
 
@@ -22,8 +19,11 @@ const EMPTY: ImageListingFields = { model: null, character: null, franchise: nul
  */
 export function ImageListingStudio({ profile, visionProviders }: { profile: FigurePlaybookProfile; visionProviders: string[] }) {
   const def = playbookVersion(profile.version);
-  const commands = def.commands.filter((c) => (IMAGE_LISTING_COMMAND_IDS as readonly string[]).includes(c.id));
-  const [command, setCommand] = useState<ImageListingCommandId>(commands.some((c) => c.id === "short") ? "short" : "listing");
+  const groups = groupImageListingCommands(def.commands);
+  const [command, setCommand] = useState<string>(def.commands.some((c) => c.id === "short") ? "short" : "listing");
+  const cmd = def.commands.find((c) => c.id === command) ?? def.commands[0];
+  const textInputs = textInputsOf(cmd.inputs);
+
   const [fields, setFields] = useState<ImageListingFields>(EMPTY);
   const [images, setImages] = useState<PickedImage[]>([]);
   const [result, setResult] = useState<ImageListingResult | null>(null);
@@ -31,10 +31,8 @@ export function ImageListingStudio({ profile, visionProviders }: { profile: Figu
 
   const set = <K extends keyof ImageListingFields>(k: K, v: ImageListingFields[K]) => setFields((f) => ({ ...f, [k]: v }));
   const meta = useMemo(() => images.map(({ name, width, height }) => ({ name, width, height })), [images]);
-  const prompt = useMemo(
-    () => composeFigureCommandPrompt(command, { inputs: imageListingInputs(fields, meta, profile), settings: profileForPrompt(profile) }, profile),
-    [command, fields, meta, profile],
-  );
+  // React Compiler hesabı önbelleğe alır; elle useMemo gerekmez.
+  const prompt = composeFigureCommandPrompt(cmd.id, { inputs: imageListingInputs(fields, meta, profile, cmd.inputs), settings: profileForPrompt(profile) }, profile);
   const sizes = useMemo(() => parseSizeList(fields.sizes, profile), [fields.sizes, profile]);
   const usable = visionProviders;
 
@@ -103,12 +101,21 @@ export function ImageListingStudio({ profile, visionProviders }: { profile: Figu
       <div className="space-y-3">
         <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
           <Field label="Komut" htmlFor="image-listing-command">
-            <Select id="image-listing-command" value={command} onChange={(e) => setCommand(e.target.value as ImageListingCommandId)}>
-              {commands.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.no} / {c.label}
-                </option>
-              ))}
+            <Select id="image-listing-command" value={cmd.id} onChange={(e) => setCommand(e.target.value)}>
+              <optgroup label="Görselden ilan">
+                {groups.recommended.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.no} / {c.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Diğer komutlar">
+                {groups.other.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.no} / {c.label}
+                  </option>
+                ))}
+              </optgroup>
             </Select>
           </Field>
           <div className="flex flex-wrap gap-2">
@@ -120,7 +127,7 @@ export function ImageListingStudio({ profile, visionProviders }: { profile: Figu
                 onClick={() =>
                   start(async () => {
                     setResult(null);
-                    setResult(await generateImageListingAction({ command, fields, images }));
+                    setResult(await generateImageListingAction({ command: cmd.id, fields, images }));
                   })
                 }
               >
@@ -129,6 +136,15 @@ export function ImageListingStudio({ profile, visionProviders }: { profile: Figu
             )}
           </div>
         </div>
+        {textInputs.length > 0 && (
+          <Field
+            label="Komut için ek metin"
+            htmlFor="il-extra"
+            hint={`Bu komut şunları bekler: ${textInputs.join(", ")}. Mevcut ilan, rakip, maliyet veya müşteri isteğini buraya yapıştırın; boşsa bilinmiyor (null) gider.`}
+          >
+            <Textarea id="il-extra" rows={4} value={fields.extra ?? ""} onChange={(e) => set("extra", e.target.value)} />
+          </Field>
+        )}
         {usable.length === 0 ? (
           <Notice tone="amber" title="Görsel destekli AI anahtarı yok">
             Promptu kopyalayıp görsellerle birlikte Claude veya Gemini sohbetine yapıştırın. Doğrudan burada üretmek için Ayarlar →

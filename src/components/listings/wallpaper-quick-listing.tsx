@@ -5,13 +5,7 @@ import { CopyButton } from "@/components/design/copy-button";
 import { ImagePicker, type PickedImage } from "@/components/listings/image-picker";
 import { Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
 import { composeWallpaperCommandPrompt, wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
-import {
-  EMPTY_QUICK_WALLPAPER,
-  quickWallpaperCommands,
-  quickWallpaperFacts,
-  type QuickWallpaperCommandId,
-  type QuickWallpaperFields,
-} from "@/lib/domain/wallpaper-quick-listing";
+import { EMPTY_QUICK_WALLPAPER, groupedWallpaperCommands, quickWallpaperFacts, type QuickWallpaperFields } from "@/lib/domain/wallpaper-quick-listing";
 
 const num = (v: string) => {
   const n = Number(v.replace(",", "."));
@@ -26,8 +20,9 @@ const num = (v: string) => {
  */
 export function WallpaperQuickListingStudio({ version, visionProviders }: { version: string; visionProviders: string[] }) {
   const def = wallpaperPlaybook(version);
-  const commands = quickWallpaperCommands(def.version);
-  const [command, setCommand] = useState<QuickWallpaperCommandId>((commands.find((c) => c.id === "listing")?.id ?? commands[0]?.id ?? "listing") as QuickWallpaperCommandId);
+  const groups = useMemo(() => groupedWallpaperCommands(def.version), [def.version]);
+  const commands = useMemo(() => [...groups.recommended, ...groups.other], [groups.recommended, groups.other]);
+  const [command, setCommand] = useState<string>(commands.find((c) => c.id === "listing")?.id ?? commands[0]?.id ?? "listing");
   const [fields, setFields] = useState<QuickWallpaperFields>(EMPTY_QUICK_WALLPAPER);
   const [images, setImages] = useState<PickedImage[]>([]);
   const [repeat, setRepeat] = useState({ w: "", h: "" });
@@ -116,7 +111,7 @@ export function WallpaperQuickListingStudio({ version, visionProviders }: { vers
         <Field label="Malzemeler" htmlFor="wq-materials" hint="Virgülle ayırın: Peel and stick, Traditional pre-pasted.">
           <Input id="wq-materials" value={fields.materials ?? ""} onChange={(e) => set("materials", e.target.value)} />
         </Field>
-        <Field label="Notlar" htmlFor="wq-notes" hint="Bilmediğinizi boş bırakın; AI boşlukları uydurmaz.">
+        <Field label="Notlar / prompt için ek bilgi" htmlFor="wq-notes" hint="Köşeli parantezli yer tutucuların karşılığını (ör. gözlenen birleşim sorunu, duvar ölçüsü) buraya da yazabilirsiniz. Bilmediğinizi boş bırakın.">
           <Textarea id="wq-notes" rows={3} value={fields.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
         </Field>
         <details className="rounded-md border border-line p-3 text-sm">
@@ -138,12 +133,21 @@ export function WallpaperQuickListingStudio({ version, visionProviders }: { vers
       <div className="space-y-3">
         <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
           <Field label="Prompt" htmlFor="wallpaper-quick-command">
-            <Select id="wallpaper-quick-command" value={command} onChange={(e) => setCommand(e.target.value as QuickWallpaperCommandId)}>
-              {commands.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.no} / {c.label}
-                </option>
-              ))}
+            <Select id="wallpaper-quick-command" value={command} onChange={(e) => setCommand(e.target.value)}>
+              <optgroup label="İlan">
+                {groups.recommended.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.no} / {c.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Diğer promptlar (tasarım, mockup, araştırma)">
+                {groups.other.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.no} / {c.label}
+                  </option>
+                ))}
+              </optgroup>
             </Select>
           </Field>
           <div className="flex flex-wrap gap-2">

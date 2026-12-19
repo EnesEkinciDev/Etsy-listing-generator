@@ -7,7 +7,7 @@
 import type { ImageListingImage } from "./figure-image-listing";
 import { selectableWallpaperCommands, type WallpaperCommand, type WallpaperPromptFacts } from "./wallpaper-playbook";
 
-/** İlan metniyle ilgili promptlar (görsel üretim promptları bu sayfada sunulmaz). */
+/** İlan metniyle ilgili promptlar: seçicide "İlan" grubunda üstte; diğer promptlar da seçilebilir. */
 export const QUICK_WALLPAPER_COMMAND_IDS = ["listing", "tags", "full_package", "audit", "size_card", "card"] as const;
 export type QuickWallpaperCommandId = (typeof QUICK_WALLPAPER_COMMAND_IDS)[number];
 
@@ -64,6 +64,13 @@ const pos = (n: number | null | undefined) => (typeof n === "number" && Number.i
 /** Kural setindeki ilan promptları (sürümde yoksa boş: önceki düzen). */
 export function quickWallpaperCommands(version: string | null | undefined): readonly WallpaperCommand[] {
   return selectableWallpaperCommands(version).filter((c) => (QUICK_WALLPAPER_COMMAND_IDS as readonly string[]).includes(c.id));
+}
+
+/** Seçici: ilan promptları önce, sonra kalan tüm promptlar (eğitim örneği hariç). */
+export function groupedWallpaperCommands(version: string | null | undefined): { recommended: WallpaperCommand[]; other: WallpaperCommand[] } {
+  const all = selectableWallpaperCommands(version);
+  const rec = QUICK_WALLPAPER_COMMAND_IDS as readonly string[];
+  return { recommended: all.filter((c) => rec.includes(c.id)), other: all.filter((c) => !rec.includes(c.id)) };
 }
 
 /** Formdan prompt verisi: yalnız girilen bilgi; ölçü ve malzemeler doğrulanmamış. */

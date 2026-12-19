@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildOpenAiBody, resolveProviders, runTextChain, type FetchLike } from "@/lib/ai/providers";
-import { IMAGE_LISTING_COMMAND_IDS, imageListingInputs, parseImageDataUrl, parseSizeList } from "@/lib/domain/figure-image-listing";
+import { groupImageListingCommands, IMAGE_LISTING_COMMAND_IDS, imageListingInputs, parseImageDataUrl, parseSizeList } from "@/lib/domain/figure-image-listing";
 import { composeFigureCommandPrompt, playbookForShop, playbookVersion } from "@/lib/domain/figure-playbook";
 
 const KEYS = { GEMINI_API_KEY: "g-key", GROQ_API_KEY: "q-key" };
@@ -73,5 +73,28 @@ describe("görselden ilan: görsel verisi", () => {
     expect(r.ok && r.provider).toBe("gemini");
     expect(calls).toHaveLength(1);
     expect(r.attempts[0]).toMatchObject({ provider: "groq", ok: false, error: "görsel girdiyi desteklemiyor" });
+  });
+});
+
+describe("görselden ilan: tüm komutlar", () => {
+  it("önerilen 5 komut önce, kalan komutlar ayrı grupta; toplam kural setinin tamamı", () => {
+    const def = playbookVersion(playbookForShop("MinorDeitiesUS").version);
+    const g = groupImageListingCommands(def.commands);
+    expect(g.recommended.map((c) => c.id)).toEqual(["short", "listing", "extract", "alt", "gallery"]);
+    expect(g.recommended.length + g.other.length).toBe(def.commands.length);
+  });
+
+  it("görsel bekleyen girdilere yüklenen görseller, metin girdilerine ek metin gider; boşsa null", () => {
+    const md = playbookForShop("MinorDeitiesUS");
+    const imgs = [{ name: "a.png", width: 10, height: 10 }];
+    const golden = imageListingInputs(empty, imgs, md, ["physical_photo"]);
+    expect(golden.physical_photo).toEqual([{ file: "a.png", order: 1, width_px: 10, height_px: 10, attached: true }]);
+    const audit = imageListingInputs({ ...empty, extra: " Old title " }, imgs, md, ["listing", "source_date"]);
+    expect(audit.listing).toBe("Old title");
+    expect(imageListingInputs(empty, imgs, md, ["costs"]).costs).toBeNull();
+    for (const c of playbookVersion(md.version).commands) {
+      const p = composeFigureCommandPrompt(c.id, { inputs: imageListingInputs(empty, imgs, md, c.inputs) }, md);
+      expect(p.user).toContain(`komut kimliği: ${c.id}`);
+    }
   });
 });
