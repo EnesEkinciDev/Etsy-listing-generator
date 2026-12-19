@@ -5,12 +5,14 @@ import { audit, getRepository } from "@/lib/data";
 import { getActiveShop } from "@/lib/data/shops";
 import { generateText } from "@/lib/ai/text";
 import type { TextImage } from "@/lib/ai/providers";
-import { composeFigureCommandPrompt, figureCommand, playbookForShop, profileForPrompt } from "@/lib/domain/figure-playbook";
+import { figureCommand, playbookForShop } from "@/lib/domain/figure-playbook";
 import { figureSettingsOf } from "@/lib/domain/figures";
 import {
+  composeImageListingPrompt,
+  FULL_LISTING_ID,
   IMAGE_LISTING_AI_NOTE,
+  IMAGE_LISTING_EDITIONS,
   IMAGE_LISTING_MAX_IMAGES,
-  imageListingInputs,
   parseImageDataUrl,
 } from "@/lib/domain/figure-image-listing";
 
@@ -32,6 +34,8 @@ const schema = z.object({
     section: text(160),
     finishes: z.array(z.enum(["Unpainted", "Painted"])).max(2),
     sizes: text(400),
+    sizeLabels: z.array(z.string().trim().min(1).max(60)).max(40).optional(),
+    editions: z.array(z.enum(IMAGE_LISTING_EDITIONS)).max(2).optional(),
     notes: text(2000),
     extra: text(12000).optional(),
   }),
@@ -79,10 +83,9 @@ export async function generateImageListingAction(input: ImageListingInput): Prom
 
   const brand = await repo.getBrandSettings().catch(() => null);
   const profile = playbookForShop(shop.name, brand ? figureSettingsOf(brand).playbookVersion : null);
-  const cmd = figureCommand(v.command, profile.version);
+  const cmd = figureCommand(v.command === FULL_LISTING_ID ? "listing" : v.command, profile.version);
   if (!cmd) return { ok: false, error: "Bu komut seçili kural setinde yok." };
-  const inputs = imageListingInputs(v.fields, v.images.map(({ name, width, height }) => ({ name, width, height })), profile, cmd.inputs);
-  const prompt = composeFigureCommandPrompt(v.command, { inputs, settings: profileForPrompt(profile) }, profile);
+  const prompt = composeImageListingPrompt(v.command, v.fields, v.images.map(({ name, width, height }) => ({ name, width, height })), profile, cmd.inputs);
 
   const result = await generateText({ system: prompt.system, user: `${prompt.user}\n\n${IMAGE_LISTING_AI_NOTE}`, maxTokens: 8000, images });
   if (!result.ok) {

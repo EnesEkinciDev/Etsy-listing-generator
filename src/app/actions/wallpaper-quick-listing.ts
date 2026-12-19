@@ -6,8 +6,8 @@ import { getActiveShop } from "@/lib/data/shops";
 import { generateText } from "@/lib/ai/text";
 import type { TextImage } from "@/lib/ai/providers";
 import { IMAGE_LISTING_MAX_IMAGES, parseImageDataUrl } from "@/lib/domain/figure-image-listing";
-import { composeWallpaperCommandPrompt, selectableWallpaperCommands, wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
-import { QUICK_WALLPAPER_AI_NOTE, quickWallpaperFacts } from "@/lib/domain/wallpaper-quick-listing";
+import { selectableWallpaperCommands, wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
+import { composeQuickWallpaperPrompt, QUICK_WALLPAPER_AI_NOTE, quickWallpaperFacts, WALLPAPER_FULL_LISTING_ID } from "@/lib/domain/wallpaper-quick-listing";
 
 const text = (max: number) =>
   z
@@ -83,9 +83,9 @@ export async function generateQuickWallpaperListingAction(input: QuickWallpaperI
   const brand = await repo.getBrandSettings().catch(() => null);
   const def = wallpaperPlaybook(brand?.wallpaperPlaybookVersion ?? null);
   if (!def.systemMessage) return { ok: false, error: "Seçili kural seti (önceki düzen) prompt içermiyor. AI talimatları sayfasından vf-gemini-1.0'ı seçin." };
-  if (!selectableWallpaperCommands(def.version).some((c) => c.id === v.command)) return { ok: false, error: "Bu prompt seçili kural setinde yok." };
+  if (v.command !== WALLPAPER_FULL_LISTING_ID && !selectableWallpaperCommands(def.version).some((c) => c.id === v.command)) return { ok: false, error: "Bu prompt seçili kural setinde yok." };
   const facts = quickWallpaperFacts(v.fields, v.images.map(({ name, width, height }) => ({ name, width, height })));
-  const prompt = composeWallpaperCommandPrompt(v.command, facts, def.version);
+  const prompt = composeQuickWallpaperPrompt(v.command, facts, def.version);
 
   const result = await generateText({ system: prompt.system, user: `${prompt.user}\n\n${QUICK_WALLPAPER_AI_NOTE}`, maxTokens: 8000, images });
   if (!result.ok) {

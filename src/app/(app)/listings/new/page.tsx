@@ -17,7 +17,12 @@ export const metadata = { title: "İlan oluştur" };
 export default async function QuickListingPage() {
   const repo = await getRepository();
   const shop = await getActiveShop();
-  const [brand, providers] = await Promise.all([repo.getBrandSettings(), getTextProviderStatuses()]);
+  const [brand, providers, allSizes] = await Promise.all([repo.getBrandSettings(), getTextProviderStatuses(), repo.listSizes()]);
+  // Figür boy listesi (Boyutlar & maliyet): etkin boylar küçükten büyüğe, formda seçilebilir
+  const sizeOptions = allSizes
+    .filter((s) => s.kind === "FIGURE_HEIGHT" && s.active)
+    .sort((a, b) => a.widthIn - b.widthIn)
+    .map((s) => s.label);
   const visionProviders = providers.filter((p) => p.configured && p.vision).map((p) => p.label);
   const figure = shop.businessType === "FIGURE_3D";
 
@@ -38,7 +43,7 @@ export default async function QuickListingPage() {
       />
       <Card className="p-5">
         {figure ? (
-          <ImageListingStudio profile={playbookForShop(shop.name, figureSettingsOf(brand).playbookVersion)} visionProviders={visionProviders} />
+          <ImageListingStudio profile={playbookForShop(shop.name, figureSettingsOf(brand).playbookVersion)} visionProviders={visionProviders} sizeOptions={sizeOptions} />
         ) : (
           <WallpaperQuickListingStudio version={wallpaperPlaybook(brand.wallpaperPlaybookVersion).version} visionProviders={visionProviders} />
         )}

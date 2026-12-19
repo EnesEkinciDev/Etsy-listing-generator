@@ -4,8 +4,8 @@
  * Saf mantık; hiçbir şey kaydedilmez veya yayımlanmaz. Bilinmeyen alanlar null kalır
  * (asla tahmin veya 0 değil); ölçü ve malzemeler doğrulanmamış ("bekleyen") gider.
  */
-import type { ImageListingImage } from "./figure-image-listing";
-import { selectableWallpaperCommands, type WallpaperCommand, type WallpaperPromptFacts } from "./wallpaper-playbook";
+import { SINGLE_SHOT_NOTE_TR, type ImageListingImage } from "./figure-image-listing";
+import { composeWallpaperCommandPrompt, selectableWallpaperCommands, type ComposedWallpaperPrompt, type WallpaperCommand, type WallpaperPromptFacts } from "./wallpaper-playbook";
 
 /** İlan metniyle ilgili promptlar: seçicide "İlan" grubunda üstte; diğer promptlar da seçilebilir. */
 export const QUICK_WALLPAPER_COMMAND_IDS = ["listing", "tags", "full_package", "audit", "size_card", "card"] as const;
@@ -111,3 +111,17 @@ export function quickWallpaperFacts(fields: QuickWallpaperFields, images: ImageL
 /** AI ile oluşturmada modele eklenen kısa yönerge. */
 export const QUICK_WALLPAPER_AI_NOTE =
   "Ürün kartı panelde açılmadı. Görseller bu mesaja eklidir (sıra: images listesi): motif, renk, stil, SEAMLESS/MURAL ve oda kullanımını önce görsellerden çıkar, kartta verilen bilgiyle birleştir. Görselde görünmeyen veya kartta verilmeyen ölçü, malzeme, üretici ve tekrar bilgisini uydurma; bilinmiyorsa belirt. Çıktı yalnız taslaktır.";
+
+/** Varsayılan mod: tek istekte tam ilan (20 İLAN + son kontrol özeti + tek seferde teslim). */
+export const WALLPAPER_FULL_LISTING_ID = "full";
+
+const WALLPAPER_FULL_AUDIT_TR =
+  "Son bölümde ilanı kısa KONTROL tablosuyla denetle: başlık, 13 etiket, ölçü/malzeme, panel veya set, beyanlar; durumları GEÇTİ, HATA, DOĞRULANMADI. Gereken kanıtlar eksikse sonucu TASLAK yaz.";
+
+/** `full` = tek seferde tam ilan; diğer kimlikler kural setindeki tek prompttur. */
+export function composeQuickWallpaperPrompt(commandId: string, facts: WallpaperPromptFacts, version: string): ComposedWallpaperPrompt {
+  if (commandId !== WALLPAPER_FULL_LISTING_ID) return composeWallpaperCommandPrompt(commandId, facts, version);
+  const p = composeWallpaperCommandPrompt("listing", facts, version);
+  const user = `${p.user}\n\n${WALLPAPER_FULL_AUDIT_TR}\n${SINGLE_SHOT_NOTE_TR}`;
+  return { ...p, id: WALLPAPER_FULL_LISTING_ID, label: "Tam ilan (tek seferde)", user, full: [p.system, "", "────────", "", user].join("\n") };
+}

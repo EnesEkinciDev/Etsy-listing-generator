@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { composeWallpaperCommandPrompt } from "@/lib/domain/wallpaper-playbook";
-import { EMPTY_QUICK_WALLPAPER, groupedWallpaperCommands, QUICK_WALLPAPER_COMMAND_IDS, quickWallpaperCommands, quickWallpaperFacts } from "@/lib/domain/wallpaper-quick-listing";
+import { composeQuickWallpaperPrompt, EMPTY_QUICK_WALLPAPER, groupedWallpaperCommands, WALLPAPER_FULL_LISTING_ID, QUICK_WALLPAPER_COMMAND_IDS, quickWallpaperCommands, quickWallpaperFacts } from "@/lib/domain/wallpaper-quick-listing";
 
 describe("hızlı duvar kâğıdı ilanı", () => {
   it("ilan promptları güncel kural setinde vardır; önceki düzende prompt yok", () => {
@@ -49,5 +49,12 @@ describe("hızlı duvar kâğıdı ilanı", () => {
     const f = quickWallpaperFacts({ ...EMPTY_QUICK_WALLPAPER, currentTitle: "Fern Wallpaper", currentTags: "fern wallpaper, dark botanical" }, []);
     expect(f.listing).toEqual({ title: "Fern Wallpaper", tags: ["fern wallpaper", "dark botanical"], description: "" });
     expect(quickWallpaperFacts(EMPTY_QUICK_WALLPAPER, []).listing).toBeNull();
+  });
+
+  it("tam ilan 20 İLAN + kontrol + tek seferde teslim yönergesi", () => {
+    const p = composeQuickWallpaperPrompt(WALLPAPER_FULL_LISTING_ID, quickWallpaperFacts(EMPTY_QUICK_WALLPAPER, []), "vf-gemini-1.0");
+    expect(p.user.startsWith("İLAN")).toBe(true);
+    expect(p.user).toContain("TEK SEFERDE TAM İLAN");
+    expect(p.user).toContain("GEÇTİ, HATA, DOĞRULANMADI");
   });
 });
