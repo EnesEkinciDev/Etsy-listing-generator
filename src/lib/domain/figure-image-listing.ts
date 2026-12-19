@@ -5,11 +5,18 @@
  * Bilinmeyen alanlar null kalır (asla tahmin veya 0 değil).
  */
 import type { TextImage } from "@/lib/ai/providers";
-import { matchSection, materialForHeightCm, type FigurePlaybookProfile, type PlaybookMaterial } from "./figure-playbook";
+import { composeFigureCommandPrompt, matchSection, materialForHeightCm, profileForPrompt, type FigurePlaybookProfile, type PlaybookMaterial } from "./figure-playbook";
 
 /** Görselden ilan için önerilen komutlar (seçicide üstte); kural setinin diğer komutları da seçilebilir. */
 export const IMAGE_LISTING_COMMAND_IDS = ["short", "listing", "extract", "alt", "gallery"] as const;
 export type ImageListingCommandId = (typeof IMAGE_LISTING_COMMAND_IDS)[number];
+
+/** Varsayılan mod: tek istekte tam ilan (YENİ İLAN + tek seferde teslim yönergesi). */
+export const FULL_LISTING_ID = "full";
+
+/** Tek seferde tam ilan: ara soru yok, kopyalanmaya hazır tek yanıt. Her iki mağaza kullanır. */
+export const SINGLE_SHOT_NOTE_TR =
+  "TEK SEFERDE TAM İLAN: Ara soru sorma, onay bekleme, işi parçalara bölme. Görselleri incele ve tek yanıtta, kopyalanmaya hazır sırayla eksiksiz ver: seçili başlık (ve kısa gerekçe), doğal ABD İngilizcesi açıklama, tek satırda 13 etiket, satılan seçenekler/ölçüler, her görsel için İngilizce alt text ve galeri sırası. Düz metin kullan (JSON istenmedi). Bilinmeyen veya doğrulanmamış bilgiyi müşteri metnine koyma; en sonda Türkçe “Kontrol edilecekler” listesinde topla.";
 
 /** Komut girdilerinde görsel bekleyen anahtarlar: yüklenen görseller bunlara gider. */
 export const IMAGE_INPUT_KEYS = [
@@ -47,14 +54,27 @@ export interface ImageListingFields {
   designer: string | null;
   section: string | null;
   finishes: ("Unpainted" | "Painted")[];
-  /** Serbest metin: "6 in, 8 in, 30 cm". */
+  /** Serbest metin: "6 in, 8 in, 30 cm" (listede olmayan boylar için). */
   sizes: string | null;
+  /** Mağazanın boy listesinden seçilenler (ör. "12 inch / 30.5 cm"). */
+  sizeLabels?: string[];
+  /** Satılan sürümler; boş = tek sürüm (sürüm ekseni yok). */
+  editions?: ImageListingEdition[];
   notes: string | null;
   /**
    * Diğer komutların istediği metin (mevcut ilan, rakip, maliyet, müşteri isteği…).
    * Komutun ürün/görsel dışındaki girdilerine olduğu gibi gider; boşsa null.
    */
   extra?: string | null;
+}
+
+export const IMAGE_LISTING_EDITIONS = ["SFW", "NSFW"] as const;
+export type ImageListingEdition = (typeof IMAGE_LISTING_EDITIONS)[number];
+
+/** Seçilen boylar + serbest metin, tekrarsız ve sırayla. */
+export function sizeTextOf(fields: Pick<ImageListingFields, "sizes" | "sizeLabels">): string | null {
+  const parts = [...(fields.sizeLabels ?? []), fields.sizes ?? ""].map((s) => s.trim()).filter(Boolean);
+  return parts.length ? [...new Set(parts)].join(", ") : null;
 }
 
 export interface ImageListingImage {
@@ -84,7 +104,7 @@ export function parseSizeList(text: string | null | undefined, profile?: FigureP
     .split(/[,;\n]+/)
     .map((t) => t.trim())
     .filter(Boolean)
-    .slice(0, 12)
+    .slice(0, 40)
     .map((label) => {
       const m = label.replace(",", ".").match(/(\d+(?:\.\d+)?)\s*(cm|mm|in(?:ch(?:es)?)?|″|"|'')/i);
       if (!m) return { label, height_in: null, height_cm: null, height_cm_source: null, material: null };
@@ -112,8 +132,8 @@ export function imageListingInputs(fields: ImageListingFields, images: ImageList
     theme: t(fields.section),
     section_id: section?.id ?? null,
     finishes: fields.finishes,
-    editions: [],
-    sizes: parseSizeList(fields.sizes, profile),
+    editions: (fields.editions ?? []).filter((e) => (IMAGE_LISTING_EDITIONS as readonly string[]).includes(e)),
+    sizes: parseSizeList(sizeTextOf(fields), profile),
     part_count: null,
     requires_assembly: null,
     included_parts: [],
@@ -147,3 +167,23 @@ export function parseImageDataUrl(url: string): { ok: true; image: TextImage; by
 /** AI ile oluşturmada modele eklenen kısa yönerge: çıktı yalnız taslak, görünmeyen bilgi uydurulmaz. */
 export const IMAGE_LISTING_AI_NOTE =
   "Görseller bu mesaja eklidir (sıra: images listesi). Görselde görünmeyen veya kartta verilmeyen boy, malzeme, lisans ve tasarımcı bilgisini uydurma; bilinmiyorsa belirt. Çıktı yalnız taslaktır.";
+
+/**
+ * Görselden ilan promptu. `full` = tek seferde tam ilan (YENİ İLAN komutu + teslim yönergesi);
+ * diğer kimlikler kural setindeki tek komuttur.
+ */
+export function composeImageListingPrompt(
+  commandId: string,
+  fields: ImageListingFields,
+  images: ImageListingImage[],
+  profile: FigurePlaybookProfile,
+  inputKeys: readonly string[],
+): { system: string; user: string; full: string } {
+  const full = commandId === FULL_LISTING_ID;
+  const p = composeFigureCommandPrompt(full ? "listing" : commandId, { inputs: imageListingInputs(fields, images, profile, inputKeys), settings: profileForPrompt(profile) }, profile);
+  if (!full) return p;
+  // Tek seferde teslim düz metin ister: panelin JSON şablon ipucu çıkarılır (çelişmesin)
+  const body = p.user.replace(/\nPanel JSON modunda çıktı şablonu:\n[^\n]*/, "");
+  const user = `${body}\n\n${SINGLE_SHOT_NOTE_TR}`;
+  return { system: p.system, user, full: [p.system, "", "────────", "", user].join("\n") };
+}

@@ -556,14 +556,22 @@ try {
   await page.fill("#il-sizes", "6 in, 45 cm");
   const ilSizes = (await page.getByTestId("image-listing-sizes").textContent()) ?? "";
   check("Boylar cm ve malzemeye çevrilir (40 cm eşiği)", ilSizes.includes("15.24 cm · Resin") && ilSizes.includes("45 cm · PLA"));
+  const sizeOpts = await page.locator("[data-size-option]").count();
+  check("Mağazanın tüm boyları seçilebilir ve varsayılan seçili gelir", sizeOpts > 0 && (await page.locator("[data-size-option]:checked").count()) === sizeOpts, `${sizeOpts} boy`);
+  await page.check("#il-sfw");
+  await page.check("#il-nsfw");
   const ilPrompt = (await page.getByTestId("image-listing-prompt").textContent()) ?? "";
-  check("Prompt KISA İLAN + görsel dosya adı + girilen bilgiyi taşır", /KOMUT 00 \/ KISA İLAN/.test(ilPrompt) && ilPrompt.includes('"file": "pattern.png"') && ilPrompt.includes('"character": "Orin"'));
-  check("Figür formu kural setinin tüm komutlarını sunar (KISA İLAN + 30, 5'i önerilen)", (await page.locator("#image-listing-command option").count()) === 31 && (await page.locator("#image-listing-command optgroup").first().locator("option").count()) === 5);
+  check(
+    "Varsayılan tam ilan: YENİ İLAN + tek seferde teslim, görsel, seçili boylar ve SFW/NSFW",
+    /KOMUT 01 \/ YENİ İLAN/.test(ilPrompt) && ilPrompt.includes("TEK SEFERDE TAM İLAN") && ilPrompt.includes('"file": "pattern.png"') && ilPrompt.includes('"character": "Orin"') && ilPrompt.includes('"label": "12 inch / 30.5 cm"') && /"editions": \[\s*"SFW",\s*"NSFW"\s*\]/.test(ilPrompt),
+  );
+  await page.getByTestId("listing-mode").getByRole("button", { name: /Tek komut/ }).click();
+  check("Tek komut modunda kural setinin tüm komutları (KISA İLAN + 30, 5'i önerilen)", (await page.locator("#image-listing-command option").count()) === 31 && (await page.locator("#image-listing-command optgroup").first().locator("option").count()) === 5);
   await page.selectOption("#image-listing-command", "audit");
   await page.fill("#il-extra", "Orin Wanderer Figure, 3D Printed Statue");
   const ilAudit = (await page.getByTestId("image-listing-prompt").textContent()) ?? "";
   check("Diğer komut ek metni kendi girdisine taşır (SEO KONTROLÜ → listing)", /KOMUT 17 \/ SEO KONTROLÜ/.test(ilAudit) && ilAudit.includes('"listing": "Orin Wanderer Figure, 3D Printed Statue"'));
-  await page.selectOption("#image-listing-command", "short");
+  await page.getByTestId("listing-mode").getByRole("button", { name: /Tam ilan/ }).click();
   await shot("50-figure-quick-listing");
 
   await page.goto(figUrl);
@@ -664,13 +672,30 @@ try {
   check("Duvar kâğıdı mağazasında ürünsüz görselden ilan formu açılır", (await page.getByTestId("wallpaper-quick-listing").count()) === 1);
   await page.setInputFiles("#image-listing-files", pngPath);
   await page.getByTestId("image-listing-thumbs").waitFor();
+  const wqSizeOpts = await page.locator("[data-wq-size]").count();
+  const wqMatOpts = await page.locator("[data-wq-material]").count();
+  check(
+    "Duvar kâğıdında katalog ölçü ve malzemeleri seçilebilir, varsayılan hepsi seçili",
+    wqSizeOpts > 0 && (await page.locator("[data-wq-size]:checked").count()) === wqSizeOpts && (await page.locator("[data-wq-material]:checked").count()) === wqMatOpts,
+    `${wqSizeOpts} ölçü, ${wqMatOpts} malzeme`,
+  );
+  await page.getByTestId("wallpaper-size-options").getByRole("button", { name: "Temizle" }).click();
+  check("Ölçüler temizlenince seçim kalkar", (await page.locator("[data-wq-size]:checked").count()) === 0);
+  await page.getByTestId("wallpaper-size-options").getByRole("button", { name: "Tümünü seç" }).click();
   await page.fill("#wq-name", "Midnight Fern");
+  await page.selectOption("#wq-kind", "SEAMLESS");
+  const seamlessSizes = await page.locator("[data-wq-size]").evaluateAll((els) => els.map((e) => e.getAttribute("data-wq-size")));
+  check("Seamless seçilince mural ölçüleri listeden düşer", seamlessSizes.length > 0 && seamlessSizes.length < wqSizeOpts && seamlessSizes.every((l) => !/^Mural/i.test(l ?? "")), seamlessSizes.join(", "));
+  await page.selectOption("#wq-kind", "MURAL");
+  const muralSizes = await page.locator("[data-wq-size]").evaluateAll((els) => els.map((e) => e.getAttribute("data-wq-size")));
+  check("Mural seçilince panel ölçüleri listeden düşer", muralSizes.length > 0 && muralSizes.every((l) => !/^Panel/i.test(l ?? "")), muralSizes.join(", "));
   await page.selectOption("#wq-kind", "SEAMLESS");
   await page.fill("#wq-keyword", "dark botanical wallpaper");
   await page.fill("#wq-motifs", "fern, moth");
   await page.getByTestId("wallpaper-quick-prompt").filter({ hasText: '"fern"' }).waitFor({ timeout: 5_000 }).catch(() => {});
   const wqPrompt = (await page.getByTestId("wallpaper-quick-prompt").textContent()) ?? "";
-  check("Tam Etsy ilanı promptu girilen bilgiyle hazırlanır", wqPrompt.startsWith("İLAN") && wqPrompt.includes('"name": "Midnight Fern"') && wqPrompt.includes('"kind": "SEAMLESS"') && wqPrompt.includes('"file": "pattern.png"'), wqPrompt.slice(0, 120) + " … " + wqPrompt.slice(-400));
+  check("Varsayılan tam ilan: 20 İLAN + kontrol + tek seferde teslim, girilen bilgiyle", wqPrompt.startsWith("İLAN") && wqPrompt.includes("TEK SEFERDE TAM İLAN") && wqPrompt.includes('"name": "Midnight Fern"') && wqPrompt.includes('"kind": "SEAMLESS"') && wqPrompt.includes('"file": "pattern.png"'), wqPrompt.slice(0, 120) + " … " + wqPrompt.slice(-400));
+  await page.getByTestId("listing-mode").getByRole("button", { name: /Tek komut/ }).click();
   check("Duvar kâğıdı formu 23 promptun hepsini sunar (6'sı ilan grubunda)", (await page.locator("#wallpaper-quick-command option").count()) === 23 && (await page.locator("#wallpaper-quick-command optgroup").first().locator("option").count()) === 6);
   await shot("51-wallpaper-quick-listing");
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildOpenAiBody, resolveProviders, runTextChain, type FetchLike } from "@/lib/ai/providers";
-import { groupImageListingCommands, IMAGE_LISTING_COMMAND_IDS, imageListingInputs, parseImageDataUrl, parseSizeList } from "@/lib/domain/figure-image-listing";
+import { composeImageListingPrompt, FULL_LISTING_ID, groupImageListingCommands, IMAGE_LISTING_COMMAND_IDS, imageListingInputs, sizeTextOf, parseImageDataUrl, parseSizeList } from "@/lib/domain/figure-image-listing";
 import { composeFigureCommandPrompt, playbookForShop, playbookVersion } from "@/lib/domain/figure-playbook";
 
 const KEYS = { GEMINI_API_KEY: "g-key", GROQ_API_KEY: "q-key" };
@@ -96,5 +96,27 @@ describe("görselden ilan: tüm komutlar", () => {
       const p = composeFigureCommandPrompt(c.id, { inputs: imageListingInputs(empty, imgs, md, c.inputs) }, md);
       expect(p.user).toContain(`komut kimliği: ${c.id}`);
     }
+  });
+});
+
+describe("görselden ilan: tam ilan, boy listesi, sürüm", () => {
+  it("tam ilan YENİ İLAN komutunu tek seferde teslim yönergesiyle kullanır", () => {
+    const md = playbookForShop("MinorDeitiesUS");
+    const p = composeImageListingPrompt(FULL_LISTING_ID, empty, [{ name: "a.png", width: null, height: null }], md, ["product", "images", "evidence"]);
+    expect(p.user).toContain("KOMUT 01 / YENİ İLAN");
+    expect(p.user).toContain("TEK SEFERDE TAM İLAN");
+    expect(p.user).not.toContain("Panel JSON modunda");
+    expect(p.user).toContain("<<<VERI");
+    expect(p.full.startsWith(p.system)).toBe(true);
+    expect(composeImageListingPrompt("short", empty, [], md, ["product"]).user).not.toContain("TEK SEFERDE");
+  });
+
+  it("listeden seçilen boylar + serbest boylar birleşir; SFW/NSFW ürün kartına gider", () => {
+    const md = playbookForShop("MinorDeitiesUS");
+    expect(sizeTextOf({ sizes: " 45 cm ", sizeLabels: ["12 inch / 30.5 cm", "12 inch / 30.5 cm"] })).toBe("12 inch / 30.5 cm, 45 cm");
+    expect(sizeTextOf({ sizes: null, sizeLabels: [] })).toBeNull();
+    const product = imageListingInputs({ ...empty, sizeLabels: ["12 inch / 30.5 cm", "21 inch / 53.3 cm"], editions: ["SFW", "NSFW"] }, [], md).product as Record<string, unknown>;
+    expect(product.editions).toEqual(["SFW", "NSFW"]);
+    expect(product.sizes).toMatchObject([{ height_in: 12, material: "Resin" }, { height_in: 21, material: "PLA" }]);
   });
 });

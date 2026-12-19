@@ -3,9 +3,21 @@ import { useMemo, useState, useTransition } from "react";
 import { generateQuickWallpaperListingAction, type QuickWallpaperResult } from "@/app/actions/wallpaper-quick-listing";
 import { CopyButton } from "@/components/design/copy-button";
 import { ImagePicker, type PickedImage } from "@/components/listings/image-picker";
+import { ModeToggle } from "@/components/listings/mode-toggle";
+import { OptionChecklist } from "@/components/listings/option-checklist";
 import { Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
-import { composeWallpaperCommandPrompt, wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
-import { EMPTY_QUICK_WALLPAPER, groupedWallpaperCommands, quickWallpaperFacts, type QuickWallpaperFields } from "@/lib/domain/wallpaper-quick-listing";
+import { SIZE_KIND_LABELS, type SizeKind } from "@/lib/domain/types";
+import { wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
+import {
+  composeQuickWallpaperPrompt,
+  sizesForKind,
+  EMPTY_QUICK_WALLPAPER,
+  groupedWallpaperCommands,
+  quickWallpaperFacts,
+  WALLPAPER_FULL_LISTING_ID,
+  type QuickWallpaperCatalog,
+  type QuickWallpaperFields,
+} from "@/lib/domain/wallpaper-quick-listing";
 
 const num = (v: string) => {
   const n = Number(v.replace(",", "."));
@@ -18,23 +30,40 @@ const num = (v: string) => {
  * AI görselleri inceleyip taslağı burada üretir.
  * Kayıt ve yayın yok.
  */
-export function WallpaperQuickListingStudio({ version, visionProviders }: { version: string; visionProviders: string[] }) {
+export function WallpaperQuickListingStudio({
+  version,
+  visionProviders,
+  catalog = { sizes: [], materials: [] },
+}: {
+  version: string;
+  visionProviders: string[];
+  catalog?: QuickWallpaperCatalog;
+}) {
   const def = wallpaperPlaybook(version);
   const groups = useMemo(() => groupedWallpaperCommands(def.version), [def.version]);
   const commands = useMemo(() => [...groups.recommended, ...groups.other], [groups.recommended, groups.other]);
+  const [mode, setMode] = useState<"full" | "single">("full");
   const [command, setCommand] = useState<string>(commands.find((c) => c.id === "listing")?.id ?? commands[0]?.id ?? "listing");
-  const [fields, setFields] = useState<QuickWallpaperFields>(EMPTY_QUICK_WALLPAPER);
+  // Mağazanın etkin ölçü ve malzemeleri varsayılan olarak hepsi seçili gelir; istenmeyen kaldırılır.
+  const [fields, setFields] = useState<QuickWallpaperFields>({
+    ...EMPTY_QUICK_WALLPAPER,
+    sizeLabels: catalog.sizes.map((s) => s.label),
+    materialLabels: catalog.materials.map((m) => m.label),
+  });
   const [images, setImages] = useState<PickedImage[]>([]);
   const [repeat, setRepeat] = useState({ w: "", h: "" });
   const [result, setResult] = useState<QuickWallpaperResult | null>(null);
   const [pending, start] = useTransition();
 
+  const visibleSizes = sizesForKind(catalog.sizes, fields.kind);
   const set = <K extends keyof QuickWallpaperFields>(k: K, v: QuickWallpaperFields[K]) => setFields((f) => ({ ...f, [k]: v }));
   const meta = useMemo(() => images.map(({ name, width, height }) => ({ name, width, height })), [images]);
-  const prompt = useMemo(
-    () => (def.systemMessage && commands.some((c) => c.id === command) ? composeWallpaperCommandPrompt(command, quickWallpaperFacts(fields, meta), def.version) : null),
-    [command, fields, meta, def, commands],
-  );
+  const runId = mode === "full" ? WALLPAPER_FULL_LISTING_ID : command;
+  const hasListing = commands.some((c) => c.id === "listing");
+  const prompt =
+    def.systemMessage && (mode === "full" ? hasListing : commands.some((c) => c.id === command))
+      ? composeQuickWallpaperPrompt(runId, quickWallpaperFacts(fields, meta, catalog), def.version)
+      : null;
   const usable = visionProviders;
 
   if (!prompt) {
@@ -105,13 +134,50 @@ export function WallpaperQuickListingStudio({ version, visionProviders }: { vers
             </>
           )}
         </div>
-        <Field label="Ölçüler" htmlFor="wq-sizes" hint="Virgülle ayırın: 24 in x 108 in, 8.5 x 11 sample. Doğrulanmamış (bekleyen) olarak gider.">
+        {visibleSizes.length > 0 && (
+          <OptionChecklist
+            title={fields.kind === "MURAL" ? "Ölçüler (mural + numune)" : fields.kind === "SEAMLESS" ? "Ölçüler (panel, rulo, numune)" : "Ölçüler"}
+            options={visibleSizes.map((x) => ({
+              label: x.label,
+              badge: [SIZE_KIND_LABELS[x.kind as SizeKind] ?? x.kind, x.verified ? null : "bekleyen"].filter(Boolean).join(" · "),
+            }))}
+            selected={(fields.sizeLabels ?? []).filter((l) => visibleSizes.some((x) => x.label === l))}
+            onChange={(v) => set("sizeLabels", [...(fields.sizeLabels ?? []).filter((l) => !visibleSizes.some((x) => x.label === l)), ...v])}
+            testId="wallpaper-size-options"
+            dataAttr="data-wq-size"
+            note={fields.kind ? undefined : "Türü seçince yalnız uyan ölçüler kalır (seamless: panel, rulo, numune · mural: mural, numune)."}
+          />
+        )}
+        <Field
+          label={visibleSizes.length > 0 ? "Listede olmayan ölçüler" : "Ölçüler"}
+          htmlFor="wq-sizes"
+          hint={`${visibleSizes.length > 0 ? "" : "Ölçü listesi boş (Baskı kataloğundan ekleyebilirsiniz). "}Virgülle ayırın: 24 in x 108 in, 8.5 x 11 sample. Doğrulanmamış (bekleyen) olarak gider.`}
+        >
           <Input id="wq-sizes" value={fields.sizes ?? ""} onChange={(e) => set("sizes", e.target.value)} />
         </Field>
-        <Field label="Malzemeler" htmlFor="wq-materials" hint="Virgülle ayırın: Peel and stick, Traditional pre-pasted.">
+        {catalog.materials.length > 0 && (
+          <OptionChecklist
+            title="Malzemeler"
+            options={catalog.materials.map((x) => ({ label: x.label, badge: x.verified ? undefined : "bekleyen" }))}
+            selected={fields.materialLabels ?? []}
+            onChange={(v) => set("materialLabels", v)}
+            testId="wallpaper-material-options"
+            dataAttr="data-wq-material"
+            note="Doğrulanmamış (bekleyen) kayıtlar ilana iddia olarak girmez; AI bunları kontrol listesine yazar."
+          />
+        )}
+        <Field
+          label={catalog.materials.length > 0 ? "Listede olmayan malzemeler" : "Malzemeler"}
+          htmlFor="wq-materials"
+          hint="Virgülle ayırın: Peel and stick, Traditional pre-pasted."
+        >
           <Input id="wq-materials" value={fields.materials ?? ""} onChange={(e) => set("materials", e.target.value)} />
         </Field>
-        <Field label="Notlar / prompt için ek bilgi" htmlFor="wq-notes" hint="Köşeli parantezli yer tutucuların karşılığını (ör. gözlenen birleşim sorunu, duvar ölçüsü) buraya da yazabilirsiniz. Bilmediğinizi boş bırakın.">
+        <Field
+          label="Notlar / prompt için ek bilgi"
+          htmlFor="wq-notes"
+          hint="Köşeli parantezli yer tutucuların karşılığını (ör. gözlenen birleşim sorunu, duvar ölçüsü) buraya da yazabilirsiniz. Bilmediğinizi boş bırakın."
+        >
           <Textarea id="wq-notes" rows={3} value={fields.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
         </Field>
         <details className="rounded-md border border-line p-3 text-sm">
@@ -131,25 +197,30 @@ export function WallpaperQuickListingStudio({ version, visionProviders }: { vers
       </div>
 
       <div className="space-y-3">
+        <ModeToggle mode={mode} onChange={setMode} singleLabel={`Kural setinden ${commands.length} prompttan birini çalıştırın`} />
         <div className="grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
-          <Field label="Prompt" htmlFor="wallpaper-quick-command">
-            <Select id="wallpaper-quick-command" value={command} onChange={(e) => setCommand(e.target.value)}>
-              <optgroup label="İlan">
-                {groups.recommended.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.no} / {c.label}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Diğer promptlar (tasarım, mockup, araştırma)">
-                {groups.other.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.no} / {c.label}
-                  </option>
-                ))}
-              </optgroup>
-            </Select>
-          </Field>
+          {mode === "single" ? (
+            <Field label="Prompt" htmlFor="wallpaper-quick-command">
+              <Select id="wallpaper-quick-command" value={command} onChange={(e) => setCommand(e.target.value)}>
+                <optgroup label="İlan">
+                  {groups.recommended.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.no} / {c.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Diğer promptlar (tasarım, mockup, araştırma)">
+                  {groups.other.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.no} / {c.label}
+                    </option>
+                  ))}
+                </optgroup>
+              </Select>
+            </Field>
+          ) : (
+            <p className="text-sm text-muted">20 İLAN promptu, son kontrol özeti ve tek yanıtta eksiksiz teslim yönergesiyle.</p>
+          )}
           <div className="flex flex-wrap gap-2">
             <CopyButton text={prompt.full} label="Tam promptu kopyala" />
             {usable.length > 0 && (
@@ -159,19 +230,25 @@ export function WallpaperQuickListingStudio({ version, visionProviders }: { vers
                 onClick={() =>
                   start(async () => {
                     setResult(null);
-                    setResult(await generateQuickWallpaperListingAction({ command, fields, images }));
+                    setResult(
+                      await generateQuickWallpaperListingAction({
+                        command: runId,
+                        fields,
+                        images,
+                      }),
+                    );
                   })
                 }
               >
-                {pending ? "Oluşturuluyor…" : "AI ile oluştur"}
+                {pending ? "Oluşturuluyor…" : mode === "full" ? "AI ile tam ilan oluştur" : "AI ile oluştur"}
               </Button>
             )}
           </div>
         </div>
         {usable.length === 0 ? (
           <Notice tone="amber" title="Görsel destekli AI anahtarı yok">
-            Promptu kopyalayıp görsellerle birlikte Gemini veya Claude sohbetine yapıştırın. Doğrudan burada üretmek için Ayarlar → Entegrasyonlar&apos;dan Google Gemini (ücretsiz) veya Claude
-            anahtarı ekleyin.
+            Promptu kopyalayıp görsellerle birlikte Gemini veya Claude sohbetine yapıştırın. Doğrudan burada üretmek için Ayarlar → Entegrasyonlar&apos;dan Google Gemini (ücretsiz)
+            veya Claude anahtarı ekleyin.
           </Notice>
         ) : (
           <p className="text-xs text-muted">

@@ -42,4 +42,3 @@ export function WallpaperCommandPanel({ prompts }: { prompts: ComposedWallpaperP
     </div>
   );
 }
-
