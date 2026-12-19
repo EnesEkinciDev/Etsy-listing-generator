@@ -93,5 +93,5 @@ export async function generateText(req: TextRequest, validate?: (text: string) =
   const values = await loadValues();
   const { ready } = resolveProviders(parseProviderOrder(values.AI_TEXT_PROVIDER_ORDER), values);
   if (!ready.length) return { ok: false, attempts: [], noProvider: true };
-  return runTextChain(ready, req, { fetch: fetch as unknown as FetchLike, anthropic: callAnthropic }, validate);
+  return runTextChain(ready, req, { fetch: fetch as unknown as FetchLike, anthropic: callAnthropic, log: (line) => console.warn(line) }, validate);
 }

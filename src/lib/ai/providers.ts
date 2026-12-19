@@ -164,7 +164,7 @@ export function describeStatus(status: number | null): string {
   if (status === 400) return "istek reddedildi (HTTP 400): anahtar veya model adı geçersiz olabilir";
   if (status === 404) return "model veya uç nokta bulunamadı";
   if (status === 429) return "kota/limit doldu";
-  if (status >= 500) return "sağlayıcı geçici hata verdi";
+  if (status >= 500) return `sağlayıcı geçici hata verdi (HTTP ${status})`;
   return `istek reddedildi (HTTP ${status})`;
 }
 
@@ -202,7 +202,15 @@ export interface ChainDeps {
   fetch: FetchLike;
   anthropic?: AnthropicCall;
   timeoutMs?: number;
+  /** Yeniden deneme beklemesi (testte anında). */
+  sleep?: (ms: number) => Promise<void>;
+  /** Sunucu kaydı (gizli değer içermez). */
+  log?: (line: string) => void;
 }
+
+/** 5xx geçicidir (ör. 503 aşırı yük): aynı model bir kez daha denenir, sonra sağlayıcının varsayılan modeline düşülür. 429 (kota) beklemeden sıradakine geçer. */
+const isTransient = (status: number | null) => status !== null && status >= 500;
+const RETRY_DELAY_MS = 1500;
 
 export interface ChainAttempt {
   provider: TextProviderId;
@@ -246,19 +254,32 @@ export async function runTextChain(providers: ResolvedProvider[], req: TextReque
       attempts.push({ provider: p.spec.id, model: p.model, ok: false, error: "görsel girdiyi desteklemiyor" });
       continue;
     }
-    const signal = AbortSignal.timeout(deps.timeoutMs ?? 60_000);
-    try {
-      const text = await callOne(p, req, deps, signal);
-      const problem = validate?.(text) ?? null;
-      if (problem) {
-        attempts.push({ provider: p.spec.id, model: p.model, ok: false, error: problem });
-        continue;
+    // Geçici hatada: aynı model bir kez daha (kısa bekleme), sonra varsayılan modele düş (seçilen model farklıysa)
+    const plan: { model: string; wait: boolean }[] = [{ model: p.model, wait: false }];
+    for (let i = 0; i < plan.length; i++) {
+      const step = plan[i];
+      const run: ResolvedProvider = step.model === p.model ? p : { ...p, model: step.model };
+      if (step.wait) await (deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(RETRY_DELAY_MS);
+      const signal = AbortSignal.timeout(deps.timeoutMs ?? 60_000);
+      try {
+        const text = await callOne(run, req, deps, signal);
+        const problem = validate?.(text) ?? null;
+        if (problem) {
+          attempts.push({ provider: p.spec.id, model: run.model, ok: false, error: problem });
+          break;
+        }
+        attempts.push({ provider: p.spec.id, model: run.model, ok: true });
+        return { ok: true, text, provider: p.spec.id, model: run.model, attempts };
+      } catch (e) {
+        const msg = e instanceof ProviderError ? e.message : "beklenmeyen hata";
+        const status = e instanceof ProviderError ? e.status : null;
+        attempts.push({ provider: p.spec.id, model: run.model, ok: false, error: msg });
+        deps.log?.(`[ai] ${p.spec.id} ${run.model} başarısız: ${msg}`);
+        if (p.spec.kind === "openai" && isTransient(status) && plan.length === 1) {
+          plan.push({ model: p.model, wait: true });
+          if (p.spec.defaultModel !== p.model) plan.push({ model: p.spec.defaultModel, wait: false });
+        }
       }
-      attempts.push({ provider: p.spec.id, model: p.model, ok: true });
-      return { ok: true, text, provider: p.spec.id, model: p.model, attempts };
-    } catch (e) {
-      const msg = e instanceof ProviderError ? e.message : "beklenmeyen hata";
-      attempts.push({ provider: p.spec.id, model: p.model, ok: false, error: msg });
     }
   }
   return { ok: false, attempts };
