@@ -10,6 +10,8 @@ import { wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
 import { wallpaperCatalogOf } from "@/lib/domain/wallpaper-quick-listing";
 
 export const metadata = { title: "İlan oluştur" };
+// Görselli tam ilan AI çağrısı uzun sürebilir (Server Action bu sayfanın süre sınırını kullanır).
+export const maxDuration = 300;
 
 /**
  * Ürün kartı açmadan görselden ilan: her iki iş modelinde de görseller (AI inceler) + isteğe bağlı
