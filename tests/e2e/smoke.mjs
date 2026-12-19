@@ -672,6 +672,16 @@ try {
   check("Duvar kâğıdı mağazasında ürünsüz görselden ilan formu açılır", (await page.getByTestId("wallpaper-quick-listing").count()) === 1);
   await page.setInputFiles("#image-listing-files", pngPath);
   await page.getByTestId("image-listing-thumbs").waitFor();
+  const wqSizeOpts = await page.locator("[data-wq-size]").count();
+  const wqMatOpts = await page.locator("[data-wq-material]").count();
+  check(
+    "Duvar kâğıdında katalog ölçü ve malzemeleri seçilebilir, varsayılan hepsi seçili",
+    wqSizeOpts > 0 && (await page.locator("[data-wq-size]:checked").count()) === wqSizeOpts && (await page.locator("[data-wq-material]:checked").count()) === wqMatOpts,
+    `${wqSizeOpts} ölçü, ${wqMatOpts} malzeme`,
+  );
+  await page.getByTestId("wallpaper-size-options").getByRole("button", { name: "Temizle" }).click();
+  check("Ölçüler temizlenince seçim kalkar", (await page.locator("[data-wq-size]:checked").count()) === 0);
+  await page.getByTestId("wallpaper-size-options").getByRole("button", { name: "Tümünü seç" }).click();
   await page.fill("#wq-name", "Midnight Fern");
   await page.selectOption("#wq-kind", "SEAMLESS");
   await page.fill("#wq-keyword", "dark botanical wallpaper");

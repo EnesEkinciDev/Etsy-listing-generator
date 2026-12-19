@@ -4,6 +4,7 @@ import { generateImageListingAction, type ImageListingResult } from "@/app/actio
 import { CopyButton } from "@/components/design/copy-button";
 import { ImagePicker, type PickedImage } from "@/components/listings/image-picker";
 import { ModeToggle } from "@/components/listings/mode-toggle";
+import { OptionChecklist } from "@/components/listings/option-checklist";
 import { Badge, Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
 import { playbookVersion, type FigurePlaybookProfile } from "@/lib/domain/figure-playbook";
 import {
@@ -119,39 +120,14 @@ export function ImageListingStudio({ profile, visionProviders, sizeOptions = [] 
           </div>
         </Field>
         {sizeOptions.length > 0 && (
-          <fieldset className="space-y-2" data-testid="image-listing-size-options">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <legend className="text-xs font-medium uppercase tracking-wide text-muted">
-                Boylar ({(fields.sizeLabels ?? []).length}/{sizeOptions.length} seçili)
-              </legend>
-              <div className="flex gap-3 text-xs">
-                <button type="button" className="text-teal hover:underline" onClick={() => set("sizeLabels", sizeOptions)}>
-                  Tümünü seç
-                </button>
-                <button type="button" className="text-teal hover:underline" onClick={() => set("sizeLabels", [])}>
-                  Temizle
-                </button>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-1 text-sm sm:grid-cols-3">
-              {sizeOptions.map((label) => (
-                <label key={label} className="flex items-center gap-1">
-                  <input
-                    type="checkbox"
-                    data-size-option={label}
-                    checked={(fields.sizeLabels ?? []).includes(label)}
-                    onChange={(e) =>
-                      set(
-                        "sizeLabels",
-                        e.target.checked ? sizeOptions.filter((o) => o === label || (fields.sizeLabels ?? []).includes(o)) : (fields.sizeLabels ?? []).filter((x) => x !== label),
-                      )
-                    }
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <OptionChecklist
+            title="Boylar"
+            options={sizeOptions.map((label) => ({ label }))}
+            selected={fields.sizeLabels ?? []}
+            onChange={(v) => set("sizeLabels", v)}
+            testId="image-listing-size-options"
+            dataAttr="data-size-option"
+          />
         )}
         <Field
           label={sizeOptions.length > 0 ? "Listede olmayan boylar" : "Boylar"}

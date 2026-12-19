@@ -62,7 +62,11 @@ export function ImagePicker({ images, onChange, label = "Ürün görselleri" }: 
 
   return (
     <div className="space-y-2">
-      <Field label={label} htmlFor="image-listing-files" hint={`JPEG, PNG veya WebP; en fazla ${IMAGE_LISTING_MAX_IMAGES}. AI görselleri inceleyip ilanı yazar; aşağıdaki bilgiler isteğe bağlıdır.`}>
+      <Field
+        label={label}
+        htmlFor="image-listing-files"
+        hint={`JPEG, PNG veya WebP; en fazla ${IMAGE_LISTING_MAX_IMAGES}. AI görselleri inceleyip ilanı yazar; aşağıdaki bilgiler isteğe bağlıdır.`}
+      >
         <Input id="image-listing-files" ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => onPick(e.target.files)} />
       </Field>
       {error && <p className="text-sm text-red-700">{error}</p>}

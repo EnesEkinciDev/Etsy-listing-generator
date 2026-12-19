@@ -24,8 +24,14 @@ export interface QuickWallpaperFields {
   repeatWidthIn: number | null;
   repeatHeightIn: number | null;
   /** Virgül veya satırla ayrılmış ölçüler: "24 in x 108 in, Sample 8.5 x 11". */
+  /** Listede olmayan ölçüler (serbest metin, doğrulanmamış). */
   sizes: string | null;
+  /** Listede olmayan malzemeler (serbest metin, doğrulanmamış). */
   materials: string | null;
+  /** Mağazanın ölçü listesinden seçilenler (etiket). */
+  sizeLabels?: string[];
+  /** Mağazanın malzeme listesinden seçilenler (ad). */
+  materialLabels?: string[];
   notes: string | null;
   /** Var olan ilanı düzenlemek / denetlemek için (isteğe bağlı). */
   currentTitle: string | null;
@@ -73,8 +79,47 @@ export function groupedWallpaperCommands(version: string | null | undefined): { 
   return { recommended: all.filter((c) => rec.includes(c.id)), other: all.filter((c) => !rec.includes(c.id)) };
 }
 
-/** Formdan prompt verisi: yalnız girilen bilgi; ölçü ve malzemeler doğrulanmamış. */
-export function quickWallpaperFacts(fields: QuickWallpaperFields, images: ImageListingImage[]): WallpaperPromptFacts {
+/** Mağaza kataloğundan seçilebilir ölçü/malzeme; doğrulama durumu sunucudaki kayıttan gelir. */
+export interface QuickWallpaperCatalog {
+  sizes: { label: string; verified: boolean }[];
+  materials: { label: string; verified: boolean }[];
+}
+
+const KIND_ORDER = ["PANEL", "ROLL", "MURAL", "SAMPLE"];
+
+/** Mağazanın etkin duvar kâğıdı ölçüleri (figür boyları hariç) ve malzemeleri; doğrulama kayıttan. */
+export function wallpaperCatalogOf(
+  sizes: readonly { label: string; kind: string; widthIn: number; heightIn: number | null; verification: string; active: boolean }[],
+  materials: readonly { name: string; verification: string; active: boolean }[],
+): QuickWallpaperCatalog {
+  const rank = (k: string) => (KIND_ORDER.indexOf(k) === -1 ? KIND_ORDER.length : KIND_ORDER.indexOf(k));
+  return {
+    sizes: sizes
+      .filter((s) => s.active && s.kind !== "FIGURE_HEIGHT")
+      .sort((a, b) => rank(a.kind) - rank(b.kind) || a.widthIn - b.widthIn || (a.heightIn ?? 0) - (b.heightIn ?? 0))
+      .map((s) => ({ label: s.label, verified: s.verification === "VERIFIED" })),
+    materials: materials.filter((m) => m.active).map((m) => ({ label: m.name, verified: m.verification === "VERIFIED" })),
+  };
+}
+
+/** Seçilen katalog kayıtları (katalog sırası, doğrulama durumu kayıttan) + serbest metin (bekleyen). */
+function pick(selected: string[] | undefined, catalog: { label: string; verified: boolean }[], free: string | null): { label: string; verified: boolean }[] {
+  const chosen = catalog.filter((c) => (selected ?? []).includes(c.label));
+  const known = new Set(chosen.map((c) => c.label));
+  return [
+    ...chosen,
+    ...list(free)
+      .filter((l) => !known.has(l))
+      .map((label) => ({ label, verified: false })),
+  ];
+}
+
+/** Formdan prompt verisi: yalnız girilen bilgi; katalog dışı ölçü ve malzemeler doğrulanmamış. */
+export function quickWallpaperFacts(
+  fields: QuickWallpaperFields,
+  images: ImageListingImage[],
+  catalog: QuickWallpaperCatalog = { sizes: [], materials: [] },
+): WallpaperPromptFacts {
   const kind = fields.kind;
   const w = pos(fields.repeatWidthIn);
   const h = pos(fields.repeatHeightIn);
@@ -97,8 +142,8 @@ export function quickWallpaperFacts(fields: QuickWallpaperFields, images: ImageL
     physicalScale: null,
     designVersion: 1,
     sourceFile: images[0]?.name || null,
-    sizes: list(fields.sizes).map((label) => ({ label, verified: false })),
-    materials: list(fields.materials).map((name) => ({ name, verified: false })),
+    sizes: pick(fields.sizeLabels, catalog.sizes, fields.sizes),
+    materials: pick(fields.materialLabels, catalog.materials, fields.materials).map(({ label, verified }) => ({ name: label, verified })),
     hasSample: null,
     listing: title || description || tags.length ? { title: title ?? "", tags, description: description ?? "" } : null,
     kind,

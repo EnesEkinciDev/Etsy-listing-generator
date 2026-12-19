@@ -7,6 +7,7 @@ import { getActiveShop } from "@/lib/data/shops";
 import { playbookForShop } from "@/lib/domain/figure-playbook";
 import { figureSettingsOf } from "@/lib/domain/figures";
 import { wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
+import { wallpaperCatalogOf } from "@/lib/domain/wallpaper-quick-listing";
 
 export const metadata = { title: "İlan oluştur" };
 
@@ -17,7 +18,7 @@ export const metadata = { title: "İlan oluştur" };
 export default async function QuickListingPage() {
   const repo = await getRepository();
   const shop = await getActiveShop();
-  const [brand, providers, allSizes] = await Promise.all([repo.getBrandSettings(), getTextProviderStatuses(), repo.listSizes()]);
+  const [brand, providers, allSizes, materials] = await Promise.all([repo.getBrandSettings(), getTextProviderStatuses(), repo.listSizes(), repo.listMaterials()]);
   // Figür boy listesi (Boyutlar & maliyet): etkin boylar küçükten büyüğe, formda seçilebilir
   const sizeOptions = allSizes
     .filter((s) => s.kind === "FIGURE_HEIGHT" && s.active)
@@ -25,6 +26,8 @@ export default async function QuickListingPage() {
     .map((s) => s.label);
   const visionProviders = providers.filter((p) => p.configured && p.vision).map((p) => p.label);
   const figure = shop.businessType === "FIGURE_3D";
+  // Duvar kâğıdı ölçü ve malzeme listesi (Baskı kataloğu): etkin olanlar formda seçilebilir
+  const catalog = wallpaperCatalogOf(allSizes, materials);
 
   return (
     <div className="max-w-7xl">
@@ -45,7 +48,7 @@ export default async function QuickListingPage() {
         {figure ? (
           <ImageListingStudio profile={playbookForShop(shop.name, figureSettingsOf(brand).playbookVersion)} visionProviders={visionProviders} sizeOptions={sizeOptions} />
         ) : (
-          <WallpaperQuickListingStudio version={wallpaperPlaybook(brand.wallpaperPlaybookVersion).version} visionProviders={visionProviders} />
+          <WallpaperQuickListingStudio version={wallpaperPlaybook(brand.wallpaperPlaybookVersion).version} visionProviders={visionProviders} catalog={catalog} />
         )}
       </Card>
     </div>

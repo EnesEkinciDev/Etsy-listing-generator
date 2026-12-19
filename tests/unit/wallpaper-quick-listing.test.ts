@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { composeWallpaperCommandPrompt } from "@/lib/domain/wallpaper-playbook";
-import { composeQuickWallpaperPrompt, EMPTY_QUICK_WALLPAPER, groupedWallpaperCommands, WALLPAPER_FULL_LISTING_ID, QUICK_WALLPAPER_COMMAND_IDS, quickWallpaperCommands, quickWallpaperFacts } from "@/lib/domain/wallpaper-quick-listing";
+import { composeQuickWallpaperPrompt, wallpaperCatalogOf, EMPTY_QUICK_WALLPAPER, groupedWallpaperCommands, WALLPAPER_FULL_LISTING_ID, QUICK_WALLPAPER_COMMAND_IDS, quickWallpaperCommands, quickWallpaperFacts } from "@/lib/domain/wallpaper-quick-listing";
 
 describe("hızlı duvar kâğıdı ilanı", () => {
   it("ilan promptları güncel kural setinde vardır; önceki düzende prompt yok", () => {
@@ -56,5 +56,30 @@ describe("hızlı duvar kâğıdı ilanı", () => {
     expect(p.user.startsWith("İLAN")).toBe(true);
     expect(p.user).toContain("TEK SEFERDE TAM İLAN");
     expect(p.user).toContain("GEÇTİ, HATA, DOĞRULANMADI");
+  });
+
+  it("katalogdan seçilen ölçü/malzeme kendi doğrulama durumuyla, serbest metin bekleyen olarak gider; figür boyları ve pasifler listede yok", () => {
+    const catalog = wallpaperCatalogOf(
+      [
+        { label: "Sample 8.5 x 11 in", kind: "SAMPLE", widthIn: 8.5, heightIn: 11, verification: "VERIFIED", active: true },
+        { label: "24 x 108 in panel", kind: "PANEL", widthIn: 24, heightIn: 108, verification: "VERIFIED", active: true },
+        { label: "Old roll", kind: "ROLL", widthIn: 20, heightIn: 396, verification: "VERIFIED", active: false },
+        { label: "12 inch / 30.5 cm", kind: "FIGURE_HEIGHT", widthIn: 12, heightIn: 12, verification: "VERIFIED", active: true },
+      ],
+      [
+        { name: "Peel and stick", verification: "VERIFIED", active: true },
+        { name: "Grasscloth", verification: "UNVERIFIED", active: true },
+      ],
+    );
+    expect(catalog.sizes.map((x) => x.label)).toEqual(["24 x 108 in panel", "Sample 8.5 x 11 in"]);
+    const f = quickWallpaperFacts({ ...EMPTY_QUICK_WALLPAPER, sizeLabels: ["Sample 8.5 x 11 in", "Not in catalog"], sizes: "30 x 108 in", materialLabels: ["Grasscloth", "Peel and stick"] }, [], catalog);
+    expect(f.sizes).toEqual([
+      { label: "Sample 8.5 x 11 in", verified: true },
+      { label: "30 x 108 in", verified: false },
+    ]);
+    expect(f.materials).toEqual([
+      { name: "Peel and stick", verified: true },
+      { name: "Grasscloth", verified: false },
+    ]);
   });
 });
