@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { composeWallpaperCommandPrompt } from "@/lib/domain/wallpaper-playbook";
-import { composeQuickWallpaperPrompt, wallpaperCatalogOf, EMPTY_QUICK_WALLPAPER, groupedWallpaperCommands, WALLPAPER_FULL_LISTING_ID, QUICK_WALLPAPER_COMMAND_IDS, quickWallpaperCommands, quickWallpaperFacts } from "@/lib/domain/wallpaper-quick-listing";
+import { composeQuickWallpaperPrompt, sizesForKind, wallpaperCatalogOf, EMPTY_QUICK_WALLPAPER, groupedWallpaperCommands, WALLPAPER_FULL_LISTING_ID, QUICK_WALLPAPER_COMMAND_IDS, quickWallpaperCommands, quickWallpaperFacts } from "@/lib/domain/wallpaper-quick-listing";
 
 describe("hızlı duvar kâğıdı ilanı", () => {
   it("ilan promptları güncel kural setinde vardır; önceki düzende prompt yok", () => {
@@ -81,5 +81,24 @@ describe("hızlı duvar kâğıdı ilanı", () => {
       { name: "Peel and stick", verified: true },
       { name: "Grasscloth", verified: false },
     ]);
+  });
+
+  it("seamless ve mural ölçüleri karışmaz: türe göre süzülür, numune ikisinde de var", () => {
+    const catalog = {
+      sizes: [
+        { label: "Panel 28 in", verified: false, kind: "PANEL" },
+        { label: "Mural 96 x 60 in", verified: false, kind: "MURAL" },
+        { label: "Sample", verified: false, kind: "SAMPLE" },
+      ],
+      materials: [],
+    };
+    expect(sizesForKind(catalog.sizes, "SEAMLESS").map((x) => x.label)).toEqual(["Panel 28 in", "Sample"]);
+    expect(sizesForKind(catalog.sizes, "MURAL").map((x) => x.label)).toEqual(["Mural 96 x 60 in", "Sample"]);
+    expect(sizesForKind(catalog.sizes, null)).toHaveLength(3);
+    const all = catalog.sizes.map((x) => x.label);
+    const seamless = quickWallpaperFacts({ ...EMPTY_QUICK_WALLPAPER, kind: "SEAMLESS", sizeLabels: all }, [], catalog);
+    expect(seamless.sizes.map((x) => x.label)).toEqual(["Panel 28 in", "Sample"]);
+    const mural = quickWallpaperFacts({ ...EMPTY_QUICK_WALLPAPER, kind: "MURAL", sizeLabels: all }, [], catalog);
+    expect(mural.sizes.map((x) => x.label)).toEqual(["Mural 96 x 60 in", "Sample"]);
   });
 });

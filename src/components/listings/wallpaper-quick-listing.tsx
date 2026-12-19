@@ -6,9 +6,11 @@ import { ImagePicker, type PickedImage } from "@/components/listings/image-picke
 import { ModeToggle } from "@/components/listings/mode-toggle";
 import { OptionChecklist } from "@/components/listings/option-checklist";
 import { Button, Field, Input, Notice, Select, Textarea } from "@/components/ui";
+import { SIZE_KIND_LABELS, type SizeKind } from "@/lib/domain/types";
 import { wallpaperPlaybook } from "@/lib/domain/wallpaper-playbook";
 import {
   composeQuickWallpaperPrompt,
+  sizesForKind,
   EMPTY_QUICK_WALLPAPER,
   groupedWallpaperCommands,
   quickWallpaperFacts,
@@ -53,6 +55,7 @@ export function WallpaperQuickListingStudio({
   const [result, setResult] = useState<QuickWallpaperResult | null>(null);
   const [pending, start] = useTransition();
 
+  const visibleSizes = sizesForKind(catalog.sizes, fields.kind);
   const set = <K extends keyof QuickWallpaperFields>(k: K, v: QuickWallpaperFields[K]) => setFields((f) => ({ ...f, [k]: v }));
   const meta = useMemo(() => images.map(({ name, width, height }) => ({ name, width, height })), [images]);
   const runId = mode === "full" ? WALLPAPER_FULL_LISTING_ID : command;
@@ -131,20 +134,24 @@ export function WallpaperQuickListingStudio({
             </>
           )}
         </div>
-        {catalog.sizes.length > 0 && (
+        {visibleSizes.length > 0 && (
           <OptionChecklist
-            title="Ölçüler"
-            options={catalog.sizes.map((x) => ({ label: x.label, badge: x.verified ? undefined : "bekleyen" }))}
-            selected={fields.sizeLabels ?? []}
-            onChange={(v) => set("sizeLabels", v)}
+            title={fields.kind === "MURAL" ? "Ölçüler (mural + numune)" : fields.kind === "SEAMLESS" ? "Ölçüler (panel, rulo, numune)" : "Ölçüler"}
+            options={visibleSizes.map((x) => ({
+              label: x.label,
+              badge: [SIZE_KIND_LABELS[x.kind as SizeKind] ?? x.kind, x.verified ? null : "bekleyen"].filter(Boolean).join(" · "),
+            }))}
+            selected={(fields.sizeLabels ?? []).filter((l) => visibleSizes.some((x) => x.label === l))}
+            onChange={(v) => set("sizeLabels", [...(fields.sizeLabels ?? []).filter((l) => !visibleSizes.some((x) => x.label === l)), ...v])}
             testId="wallpaper-size-options"
             dataAttr="data-wq-size"
+            note={fields.kind ? undefined : "Türü seçince yalnız uyan ölçüler kalır (seamless: panel, rulo, numune · mural: mural, numune)."}
           />
         )}
         <Field
-          label={catalog.sizes.length > 0 ? "Listede olmayan ölçüler" : "Ölçüler"}
+          label={visibleSizes.length > 0 ? "Listede olmayan ölçüler" : "Ölçüler"}
           htmlFor="wq-sizes"
-          hint={`${catalog.sizes.length > 0 ? "" : "Ölçü listesi boş (Baskı kataloğundan ekleyebilirsiniz). "}Virgülle ayırın: 24 in x 108 in, 8.5 x 11 sample. Doğrulanmamış (bekleyen) olarak gider.`}
+          hint={`${visibleSizes.length > 0 ? "" : "Ölçü listesi boş (Baskı kataloğundan ekleyebilirsiniz). "}Virgülle ayırın: 24 in x 108 in, 8.5 x 11 sample. Doğrulanmamış (bekleyen) olarak gider.`}
         >
           <Input id="wq-sizes" value={fields.sizes ?? ""} onChange={(e) => set("sizes", e.target.value)} />
         </Field>

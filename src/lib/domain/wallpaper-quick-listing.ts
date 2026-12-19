@@ -81,8 +81,15 @@ export function groupedWallpaperCommands(version: string | null | undefined): { 
 
 /** Mağaza kataloğundan seçilebilir ölçü/malzeme; doğrulama durumu sunucudaki kayıttan gelir. */
 export interface QuickWallpaperCatalog {
-  sizes: { label: string; verified: boolean }[];
+  sizes: { label: string; verified: boolean; kind: string }[];
   materials: { label: string; verified: boolean }[];
+}
+
+/** Türe uyan ölçüler: SEAMLESS → panel, rulo, numune; MURAL → mural, numune; bilinmiyor → hepsi. */
+export function sizesForKind<T extends { kind: string }>(sizes: readonly T[], kind: QuickWallpaperFields["kind"]): T[] {
+  if (kind === "SEAMLESS") return sizes.filter((s) => s.kind !== "MURAL");
+  if (kind === "MURAL") return sizes.filter((s) => s.kind === "MURAL" || s.kind === "SAMPLE");
+  return [...sizes];
 }
 
 const KIND_ORDER = ["PANEL", "ROLL", "MURAL", "SAMPLE"];
@@ -97,14 +104,14 @@ export function wallpaperCatalogOf(
     sizes: sizes
       .filter((s) => s.active && s.kind !== "FIGURE_HEIGHT")
       .sort((a, b) => rank(a.kind) - rank(b.kind) || a.widthIn - b.widthIn || (a.heightIn ?? 0) - (b.heightIn ?? 0))
-      .map((s) => ({ label: s.label, verified: s.verification === "VERIFIED" })),
+      .map((s) => ({ label: s.label, verified: s.verification === "VERIFIED", kind: s.kind })),
     materials: materials.filter((m) => m.active).map((m) => ({ label: m.name, verified: m.verification === "VERIFIED" })),
   };
 }
 
 /** Seçilen katalog kayıtları (katalog sırası, doğrulama durumu kayıttan) + serbest metin (bekleyen). */
 function pick(selected: string[] | undefined, catalog: { label: string; verified: boolean }[], free: string | null): { label: string; verified: boolean }[] {
-  const chosen = catalog.filter((c) => (selected ?? []).includes(c.label));
+  const chosen = catalog.filter((c) => (selected ?? []).includes(c.label)).map(({ label, verified }) => ({ label, verified }));
   const known = new Set(chosen.map((c) => c.label));
   return [
     ...chosen,
@@ -142,7 +149,8 @@ export function quickWallpaperFacts(
     physicalScale: null,
     designVersion: 1,
     sourceFile: images[0]?.name || null,
-    sizes: pick(fields.sizeLabels, catalog.sizes, fields.sizes),
+    // Seamless ve mural karışmaz: yalnız seçilen türe uyan katalog ölçüleri girer
+    sizes: pick(fields.sizeLabels, sizesForKind(catalog.sizes, kind), fields.sizes),
     materials: pick(fields.materialLabels, catalog.materials, fields.materials).map(({ label, verified }) => ({ name: label, verified })),
     hasSample: null,
     listing: title || description || tags.length ? { title: title ?? "", tags, description: description ?? "" } : null,

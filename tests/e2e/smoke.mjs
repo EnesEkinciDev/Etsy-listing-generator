@@ -684,6 +684,12 @@ try {
   await page.getByTestId("wallpaper-size-options").getByRole("button", { name: "Tümünü seç" }).click();
   await page.fill("#wq-name", "Midnight Fern");
   await page.selectOption("#wq-kind", "SEAMLESS");
+  const seamlessSizes = await page.locator("[data-wq-size]").evaluateAll((els) => els.map((e) => e.getAttribute("data-wq-size")));
+  check("Seamless seçilince mural ölçüleri listeden düşer", seamlessSizes.length > 0 && seamlessSizes.length < wqSizeOpts && seamlessSizes.every((l) => !/^Mural/i.test(l ?? "")), seamlessSizes.join(", "));
+  await page.selectOption("#wq-kind", "MURAL");
+  const muralSizes = await page.locator("[data-wq-size]").evaluateAll((els) => els.map((e) => e.getAttribute("data-wq-size")));
+  check("Mural seçilince panel ölçüleri listeden düşer", muralSizes.length > 0 && muralSizes.every((l) => !/^Panel/i.test(l ?? "")), muralSizes.join(", "));
+  await page.selectOption("#wq-kind", "SEAMLESS");
   await page.fill("#wq-keyword", "dark botanical wallpaper");
   await page.fill("#wq-motifs", "fern, moth");
   await page.getByTestId("wallpaper-quick-prompt").filter({ hasText: '"fern"' }).waitFor({ timeout: 5_000 }).catch(() => {});
