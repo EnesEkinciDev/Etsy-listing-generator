@@ -1,3 +1,4 @@
+import { DEFAULT_TEXT_MODELS } from "@/lib/integrations/catalog";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PROVIDER_ORDER,
@@ -106,6 +107,23 @@ describe("zincir (runTextChain)", () => {
     expect(calls).toHaveLength(2);
     expect(r.attempts[0]).toMatchObject({ provider: "gemini", ok: false, error: "kota/limit doldu" });
     expect(JSON.stringify(r.attempts)).not.toContain("g-key");
+  });
+  it("5xx'te aynı modeli bir kez yeniden dener, olmazsa sağlayıcının varsayılan modeline düşer", async () => {
+    const { ready } = resolveProviders(["gemini", "groq"], { ...KEYS, GEMINI_MODEL: "gemini-4-hydrogen" });
+    const models: string[] = [];
+    const fetch: FetchLike = async (url, init) => {
+      if (!url.includes("googleapis")) return ok("groq");
+      const model = JSON.parse(String(init.body)).model as string;
+      models.push(model);
+      return model === "gemini-4-hydrogen" ? fail(503) : ok(`gemini:${model}`);
+    };
+    const logs: string[] = [];
+    const r = await runTextChain(ready, { system: "s", user: "u", maxTokens: 10 }, { fetch, sleep: async () => {}, log: (l) => logs.push(l) });
+    expect(models).toEqual(["gemini-4-hydrogen", "gemini-4-hydrogen", DEFAULT_TEXT_MODELS.gemini]);
+    expect(r.ok && r.provider).toBe("gemini");
+    expect(r.ok && r.model).toBe(DEFAULT_TEXT_MODELS.gemini);
+    expect(r.attempts[0].error).toBe("sağlayıcı geçici hata verdi (HTTP 503)");
+    expect(logs.join("\n")).not.toContain("g-key");
   });
   it("doğrulayıcı reddederse sıradakine geçer; hepsi başarısızsa ok=false", async () => {
     const { ready } = resolveProviders(["gemini", "groq"], KEYS);
