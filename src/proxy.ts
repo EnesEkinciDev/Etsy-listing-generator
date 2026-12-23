@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { applyRemember, REMEMBER_COOKIE, rememberFromCookie } from "@/lib/auth/remember";
 import { isModuleKey, isPathAllowed, isPermissionKey, landingPath, pickActiveWorkspace, requirementFor, type Role } from "@/lib/domain/access";
+import type { BusinessType } from "@/lib/domain/shops";
 
 /**
  * İyimser oturum kontrolü (Next.js 16 Proxy). Asıl yetkilendirme her sayfada ve
@@ -47,18 +48,19 @@ export async function proxy(request: NextRequest) {
       for (const c of response.cookies.getAll()) r.cookies.set(c);
       return r;
     };
-    const q = (cols: string) => supabase.from("workspace_members").select(`workspace_id, role, modules, workspaces(created_at)${cols}`).eq("user_id", data.user.id);
+    const q = (cols: string) => supabase.from("workspace_members").select(`workspace_id, role, modules, workspaces(*)${cols}`).eq("user_id", data.user.id);
     let members = await q(", permissions");
     // Yetki migration'ı yoksa özel yetkiler boş sayılır.
     if (members.error && /permissions/.test(members.error.message)) members = await q("");
     // Ekip migration'ı henüz uygulanmadıysa (modules sütunu yok) eski davranış sürer.
     if (members.error) return response;
-    type MemberRow = { workspace_id: string; role: Role; modules: unknown; permissions?: unknown; workspaces: { created_at?: string } | null };
+    type MemberRow = { workspace_id: string; role: Role; modules: unknown; permissions?: unknown; workspaces: { created_at?: string; business_type?: BusinessType } | null };
     const rows = ((members.data ?? []) as unknown as MemberRow[]).map((m) => ({
       workspaceId: m.workspace_id,
       role: m.role,
       modules: Array.isArray(m.modules) ? (m.modules as string[]).filter(isModuleKey) : null,
       permissions: Array.isArray(m.permissions) ? (m.permissions as string[]).filter(isPermissionKey) : [],
+      businessType: m.workspaces?.business_type,
       createdAt: String(m.workspaces?.created_at ?? ""),
     }));
     if (rows.length === 0) {

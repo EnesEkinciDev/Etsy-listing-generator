@@ -2,7 +2,7 @@ import { BrandMark } from "@/components/brand/brand-mark";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Notice } from "@/components/ui";
-import { PatternPanel } from "@/components/public/pattern-panel";
+import { FigurePanel } from "@/components/public/figure-panel";
 import { homePath } from "@/lib/auth/home";
 import { getSessionUser, localAuthConfigured } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
@@ -17,8 +17,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const mode = backendMode();
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-      <div className="relative hidden overflow-hidden bg-charcoal lg:block">
-        <PatternPanel id="login-motif" className="absolute inset-0 h-full w-full" />
+      <div className="relative hidden overflow-hidden bg-[#24494d] lg:block">
+        <FigurePanel className="absolute inset-0 h-full w-full p-10" />
       </div>
       <div className="flex items-center justify-center bg-ivory px-5 py-10">
         <div className="w-full max-w-sm">

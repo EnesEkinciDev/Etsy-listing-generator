@@ -6,8 +6,8 @@ import type { PlatformDefaultKey, PlatformScope } from "@/lib/domain/platform-de
 import { requirePlatformAdmin } from "@/lib/services/applications";
 
 const DEFAULT_ROWS: { key: PlatformDefaultKey; scope: PlatformScope; label: string; how: string; href: string }[] = [
-  { key: "LISTING_PROMPT", scope: "WALLPAPER_POD", label: "AI ilan talimatı · duvar kâğıdı", how: "AI promptları sayfasında “platform varsayılanı yap”", href: "/prompts" },
   { key: "LISTING_PROMPT", scope: "FIGURE_3D", label: "AI ilan talimatı · 3D figür", how: "AI promptları sayfasında “platform varsayılanı yap”", href: "/prompts" },
+  { key: "LISTING_PROMPT", scope: "WALLPAPER_POD", label: "AI ilan talimatı · duvar kâğıdı", how: "AI promptları sayfasında “platform varsayılanı yap”", href: "/prompts" },
   { key: "FEE_SCHEDULE", scope: "ALL", label: "Etsy ücret tablosu", how: "Ayarlar → Üretim & ücretler’de “platform varsayılanı yap”", href: "/settings/production" },
 ];
 

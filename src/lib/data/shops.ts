@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { requireUser } from "@/lib/auth/session";
 import { backendMode, env } from "@/lib/config/env";
-import { BUSINESS_TYPES, type BusinessType, type Shop } from "@/lib/domain/shops";
+import { BUSINESS_TYPES, figureFirst, type BusinessType, type Shop } from "@/lib/domain/shops";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -93,7 +93,7 @@ export const listShops = cache(async (): Promise<Shop[]> => {
 });
 
 export const getActiveShop = cache(async (): Promise<Shop> => {
-  const shops = await listShops();
+  const shops = figureFirst(await listShops());
   const wanted = (await cookies()).get(SHOP_COOKIE)?.value;
   const pinned = backendMode() === "supabase" ? env().SUPABASE_WORKSPACE_ID : undefined;
   // Çerez yoksa kullanıcının kendi mağazası açılır (yönetici müşteri mağazasına yalnızca seçerek girer).

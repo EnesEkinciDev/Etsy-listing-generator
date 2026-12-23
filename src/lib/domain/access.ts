@@ -7,6 +7,8 @@
  * VIEWER rolü veritabanında (RLS) yazamaz; modül yetkisi bunun üzerine eklenir.
  */
 
+import { figureFirst, type BusinessType } from "./shops";
+
 export const MODULES = [
   { key: "dashboard", label: "Genel Bakış", href: "/" },
   { key: "intelligence", label: "Pazar araştırması", href: "/intelligence" },
@@ -157,15 +159,16 @@ export function isPathAllowed(member: (Pick<MemberAccess, "role" | "modules"> & 
 
 /**
  * Etkin mağaza seçimi (shops.ts → getActiveShop ile aynı kural): çerezdeki mağaza
- * üyelikler arasındaysa o; değilse sabitlenen (SUPABASE_WORKSPACE_ID); yoksa en eski.
+ * üyelikler arasındaysa o; değilse sabitlenen (SUPABASE_WORKSPACE_ID); yoksa en eski
+ * 3D figür mağazası, o da yoksa en eski mağaza.
  */
-export function pickActiveWorkspace<T extends { workspaceId: string; createdAt: string }>(
+export function pickActiveWorkspace<T extends { workspaceId: string; createdAt: string; businessType?: BusinessType }>(
   memberships: T[],
   cookieId: string | undefined,
   pinnedId: string | undefined,
 ): T | null {
   if (memberships.length === 0) return null;
-  const sorted = [...memberships].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const sorted = figureFirst([...memberships].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
   return sorted.find((m) => m.workspaceId === cookieId) ?? sorted.find((m) => m.workspaceId === pinnedId) ?? sorted[0];
 }
 

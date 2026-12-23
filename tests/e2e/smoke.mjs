@@ -48,10 +48,13 @@ const shot = async (name) => SHOTS && page.screenshot({ path: path.join(SHOTS, `
 
 try {
   await page.goto(`${BASE}/`);
-  check("Oturumsuz ana adres ajans tanıtım sayfasını gösterir", new URL(page.url()).pathname === "/" && (await page.getByRole("heading", { level: 1 }).textContent())?.includes("Etsy mağazanızın"));
+  check("Oturumsuz ana adres ajans tanıtım sayfasını gösterir", new URL(page.url()).pathname === "/" && (await page.getByRole("heading", { level: 1 }).textContent())?.includes("Etsy figür mağazanızın"));
   await shot("54-landing");
-  await page.goto(`${BASE}/basvuru?tur=uretim`);
-  check("Tanıtımdaki seçim başvuru türünü doldurur", await page.locator("input[name=kind][value=PRODUCTION_CLIENT]").isChecked());
+  check("Tanıtım 3D figür odaklıdır; duvar kâğıdı anılmaz", !/duvar kâğıdı|wallpaper/i.test(await page.locator("body").innerText()));
+  await page.goto(`${BASE}/basvuru?tur=magaza`);
+  check("Tanıtımdaki seçim başvuru türünü doldurur", await page.locator("input[name=kind][value=STUDIO_USER]").isChecked());
+  await page.goto(`${BASE}/basvuru`);
+  check("Başvuru varsayılanı 3D figür üretimidir", (await page.locator("input[name=kind][value=PRODUCTION_CLIENT]").isChecked()) && (await page.locator("input[name=businessType]").inputValue()) === "FIGURE_3D");
   await page.goto(`${BASE}/ana-panel`);
   check("Oturumsuz ana panel /login'e yönlenir", page.url().endsWith("/login"));
   await page.goto(`${BASE}/products`);

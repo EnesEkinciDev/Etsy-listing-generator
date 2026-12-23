@@ -4,7 +4,7 @@ import { switchShopAction } from "@/app/actions/shops";
 import { requireUser } from "@/lib/auth/session";
 import { isPlatformAdmin, pendingApplicationCount } from "@/lib/services/applications";
 import { getActiveShop, listShops } from "@/lib/data/shops";
-import { hiddenNavFor } from "@/lib/domain/shops";
+import { figureFirst, hiddenNavFor } from "@/lib/domain/shops";
 import { getMemberAccess } from "@/lib/auth/access";
 import { isPathAllowed } from "@/lib/domain/access";
 import { NAV } from "@/components/shell/nav";
@@ -33,7 +33,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         userLabel={user.label}
         mode={user.mode}
         logout={logoutAction}
-        shops={shops.map((s) => ({ id: s.id, name: s.name, businessType: s.businessType, own: s.own !== false }))}
+        shops={figureFirst(shops).map((s) => ({ id: s.id, name: s.name, businessType: s.businessType, own: s.own !== false }))}
         activeShopId={active.id}
         hiddenNav={hidden}
         switchShop={switchShopAction}

@@ -5,7 +5,7 @@ import { getRepositoryForShop } from "@/lib/data";
 import { listShops } from "@/lib/data/shops";
 import { canReceiveMainAccess, panelFor, type Panel } from "@/lib/domain/panels";
 import type { Role } from "@/lib/domain/access";
-import type { Shop } from "@/lib/domain/shops";
+import { figureFirst, type Shop } from "@/lib/domain/shops";
 import { isPlatformAdmin } from "@/lib/services/applications";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -28,7 +28,7 @@ const OPEN_ORDER_STATUSES = ["RECEIVED", "IN_PRODUCTION"] as const;
 export async function listPlatformShops(): Promise<PlatformShop[] | null> {
   const user = await requireUser();
   if (!(await isPlatformAdmin())) return null;
-  const shops = await listShops();
+  const shops = figureFirst(await listShops());
   if (backendMode() === "local") {
     return Promise.all(
       shops.map(async (s) => {

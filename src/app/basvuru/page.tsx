@@ -17,7 +17,7 @@ export default async function ApplyPage({ searchParams }: PageProps<"/basvuru">)
         <div className="mx-auto w-full max-w-2xl">
           <h1 className="text-4xl font-medium">Hesap başvurusu</h1>
           <p className="mt-2 text-sm text-muted">
-            Craftspire ile kendi Etsy mağazanızı yönetebilir ya da siparişlerinizi bize ürettirebilirsiniz. Formu doldurun; başvurunuzu inceleyip
+            Etsy&apos;de sattığınız 3D figürleri bize ürettirebilir ya da kendi mağazanızı Craftspire ile yönetebilirsiniz. Formu doldurun; başvurunuzu inceleyip
             onaylarsak e-postanıza davet gelir.
           </p>
           <ol className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
@@ -29,7 +29,7 @@ export default async function ApplyPage({ searchParams }: PageProps<"/basvuru">)
             ))}
           </ol>
           <div className="mt-6">
-            <ApplicationForm initialKind={tur === "uretim" ? "PRODUCTION_CLIENT" : "STUDIO_USER"} />
+            <ApplicationForm initialKind={tur === "magaza" ? "STUDIO_USER" : "PRODUCTION_CLIENT"} />
           </div>
           <p className="mt-6 border-t border-line pt-4 text-sm">
             Zaten hesabınız var mı?{" "}

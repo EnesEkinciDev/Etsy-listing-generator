@@ -3,7 +3,7 @@ import { useActionState, useState, useTransition, type FormEvent } from "react";
 import { submitApplicationAction } from "@/app/actions/applications";
 import type { ActionState } from "@/app/actions/products";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
-import { APPLICATION_KIND_OPTIONS, APPLICATION_SERVICES, MONTHLY_ORDER_OPTIONS, type ApplicationKind } from "@/lib/domain/client-applications";
+import { APPLICATION_KIND_OPTIONS, MONTHLY_ORDER_OPTIONS, type ApplicationKind } from "@/lib/domain/client-applications";
 
 function Err({ state, name }: { state: ActionState; name: string }) {
   const m = state.fieldErrors?.[name];
@@ -14,7 +14,7 @@ function Err({ state, name }: { state: ActionState; name: string }) {
   ) : null;
 }
 
-export function ApplicationForm({ initialKind = "STUDIO_USER" }: { initialKind?: ApplicationKind }) {
+export function ApplicationForm({ initialKind = "PRODUCTION_CLIENT" }: { initialKind?: ApplicationKind }) {
   const [state, dispatch, pending] = useActionState<ActionState, FormData>(submitApplicationAction, {});
   const [, startTransition] = useTransition();
   const [kind, setKind] = useState<ApplicationKind>(initialKind);
@@ -62,23 +62,8 @@ export function ApplicationForm({ initialKind = "STUDIO_USER" }: { initialKind?:
         </div>
         <Err state={state} name="kind" />
       </fieldset>
-      {kind === "PRODUCTION_CLIENT" && (
-        <fieldset className="md:col-span-2">
-          <legend className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">Hangi ürün için?</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {APPLICATION_SERVICES.map((s, i) => (
-              <label key={s.value} className="flex cursor-pointer gap-2 rounded-md border border-line bg-white p-3 text-sm has-[:checked]:border-teal">
-                <input type="radio" name="businessType" value={s.value} defaultChecked={i === 0} className="mt-1 accent-teal" />
-                <span>
-                  <span className="font-medium">{s.label}</span>
-                  <span className="block text-xs text-muted">{s.description}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-          <Err state={state} name="businessType" />
-        </fieldset>
-      )}
+      {/* Üretim başvurusu yalnızca 3D figür içindir; duvar kâğıdı herkese açık hizmet değildir. */}
+      {kind === "PRODUCTION_CLIENT" && <input type="hidden" name="businessType" value="FIGURE_3D" />}
       <Field label="Ad soyad" htmlFor="a-name">
         <Input id="a-name" name="contactName" required maxLength={120} autoComplete="name" />
         <Err state={state} name="contactName" />

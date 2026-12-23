@@ -7,7 +7,8 @@ import { DEFAULT_BRAND_SETTINGS, DEFAULT_MATERIALS, DEFAULT_SIZES } from "./defa
 import { DEFAULT_FIGURE_SETTINGS } from "./figures";
 import type { BrandSettings, Material, ProductSize, ProductType } from "./types";
 
-export const BUSINESS_TYPES = ["WALLPAPER_POD", "FIGURE_3D"] as const;
+/** Sıra önemlidir: ürünün ana hattı 3D figürdür, duvar kâğıdı arkada durur (bkz. figureFirst). */
+export const BUSINESS_TYPES = ["FIGURE_3D", "WALLPAPER_POD"] as const;
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 export const BUSINESS_TYPE_LABELS: Record<BusinessType, string> = {
@@ -136,4 +137,9 @@ export function defaultCatalogFor(t: BusinessType) {
   return t === "FIGURE_3D"
     ? { materials: DEFAULT_FIGURE_MATERIALS, sizes: DEFAULT_FIGURE_SIZES, collections: ["Gaming Figures", "Anime & Manga", "Fantasy Figures", "Mythology & History"] }
     : { materials: DEFAULT_MATERIALS, sizes: DEFAULT_SIZES, collections: ["Botanical Collection", "Stripe Collection", "Heritage Collection", "Mural Collection"] };
+}
+
+/** 3D figür mağazaları önce; aynı iş modelinde verilen sıra korunur. */
+export function figureFirst<T extends { businessType?: BusinessType }>(shops: T[]): T[] {
+  return [...shops].sort((a, b) => Number(b.businessType === "FIGURE_3D") - Number(a.businessType === "FIGURE_3D"));
 }
