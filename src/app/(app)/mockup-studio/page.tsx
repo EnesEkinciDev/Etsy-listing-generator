@@ -8,6 +8,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, LinkButton, 
 import { getRepository } from "@/lib/data";
 import { ROOM_SOURCE_LABELS, ROOM_SOURCES } from "@/lib/domain/mockup-records";
 import { detectStyleProfile, generateRoomPrompt, MOCKUP_FORMATS, SCENES, sceneLabel, STYLE_PROFILES, suggestScenes, type MockupFormat, type SceneKey } from "@/lib/domain/mockup-scenes";
+import { isWallpaperType } from "@/lib/domain/shops";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
 
 export const metadata = { title: "Mockup stüdyosu" };
@@ -16,7 +17,7 @@ export default async function MockupStudioPage({ searchParams }: PageProps<"/moc
   const sp = await searchParams;
   const repo = await getRepository();
   const [products, templates, mockups] = await Promise.all([repo.listProducts({}), repo.list("mockupTemplates", { limit: 500 }), repo.list("mockupAssets", { limit: 2000 })]);
-  const active = products.filter((p) => p.status !== "ARCHIVED" && p.productType !== "SAMPLE");
+  const active = products.filter((p) => p.status !== "ARCHIVED" && isWallpaperType(p.productType) && p.productType !== "SAMPLE");
   const usage = new Map<string, Set<string>>();
   for (const m of mockups) if (m.templateId && m.status !== "ARCHIVED") (usage.get(m.templateId) ?? usage.set(m.templateId, new Set()).get(m.templateId)!).add(m.productId);
 

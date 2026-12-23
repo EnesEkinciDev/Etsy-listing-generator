@@ -13,6 +13,7 @@ export const INTEGRATION_KEYS = [
   "cloudflareAi",
   "anthropic",
   "etsy",
+  "shopify",
   "openai",
   "imageProvider",
   "pinterest",
@@ -21,6 +22,9 @@ export const INTEGRATION_KEYS = [
   "imageWorker",
 ] as const;
 export type IntegrationKey = (typeof INTEGRATION_KEYS)[number];
+
+/** Yalnızca Shopify'ın kendi alan adı: anahtar başka bir sunucuya gönderilemez. */
+export const SHOPIFY_DOMAIN_RE = /^[a-z0-9][a-z0-9-]{0,60}\.myshopify\.com$/;
 
 /** Metin sağlayıcılarının varsayılan modelleri (2026-12-05 itibarıyla ücretsiz katmanda olanlar). */
 export const DEFAULT_TEXT_MODELS = {
@@ -181,6 +185,26 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
         pattern: /^\d{1,20}$/,
         patternMessage: "Mağaza ID yalnızca rakamlardan oluşmalı.",
       },
+    ],
+  },
+  {
+    key: "shopify",
+    name: "Shopify",
+    purpose: "Ürünleri Shopify mağazanıza taslak olarak gönderme",
+    phase: 5,
+    note: "Shopify Dev Dashboard'da (dev.shopify.com) mağazanızla aynı hesapta bir uygulama oluşturun, read_products ve write_products izinlerini verin, mağazaya kurun; Client ID ve Client secret uygulamanın Settings sayfasındadır. Anahtar girilmeden de ürünleri CSV olarak indirebilirsiniz. Ürün her zaman taslak gider, yayını siz açarsınız.",
+    fields: [
+      {
+        name: "SHOPIFY_STORE_DOMAIN",
+        label: "Mağaza adresi",
+        kind: "text",
+        hint: "magaza.myshopify.com biçiminde (kendi alan adınız değil). Gizli değildir.",
+        scope: "shop",
+        pattern: SHOPIFY_DOMAIN_RE,
+        patternMessage: "Mağaza adresi magaza.myshopify.com biçiminde olmalı.",
+      },
+      { name: "SHOPIFY_CLIENT_ID", label: "Client ID", kind: "text", hint: "Gizli değildir.", scope: "shop", pattern: /^[A-Za-z0-9_-]{8,100}$/, patternMessage: "Client ID biçimi geçersiz." },
+      { name: "SHOPIFY_CLIENT_SECRET", label: "Client secret", kind: "secret", scope: "shop" },
     ],
   },
   {

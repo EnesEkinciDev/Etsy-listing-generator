@@ -499,7 +499,7 @@ try {
 
   await page.goto(`${BASE}/products/new`);
   const typeOptions = await page.locator("#productType option").allTextContents();
-  check("Figür mağazasında yalnızca figür ürün tipleri", typeOptions.length === 3 && typeOptions.every((t) => t.includes("figür")));
+  check("Figür mağazasında figür tipleri + diğer çeşitler; duvar kâğıdı yok", typeOptions.length === 4 && typeOptions.filter((t) => t.includes("figür")).length === 3 && typeOptions[3] === "Diğer ürün çeşidi", typeOptions.join(", "));
   await page.fill("#name", "Apollo");
   await page.fill("#primaryKeyword", "greek god statue");
   await page.fill("#designStyle", "Greek Mythology God");
@@ -579,6 +579,76 @@ try {
   await submit("Durumu güncelle");
   await okText("Durum güncellendi.");
   check("Lisans bilgisi olmadan, maliyet + ilan hazırsa READY_TO_PUBLISH geçer", true);
+
+  // ───────────── Satış kanalları + serbest ürün çeşitleri ─────────────
+  await page.goto(`${BASE}/channels`);
+  check("Mağaza Etsy kanalıyla başlar", (await page.locator("[data-channel-card='Etsy']").count()) === 1);
+  await page.selectOption("#kind", "SHOPIFY");
+  for (const [id, v] of [["name-new", "Shopify"], ["adj-new", "-45"], ["com-new", "0"], ["pay-new", "2.9"], ["fix-new", "0.30"]]) await page.fill(`#${id}`, v);
+  await submit("Kanalı ekle");
+  await okText("Kanal eklendi.");
+  await page.reload();
+  check("Shopify kanalı eklenir; anahtar yoksa açıkça söylenir ve ikinci Shopify önerilmez", ((await page.locator("[data-channel-card='Shopify']").textContent()) ?? "").includes("Anahtar girilmedi") && (await page.locator("#kind option[value=SHOPIFY]").count()) === 0);
+  await shot("51-channels");
+  await page.goto(`${figUrl}?tab=channels`);
+  const shopifyCard = page.locator("[data-channel='Shopify']");
+  const etsyChannel = page.locator("[data-channel='Etsy']");
+  check("Figürün kanal fiyatı ve kârı kanal bazında hesaplanır ($160 − %45 = $88)", ((await shopifyCard.textContent()) ?? "").includes("$88.00") && ((await etsyChannel.textContent()) ?? "").includes("$160.00"));
+  check("Anahtar yokken Shopify gönder butonu yerine açıklama var", (await shopifyCard.getByText("Shopify bağlı değil").count()) === 1 && (await shopifyCard.getByRole("button", { name: /taslak gönder/ }).count()) === 0);
+  await shot("52-figure-channels");
+
+  await page.goto(`${BASE}/product-categories`);
+  await page.locator("[data-template=lamp]").getByRole("button", { name: "Ekle", exact: true }).click();
+  await page.locator("[data-category='3D baskı lamba']").waitFor({ timeout: 15_000 });
+  await shot("53-product-categories");
+  await page.locator("[data-category='3D baskı lamba']").getByRole("link", { name: "Ürün ekle" }).click();
+  await page.waitForURL(/\/products\/new\?category=/);
+  check("Çeşitten ürün eklemede tip ve çeşit seçili gelir", (await page.inputValue("#productType")) === "GENERAL" && (await page.locator("#categoryId option:checked").textContent()) === "3D baskı lamba" && (await page.locator("#repeatType").count()) === 0);
+  await page.fill("#name", "Moon Lamp");
+  await submit("Ürünü oluştur");
+  await page.waitForURL(/\/products\/[0-9a-f-]{36}$/);
+  const lampUrl = page.url();
+  await page.goto(`${lampUrl}?tab=channels`);
+  check("Eksik ürün kanala hazır sayılmaz ve CSV sunulmaz", ((await page.getByTestId("channel-problems").textContent()) ?? "").includes("Başlık") && (await page.getByText("CSV'sini indir").count()) === 0);
+  await page.goto(`${lampUrl}?tab=details`);
+  await page.fill("#title", "Moon Phase Lamp, 3D Printed Night Light, Bedroom Decor");
+  await page.fill("#description", "A warm lamp shaped like the moon.\n\n• 3D printed to order\n• Ships from New Mexico");
+  await page.fill("#tags", "moon lamp, night light, bedroom decor");
+  await submit("Kaydet");
+  await okText("Kaydedildi.");
+  await page.goto(`${lampUrl}?tab=variants`);
+  await page.fill("#option1-new", "Small, Large");
+  await page.fill("#option2-new", "White, Gray");
+  for (const [id, v] of [["price-new", "40"], ["unitCost-new", "10"], ["shippingCost-new", "6"], ["shippingCharged-new", "0"]]) await page.fill(`#${id}`, v);
+  await submit("Varyasyonları ekle");
+  await okText("4 varyasyon eklendi");
+  await page.reload();
+  check("Seçenek birleşimleri tek seferde eklenir (2 × 2 = 4)", (await page.locator("[data-general-variant]").count()) === 4 && (await page.locator("[data-general-variant='Small · White']").count()) === 1);
+  await shot("54-general-variants");
+  await page.goto(`${lampUrl}?tab=channels`);
+  // $22 − 10 − 6 − (22 × %2.9 + 0.30) − 22 × %3 iade payı = $4.40
+  check("Serbest ürünün Shopify kârı kanal ücretleriyle hesaplanır ($4.40)", ((await page.locator("[data-channel='Shopify']").textContent()) ?? "").includes("$4.40"));
+  const csvHref = await page.getByText("CSV'sini indir").getAttribute("href");
+  const csvRes = await page.request.get(`${BASE}${csvHref}`);
+  const csvText = await csvRes.text();
+  check("Shopify CSV'si: 4 varyasyon, taslak, kanal fiyatı", csvRes.status() === 200 && csvText.includes("Option1 name") && (csvText.match(/moon-phase-lamp-md-\d{4}/g) ?? []).length === 4 && csvText.includes("draft") && csvText.includes("22.00"));
+  await shot("55-general-channels");
+  const etsyForm = page.locator("[data-channel='Etsy']");
+  await etsyForm.locator("select[name=state]").selectOption("LIVE");
+  await etsyForm.getByRole("button", { name: "Durumu kaydet" }).click();
+  await okText("bağlantısını girin");
+  check("Bağlantı girilmeden 'Yayında' kaydedilmez", true);
+  await etsyForm.locator("select[name=state]").selectOption("LIVE");
+  await etsyForm.locator("input[name=externalUrl]").fill("https://www.etsy.com/listing/1234567890/moon-phase-lamp");
+  await etsyForm.getByRole("button", { name: "Durumu kaydet" }).click();
+  await etsyForm.getByText("Yayında (teyitli)").first().waitFor({ timeout: 15_000 });
+  await page.goto(`${BASE}/channels`);
+  check("Kanal tablosu ürünün nerede yayında olduğunu gösterir", ((await page.getByTestId("channel-matrix").locator("tr", { hasText: "Moon Lamp" }).textContent()) ?? "").includes("Yayında"));
+  await page.goto(lampUrl);
+  await page.selectOption("#status", "READY_TO_PUBLISH");
+  await submit("Durumu güncelle");
+  await okText("Durum güncellendi.");
+  check("Serbest ürün kendi koşullarıyla READY_TO_PUBLISH geçer", true);
 
   // ───────────── 3D boy listesi, boy maliyeti, müşteri siparişleri ─────────────
   await page.goto(`${BASE}/sizes`);

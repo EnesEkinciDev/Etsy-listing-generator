@@ -7,7 +7,7 @@ import { Badge, Card, CardHeader, EmptyState, Field, Input, Notice, PageHeader, 
 import { getRepository } from "@/lib/data";
 import { getActiveShop } from "@/lib/data/shops";
 import { PIN_CONTENT_TYPE_LABELS, PIN_STATUSES, PIN_STATUS_LABELS, SCHEDULE_TZ, localParts, summarizePinMetrics } from "@/lib/domain/pinterest";
-import { isFigureType } from "@/lib/domain/shops";
+import { isWallpaperType } from "@/lib/domain/shops";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
 
 export const metadata = { title: "Pinterest" };
@@ -23,7 +23,7 @@ export default async function PinterestPage() {
     repo.list("mockupAssets", { limit: 5000 }),
   ]);
   const figureShop = shop.businessType === "FIGURE_3D";
-  const wallpaper = products.filter((p) => p.status !== "ARCHIVED" && !isFigureType(p.productType));
+  const wallpaper = products.filter((p) => p.status !== "ARCHIVED" && isWallpaperType(p.productType));
   const byStatus = Object.fromEntries(PIN_STATUSES.map((s) => [s, pins.filter((p) => p.status === s).length])) as Record<(typeof PIN_STATUSES)[number], number>;
   const now = new Date().getTime();
   const upcoming = pins

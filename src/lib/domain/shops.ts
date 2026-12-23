@@ -43,6 +43,11 @@ export function productTypesFor(t: BusinessType): ProductType[] {
 }
 
 export const isFigureType = (t: ProductType) => FIGURE_PRODUCT_TYPES.includes(t);
+/** Desen, oda mockup'ı ve duvar kâğıdı ilan motorunu kullanan ürünler. */
+export const isWallpaperType = (t: ProductType) => WALLPAPER_PRODUCT_TYPES.includes(t);
+
+/** Mağazada açılabilen ürün tipleri: iş modelinin kendi tipleri + serbest çeşitler (tişört, kupa, lamba…). */
+export const sellableTypesFor = (t: BusinessType): ProductType[] => [...productTypesFor(t), "GENERAL"];
 
 /** Bir mağazada görünmeyen (iş modeline uymayan) panel modülleri. */
 export function hiddenNavFor(t: BusinessType): string[] {

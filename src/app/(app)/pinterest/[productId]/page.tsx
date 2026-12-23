@@ -31,7 +31,7 @@ import {
   suggestScheduleSlots,
   summarizePinMetrics,
 } from "@/lib/domain/pinterest";
-import { isFigureType } from "@/lib/domain/shops";
+import { isWallpaperType } from "@/lib/domain/shops";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
 import { requireIntegration } from "@/lib/integrations";
 import { loadPinterestContext } from "@/lib/services/pinterest-context";
@@ -43,7 +43,7 @@ export default async function PinterestProductPage({ params }: PageProps<"/pinte
   const repo = await getRepository();
   const product = await repo.getProduct(productId);
   if (!product) notFound();
-  const figure = isFigureType(product.productType);
+  const figure = !isWallpaperType(product.productType);
   const pc = await loadPinterestContext(repo, product);
   const [metrics, make] = await Promise.all([repo.list("pinMetrics", { limit: 20000 }), requireIntegration("make")]);
   const pins = pc.productPins.filter((p) => p.status !== "ARCHIVED");
@@ -77,7 +77,7 @@ export default async function PinterestProductPage({ params }: PageProps<"/pinte
       />
 
       {figure ? (
-        <Notice tone="amber" title="Figür ürünü">
+        <Notice tone="amber" title="Bu ürün için Pinterest paketi yok">
           Pinterest içerik paketi şimdilik duvar kâğıdı ürünleri içindir (pin görseli onaylı oda mockup&apos;ından gelir).
         </Notice>
       ) : (

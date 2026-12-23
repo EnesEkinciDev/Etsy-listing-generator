@@ -778,4 +778,60 @@ describe("Supabase migration'ları", () => {
     expect(tenantInsert).toBe("denied");
     expect(anonReads).toBe(0);
   });
+
+  it("Satış kanalları: her mağaza Etsy kanalıyla başlar; tek Shopify, teyitsiz yayın ve başka mağaza kaydı reddedilir", async () => {
+    const own = await db.query<{ kind: string }>(`select kind from sales_channels where workspace_id = $1`, [WS]);
+    expect(own.rows.map((r) => r.kind)).toEqual(["ETSY"]);
+    const ch = async (ws: string, kind: string, name: string) =>
+      (await db.query<{ id: string }>(`insert into sales_channels (workspace_id, kind, name) values ($1,$2,$3) returning id`, [ws, kind, name])).rows[0].id;
+    const shopify = await ch(WS, "SHOPIFY", "Shopify");
+    await expect(ch(WS, "SHOPIFY", "İkinci Shopify")).rejects.toThrow();
+    await ch(WS, "OTHER", "eBay");
+    await ch(WS, "OTHER", "Amazon");
+
+    const pid = await product();
+    const link = (state: string, extra: Record<string, string | null> = {}, channel = shopify) =>
+      db.query(`insert into channel_listings (workspace_id, product_id, channel_id, state, external_id, external_url, confirmed_by) values ($1,$2,$3,$4,$5,$6,$7)`, [
+        WS, pid, channel, state, extra.id ?? null, extra.url ?? null, extra.by ?? null,
+      ]);
+    await expect(link("LIVE", { url: "https://x.example/p" })).rejects.toThrow(/channel_listing_live_confirmed/);
+    await expect(link("SENT_DRAFT")).rejects.toThrow(/channel_listing_sent_has_id/);
+    await link("LIVE", { url: "https://x.example/p", by: "Enes" });
+    await expect(link("PREPARING")).rejects.toThrow();
+
+    const OTHER_WS = "c4c4c4c4-c4c4-c4c4-c4c4-c4c4c4c4c4c4";
+    await db.query(`insert into workspaces (id, name) values ($1, 'Diğer mağaza')`, [OTHER_WS]);
+    const foreign = await ch(OTHER_WS, "SHOPIFY", "Shopify");
+    await expect(link("PREPARING", {}, foreign)).rejects.toThrow();
+  });
+
+  it("Serbest ürün: GENERAL tipi, en fazla 3 seçenek, aynı birleşim bir kez, mağaza dışı erişim yok", async () => {
+    await expect(db.query(`insert into product_categories (workspace_id, name, name_en, option_names) values ($1,'Dört','Four','{a,b,c,d}')`, [WS])).rejects.toThrow();
+    const cat = (await db.query<{ id: string }>(`insert into product_categories (workspace_id, name, name_en, option_names) values ($1,'Kupa','Mug','{Size}') returning id`, [WS])).rows[0].id;
+    const pid = await product("GENERAL", null);
+    await db.query(`insert into general_specs (workspace_id, product_id, category_id) values ($1,$2,$3)`, [WS, pid, cat]);
+    const variant = () => db.query(`insert into general_variants (workspace_id, product_id, option1) values ($1,$2,'11 oz')`, [WS, pid]);
+    await variant();
+    await expect(variant()).rejects.toThrow();
+    expect((await db.query<{ unit_cost: string | null }>(`select unit_cost from general_variants where product_id = $1`, [pid])).rows[0].unit_cost).toBeNull();
+    await expect(db.query(`delete from product_categories where id = $1`, [cat])).rejects.toThrow();
+
+    await db.exec(`create role ch_probe; grant usage on schema public to ch_probe; grant select, insert, update, delete on all tables in schema public to ch_probe;`);
+    const counts = async (uid: string) => {
+      await db.exec(`set role ch_probe`);
+      await db.query(`select set_config('test.uid', $1, false)`, [uid]);
+      const out: number[] = [];
+      for (const t of ["product_categories", "general_specs", "general_variants", "sales_channels", "channel_listings"])
+        out.push((await db.query<{ n: number }>(`select count(*)::int n from ${t} where workspace_id = '${WS}'`)).rows[0].n);
+      const write = await db.query(`insert into product_categories (workspace_id, name, name_en) values ('${WS}','Sızma','Leak')`).then(() => "ok", () => "denied");
+      await db.exec(`reset role`);
+      return { out, write };
+    };
+    const stranger = await counts("99999999-9999-9999-9999-999999999999");
+    expect(stranger.out).toEqual([0, 0, 0, 0, 0]);
+    expect(stranger.write).toBe("denied");
+    const owner = await counts(USER);
+    expect(owner.out.every((n) => n > 0)).toBe(true);
+    expect(owner.write).toBe("ok");
+  });
 });

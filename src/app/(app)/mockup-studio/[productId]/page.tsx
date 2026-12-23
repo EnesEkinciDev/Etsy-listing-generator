@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { archiveMockupAction, renderMockupAction, reviewMockupAction } from "@/app/actions/mockups";
 import { StatusBadge } from "@/components/badges";
 import { ComposeEditor } from "@/components/mockup/compose-editor";
@@ -80,6 +80,7 @@ export default async function MockupProductPage({ params }: PageProps<"/mockup-s
   const repo = await getRepository();
   const product = await repo.getProduct(productId);
   if (!product) notFound();
+  if (product.productType === "GENERAL") redirect(`/products/${productId}`);
   const [templates, artwork, sizes, brand, mockups] = await Promise.all([
     repo.list("mockupTemplates", { limit: 500 }),
     repo.listArtwork(productId),

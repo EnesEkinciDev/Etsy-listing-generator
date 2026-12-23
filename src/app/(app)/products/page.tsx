@@ -3,7 +3,7 @@ import { OriginBadge, QcBadge, StatusBadge, STATUS_LABELS } from "@/components/b
 import { Button, Card, EmptyState, Input, LinkButton, PageHeader, Select } from "@/components/ui";
 import { getRepository } from "@/lib/data";
 import { getActiveShop } from "@/lib/data/shops";
-import { productTypesFor } from "@/lib/domain/shops";
+import { sellableTypesFor } from "@/lib/domain/shops";
 import { LIFECYCLE_STATUSES, PRODUCT_TYPE_LABELS, PRODUCT_TYPES, type LifecycleStatus, type ProductType } from "@/lib/domain/types";
 
 export const metadata = { title: "Ürünler" };
@@ -15,7 +15,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
   const productType = PRODUCT_TYPES.includes(str("type") as ProductType) ? (str("type") as ProductType) : undefined;
   const sort = (["updated", "name", "score", "sku"] as const).find((s) => s === str("sort")) ?? "updated";
   const repo = await getRepository();
-  const shopTypes = productTypesFor((await getActiveShop()).businessType);
+  const shopTypes = sellableTypesFor((await getActiveShop()).businessType);
   const [products, collections] = await Promise.all([
     repo.listProducts({ search: str("q"), status, productType, collectionId: str("collection"), sort, includeDemo: str("demo") === "1" }),
     repo.listCollections(),

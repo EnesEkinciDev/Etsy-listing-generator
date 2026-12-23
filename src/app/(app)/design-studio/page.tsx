@@ -4,6 +4,7 @@ import { IntegrationStatus } from "@/components/research/shared";
 import { Badge, Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
 import { getRepository } from "@/lib/data";
 import { DESIGN_STATUS_LABELS, type DesignVersion } from "@/lib/domain/research";
+import { isWallpaperType } from "@/lib/domain/shops";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
 
 export const metadata = { title: "Tasarım stüdyosu" };
@@ -13,7 +14,7 @@ export default async function DesignStudioPage() {
   const [products, versions] = await Promise.all([repo.listProducts({}), repo.list("designVersions", { limit: 5000 })]);
   const current = new Map<string, DesignVersion>();
   for (const v of versions) current.set(`${v.productId}:${v.version}`, v);
-  const active = products.filter((p) => p.status !== "ARCHIVED");
+  const active = products.filter((p) => p.status !== "ARCHIVED" && isWallpaperType(p.productType));
 
   return (
     <div className="max-w-7xl">

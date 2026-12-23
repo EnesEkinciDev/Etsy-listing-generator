@@ -4,7 +4,7 @@ import { IntegrationStatus } from "@/components/research/shared";
 import { Badge, Card, EmptyState, LinkButton, PageHeader } from "@/components/ui";
 import { getRepository } from "@/lib/data";
 import { LISTING_VERSION_STATUS_LABELS, type ListingVersion } from "@/lib/domain/listing-records";
-import { isFigureType } from "@/lib/domain/shops";
+import { isFigureType, isWallpaperType } from "@/lib/domain/shops";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
 
 export const metadata = { title: "Etsy ilanları" };
@@ -14,7 +14,8 @@ export default async function ListingsPage() {
   const [products, listings, versions] = await Promise.all([repo.listProducts({}), repo.list("etsyListings", { limit: 2000 }), repo.list("listingVersions", { limit: 5000 })]);
   // 3D figürlerin ilan taslağı ürün sayfasındaki İlan sekmesindedir (duvar kâğıdı motoru figür metni üretmez)
   const figures = products.filter((p) => p.status !== "ARCHIVED" && isFigureType(p.productType));
-  const active = products.filter((p) => p.status !== "ARCHIVED" && !isFigureType(p.productType));
+  const active = products.filter((p) => p.status !== "ARCHIVED" && isWallpaperType(p.productType));
+  const general = products.filter((p) => p.status !== "ARCHIVED" && p.productType === "GENERAL");
   const latest = new Map<string, ListingVersion>();
   for (const v of versions) if (!latest.has(v.listingId) || latest.get(v.listingId)!.version < v.version) latest.set(v.listingId, v);
 
@@ -33,6 +34,11 @@ export default async function ListingsPage() {
       {figures.length > 0 && (
         <p className="mb-4 text-sm text-muted">
           Bu mağazadaki {figures.length} figür ürününün ilan taslağı ürün sayfasındaki <span className="font-medium">İlan</span> sekmesindedir.
+        </p>
+      )}
+      {general.length > 0 && (
+        <p className="mb-4 text-sm text-muted">
+          Diğer çeşitlerdeki {general.length} ürünün başlık, açıklama ve etiketleri ürün sayfasındaki <span className="font-medium">Ürün bilgisi</span> sekmesindedir.
         </p>
       )}
       <p className="mb-4 text-sm text-muted">

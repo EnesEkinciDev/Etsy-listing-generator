@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   approveForPrintAction,
   generatePromptAction,
@@ -70,6 +70,7 @@ export default async function DesignProductPage({ params }: PageProps<"/design-s
   const repo = await getRepository();
   const product = await repo.getProduct(productId);
   if (!product) notFound();
+  if (product.productType === "GENERAL") redirect(`/products/${productId}`);
   const [versions, artwork, competitors] = await Promise.all([
     repo.list("designVersions", { where: { productId } }),
     repo.listArtwork(productId),

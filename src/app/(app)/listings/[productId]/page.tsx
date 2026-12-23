@@ -9,7 +9,7 @@ import { getTextProviderStatuses } from "@/lib/ai/text";
 import { getRepository } from "@/lib/data";
 import { GALLERY_SLOT_INFO, galleryReadyCount } from "@/lib/domain/gallery";
 import { LISTING_VERSION_STATUS_LABELS } from "@/lib/domain/listing-records";
-import { isFigureType } from "@/lib/domain/shops";
+import { isFigureType, isWallpaperType } from "@/lib/domain/shops";
 import { PRODUCT_TYPE_LABELS } from "@/lib/domain/types";
 import { loadListingContext, pickSourceArtwork } from "@/lib/services/listing-context";
 import { WallpaperCommandPanel } from "@/components/listings/wallpaper-commands";
@@ -28,6 +28,7 @@ export default async function ListingProductPage({ params, searchParams }: PageP
   if (!product) notFound();
   // Figür ilanları ürün sayfasındaki figür ilan sekmesinde üretilir
   if (isFigureType(product.productType)) redirect(`/products/${productId}?tab=listing`);
+  if (!isWallpaperType(product.productType)) redirect(`/products/${productId}?tab=details`);
   const [listing] = await repo.list("etsyListings", { where: { productId }, limit: 1 });
   const versions = listing ? await repo.list("listingVersions", { where: { listingId: listing.id }, limit: 100 }) : [];
   const v = versions.find((x) => String(x.version) === sp.v) ?? versions[0] ?? null;
