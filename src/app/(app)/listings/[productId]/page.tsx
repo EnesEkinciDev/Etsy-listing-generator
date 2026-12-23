@@ -178,13 +178,13 @@ export default async function ListingProductPage({ params, searchParams }: PageP
 
             <div className="space-y-5 xl:col-span-2">
               <div className="rounded-md border border-line p-4" data-testid="validation-report">
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+                <p className="mb-2 text-[13px] font-medium text-charcoal">
                   Doğrulama raporu {report && (report.valid ? <Badge tone="green">Geçti</Badge> : <Badge tone="burgundy">Hata var</Badge>)}
                 </p>
                 {report && report.issues.length === 0 && <p className="text-sm">Sorun bulunmadı.</p>}
                 <ul className="space-y-1 text-xs">
                   {report?.issues.map((i, k) => (
-                    <li key={k} className={i.level === "error" ? "text-burgundy" : i.level === "warn" ? "text-[#7a5300]" : "text-muted"}>
+                    <li key={k} className={i.level === "error" ? "text-burgundy" : i.level === "warn" ? "text-warn" : "text-muted"}>
                       {i.level === "error" ? "✕" : "!"} <span className="font-medium">{i.field}</span>: {i.message}
                     </li>
                   ))}

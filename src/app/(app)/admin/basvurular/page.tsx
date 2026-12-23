@@ -116,7 +116,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
                   )}
                   {owner && (
                     <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-                      <div className="rounded-md border border-[#c9dfc6] bg-[#f5faf4] p-4">
+                      <div className="rounded-md border border-ok-line bg-ok-bg p-4">
                         <p className="mb-3 text-sm font-semibold">Onayla</p>
                         {studio ? (
                           <ActionForm action={approveApplicationAction.bind(null, a.id)} submitLabel="Onayla ve davet gönder" className="grid gap-3">
@@ -147,7 +147,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
                           </ActionForm>
                         )}
                       </div>
-                      <div className="rounded-md border border-[#e6c7cc] bg-[#fbf4f5] p-4">
+                      <div className="rounded-md border border-burgundy/25 bg-burgundy/5 p-4">
                         <p className="mb-3 text-sm font-semibold">Reddet</p>
                         <ActionForm action={rejectApplicationAction.bind(null, a.id)} submitLabel="Reddet" variant="secondary" className="grid gap-3">
                           <Field label="Neden (yalnızca ekip görür)" htmlFor={`rn-${a.id}`}>
@@ -171,7 +171,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
           <EmptyState title="Henüz karar verilmiş başvuru yok" />
         ) : (
           <table className="w-full text-sm" data-testid="decided-applications">
-            <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+            <thead className="bg-ivory-2 text-left text-[13px] text-muted">
               <tr>
                 <th className="px-4 py-2">Başvuran</th>
                 <th className="px-4 py-2">Tür</th>

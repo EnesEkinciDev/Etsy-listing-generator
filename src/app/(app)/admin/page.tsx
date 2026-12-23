@@ -159,7 +159,7 @@ export default async function AdminPage() {
                 </Select>
               </Field>
               <fieldset className="md:col-span-full">
-                <legend className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">Mağazalar</legend>
+                <legend className="mb-1 block text-[13px] font-medium text-charcoal">Mağazalar</legend>
                 <div className="flex flex-wrap gap-4">
                   {shops.map((s) => (
                     <label key={s.id} className="flex items-center gap-2 text-sm">

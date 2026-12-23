@@ -23,7 +23,7 @@ export function PortalNav() {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={cn("rounded-md px-3 py-1.5 text-sm", active ? "bg-charcoal-2 text-ivory" : "text-[#cfc8ba] hover:bg-charcoal-2 hover:text-ivory")}
+            className={cn("rounded-md px-3 py-1.5 text-sm", active ? "bg-charcoal-2 text-ivory" : "text-mist hover:bg-charcoal-2 hover:text-ivory")}
           >
             {label}
           </Link>

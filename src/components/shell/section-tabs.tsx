@@ -26,7 +26,7 @@ export function SectionTabs({ businessType, hidden, badges = {}, agency = false 
               aria-selected={current}
               className={cn(
                 "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition",
-                current ? "border-gold font-medium text-charcoal" : "border-transparent text-muted hover:text-charcoal",
+                current ? "border-charcoal font-medium text-charcoal" : "border-transparent text-muted hover:text-charcoal",
               )}
             >
               {item.tab ?? item.label}

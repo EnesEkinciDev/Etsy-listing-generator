@@ -7,7 +7,7 @@ import { agencyHref } from "./nav";
 export function SupportBanner({ shopName }: { shopName: string }) {
   if (agencyHref(usePathname())) return null;
   return (
-    <div data-testid="support-banner" className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#efd9a7] bg-[#fbf0d9] px-4 py-2 text-sm text-[#7a5300]">
+    <div data-testid="support-banner" className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-warn-line bg-warn-bg px-4 py-2 text-sm text-warn">
       <span>
         <b>Müşteri mağazası: {shopName}</b> · Ana panel yetkisiyle, mağaza sahibi gibi çalışıyorsunuz. Yaptığınız her işlem kayda geçer.
       </span>

@@ -26,7 +26,7 @@ export function OptionChecklist({
     <fieldset className="space-y-2" data-testid={testId}>
       <legend className="sr-only">{title}</legend>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">
+        <p className="text-[13px] font-medium text-charcoal">
           {title} ({selected.length}/{options.length} seçili)
         </p>
         <div className="flex gap-3 text-xs">

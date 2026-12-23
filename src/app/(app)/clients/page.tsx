@@ -57,7 +57,7 @@ export default async function ClientsPage() {
           <EmptyState title="Henüz müşteri yok">Aşağıdan ilk müşteriyi ekleyin, ardından müşteri sayfasından portal girişi verin.</EmptyState>
         ) : (
           <table className="w-full text-sm" data-testid="clients">
-            <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+            <thead className="bg-ivory-2 text-left text-[13px] text-muted">
               <tr>
                 <th className="px-4 py-2">Müşteri</th>
                 <th className="px-4 py-2">Etsy mağazası</th>
@@ -87,7 +87,7 @@ export default async function ClientsPage() {
                     <td className="px-4 py-2 text-right">{s.SHIPPED}</td>
                     <td className="px-4 py-2 text-right">
                       {formatMoney(due.total)}
-                      {due.unpricedLines > 0 && <p className="text-[11px] text-[#7a5300]">{due.unpricedLines} satır fiyatsız</p>}
+                      {due.unpricedLines > 0 && <p className="text-[11px] text-warn">{due.unpricedLines} satır fiyatsız</p>}
                     </td>
                     <td className="px-4 py-2 text-right">
                       <LinkButton href={`/clients/${c.id}`} variant="secondary" className="text-xs">

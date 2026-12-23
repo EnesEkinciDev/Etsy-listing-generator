@@ -17,7 +17,7 @@ export function IntelligenceNav({ active }: { active: string }) {
           key={href}
           href={href}
           aria-current={active === href ? "page" : undefined}
-          className={cn("-mb-px border-b-2 px-3 py-2 text-sm", active === href ? "border-gold font-medium" : "border-transparent text-muted hover:text-charcoal")}
+          className={cn("-mb-px border-b-2 px-3 py-2 text-sm", active === href ? "border-charcoal font-medium" : "border-transparent text-muted hover:text-charcoal")}
         >
           {label}
         </Link>

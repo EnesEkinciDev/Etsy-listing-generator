@@ -13,30 +13,34 @@ export default async function ApplyPage({ searchParams }: PageProps<"/basvuru">)
   return (
     <div className="flex min-h-screen flex-col">
       <PublicHeader />
-      <main className="flex-1 px-5 py-12">
-        <div className="mx-auto w-full max-w-2xl">
-          <h1 className="text-4xl font-medium">Hesap başvurusu</h1>
-          <p className="mt-2 text-sm text-muted">
-            Etsy&apos;de sattığınız 3D figürleri bize ürettirebilir ya da kendi mağazanızı Craftspire ile yönetebilirsiniz. Formu doldurun; başvurunuzu inceleyip
-            onaylarsak e-postanıza davet gelir.
-          </p>
-          <ol className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
-            {["Formu gönderin", "Başvurunuzu inceleyelim", "Onayda davet e-postanıza gelsin"].map((t, i) => (
-              <li key={t} className="rounded-md border border-line bg-white px-3 py-2">
-                <span className="mr-1 font-semibold text-teal">{i + 1}.</span>
-                {t}
-              </li>
-            ))}
-          </ol>
-          <div className="mt-6">
-            <ApplicationForm initialKind={tur === "magaza" ? "STUDIO_USER" : "PRODUCTION_CLIENT"} />
+      <main className="flex-1 py-14 lg:py-24">
+        <div className="mx-auto grid w-full max-w-[84rem] gap-12 px-5 sm:px-10 lg:grid-cols-[1fr_1.35fr] lg:gap-20">
+          <div>
+            <h1 className="text-balance text-5xl leading-[1.08] sm:text-6xl">Hesap başvurusu</h1>
+            <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">
+              Etsy&apos;de sattığınız 3D figürleri bize ürettirebilir ya da kendi mağazanızı Craftspire ile yönetebilirsiniz. Formu doldurun;
+              başvurunuzu inceleyip onaylarsak e-postanıza davet gelir.
+            </p>
+            <ol className="mt-10 max-w-md">
+              {["Formu gönderin", "Başvurunuzu inceleyelim", "Onayda davet e-postanıza gelsin"].map((t, i) => (
+                <li key={t} className="flex items-baseline gap-5 border-t border-line py-4 last:border-b">
+                  <span className="font-serif text-2xl">{i + 1}</span>
+                  {t}
+                </li>
+              ))}
+            </ol>
           </div>
-          <p className="mt-6 border-t border-line pt-4 text-sm">
-            Zaten hesabınız var mı?{" "}
-            <Link className="text-teal underline" href="/login">
-              Giriş yapın
-            </Link>
-          </p>
+          <div>
+            <div className="border border-line bg-white p-6 sm:p-10">
+              <ApplicationForm initialKind={tur === "magaza" ? "STUDIO_USER" : "PRODUCTION_CLIENT"} />
+            </div>
+            <p className="mt-6 text-sm">
+              Zaten hesabınız var mı?{" "}
+              <Link className="text-teal underline" href="/login">
+                Giriş yapın
+              </Link>
+            </p>
+          </div>
         </div>
       </main>
       <PublicFooter />

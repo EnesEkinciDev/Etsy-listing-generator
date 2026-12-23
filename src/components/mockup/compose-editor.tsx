@@ -288,7 +288,7 @@ export function ComposeEditor({ mural, repeat, panelWidthIn, templates, assets, 
         ) : (
           <p className="rounded-md border border-line bg-ivory p-2 text-xs">
             Tekrar: {repeat.widthIn} × {repeat.heightIn} in · {repeat.type ?? "STRAIGHT"}
-            {!repeat.productSpecific && <span className="block text-[#7a5300]">Ürüne özel tekrar ölçüsü yok — doğrulanmamış çalışma hedefi kullanılıyor.</span>}
+            {!repeat.productSpecific && <span className="block text-warn">Ürüne özel tekrar ölçüsü yok — doğrulanmamış çalışma hedefi kullanılıyor.</span>}
             {template?.wallWidthIn && panelWidthIn ? (
               <span className="block text-muted">
                 Duvar {template.wallWidthIn} in → {panelsNeeded(template.wallWidthIn, panelWidthIn)} panel ({panelWidthIn} in çalışma genişliği)
@@ -311,7 +311,7 @@ export function ComposeEditor({ mural, repeat, panelWidthIn, templates, assets, 
           <input id="m-light" type="range" min={0} max={1} step={0.05} value={light} onChange={(e) => setLight(e.target.value)} className="w-full" />
         </Field>
         <fieldset className="grid gap-2 rounded-md border border-line p-3">
-          <legend className="px-1 text-xs font-medium uppercase tracking-wide text-muted">Kırpma ({format === "SQUARE_1_1" ? "1:1" : format === "PORTRAIT_2_3" ? "2:3" : "4:3"})</legend>
+          <legend className="px-1 text-[13px] font-medium text-charcoal">Kırpma ({format === "SQUARE_1_1" ? "1:1" : format === "PORTRAIT_2_3" ? "2:3" : "4:3"})</legend>
           <label className="flex items-center gap-2 text-xs">
             Yatay
             <input type="range" min={0} max={1} step={0.01} value={cropX ?? 0.5} onChange={(e) => setCropX(Number(e.target.value))} className="flex-1" aria-label="Kırpma yatay merkez" />

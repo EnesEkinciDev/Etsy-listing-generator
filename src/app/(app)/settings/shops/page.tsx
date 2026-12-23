@@ -22,7 +22,7 @@ export default async function ShopsPage() {
       <Card className="mt-6">
         <CardHeader title="Mağazalar" description={`${shops.length} mağaza`} />
         <table className="w-full text-sm">
-          <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+          <thead className="bg-ivory-2 text-left text-[13px] text-muted">
             <tr>
               <th className="px-4 py-2">Mağaza</th>
               <th className="px-4 py-2">İş modeli</th>

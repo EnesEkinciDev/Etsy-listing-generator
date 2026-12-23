@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Inter } from "next/font/google";
+import { Hanken_Grotesk, Marcellus } from "next/font/google";
 import "./globals.css";
 import { BRAND } from "@/lib/config/brand";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] });
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
+const body = Hanken_Grotesk({ variable: "--font-body", subsets: ["latin", "latin-ext"] });
+const display = Marcellus({
+  variable: "--font-display",
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
+  weight: "400",
 });
 
 export const metadata: Metadata = {
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="tr" className={`${inter.variable} ${cormorant.variable} h-full antialiased`}>
+    <html lang="tr" className={`${body.variable} ${display.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">{children}</body>
     </html>
   );

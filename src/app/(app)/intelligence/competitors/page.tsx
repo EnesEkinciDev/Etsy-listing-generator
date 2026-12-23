@@ -72,7 +72,7 @@ export default async function CompetitorsPage() {
           <EmptyState title="Rakip yok">Başlangıç benchmark&apos;ı RoomBloomArt eklenebilir; ancak segmentlere yayılan bir liste oluşturun.</EmptyState>
         ) : (
           <table className="w-full text-sm">
-            <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+            <thead className="bg-ivory-2 text-left text-[13px] text-muted">
               <tr>
                 <th className="px-4 py-2">Mağaza</th>
                 <th className="px-4 py-2">Segment</th>

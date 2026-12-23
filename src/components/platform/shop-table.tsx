@@ -8,7 +8,7 @@ export function ShopTable({ rows, activeId }: { rows: PlatformShop[]; activeId: 
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm" data-testid="platform-shops">
-        <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+        <thead className="bg-ivory-2 text-left text-[13px] text-muted">
           <tr>
             <th className="px-5 py-2">Mağaza</th>
             <th className="px-5 py-2">İş modeli</th>

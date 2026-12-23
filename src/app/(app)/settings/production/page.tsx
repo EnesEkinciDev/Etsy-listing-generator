@@ -154,7 +154,7 @@ export default async function ProductionSettingsPage() {
           </div>
         )}
         <table className="mt-2 w-full text-sm">
-          <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+          <thead className="bg-ivory-2 text-left text-[13px] text-muted">
             <tr>
               <th className="px-4 py-2">Tür</th>
               <th className="px-4 py-2">Etiket</th>

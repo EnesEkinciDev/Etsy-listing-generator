@@ -49,7 +49,7 @@ export default async function MockupStudioPage({ searchParams }: PageProps<"/moc
             <EmptyState title="Ürün yok" action={<LinkButton href="/products/new">Ürün oluştur</LinkButton>} />
           ) : (
             <table className="w-full text-sm">
-              <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+              <thead className="bg-ivory-2 text-left text-[13px] text-muted">
                 <tr>
                   <th className="px-4 py-2">Ürün</th>
                   <th className="px-4 py-2">Tip</th>
@@ -71,7 +71,7 @@ export default async function MockupStudioPage({ searchParams }: PageProps<"/moc
                       </td>
                       <td className="px-4 py-2 text-xs">{PRODUCT_TYPE_LABELS[p.productType]}</td>
                       <td className="px-4 py-2 text-xs">
-                        {mine.length} toplam · <span className={approved ? "text-[#2e6b3a]" : "text-muted"}>{approved} onaylı</span>
+                        {mine.length} toplam · <span className={approved ? "text-ok" : "text-muted"}>{approved} onaylı</span>
                       </td>
                       <td className="px-4 py-2">
                         <StatusBadge status={p.status} />
@@ -143,12 +143,12 @@ export default async function MockupStudioPage({ searchParams }: PageProps<"/moc
             {roomPrompt && (
               <div className="space-y-2" data-testid="room-prompt">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted">Prompt (EN)</p>
+                  <p className="text-[13px] font-medium text-charcoal">Prompt (EN)</p>
                   <CopyButton text={roomPrompt.prompt} />
                 </div>
                 <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded-md border border-line bg-ivory p-3 font-mono text-xs">{roomPrompt.prompt}</pre>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted">Negative prompt</p>
+                  <p className="text-[13px] font-medium text-charcoal">Negative prompt</p>
                   <CopyButton text={roomPrompt.negativePrompt} />
                 </div>
                 <pre className="whitespace-pre-wrap rounded-md border border-line bg-ivory p-3 font-mono text-xs">{roomPrompt.negativePrompt}</pre>
@@ -230,7 +230,7 @@ export default async function MockupStudioPage({ searchParams }: PageProps<"/moc
                       {t.roomImageIsAiGenerated && <Badge>AI oda</Badge>}
                       {t.wallDimsApproximate && <Badge tone="amber">Tahmini ölçü</Badge>}
                     </div>
-                    <p className={used >= 5 ? "text-[#7a5300]" : "text-muted"}>
+                    <p className={used >= 5 ? "text-warn" : "text-muted"}>
                       {used} üründe kullanıldı{used >= 5 ? " — farklı sahneler deneyin" : ""}
                     </p>
                   </div>

@@ -131,7 +131,7 @@ export default async function CompetitorPage({ params }: PageProps<"/intelligenc
                   </dd>
                 </dl>
                 <div className="rounded-md border border-line bg-ivory p-3">
-                  <p className="text-xs font-medium uppercase tracking-wide text-muted">Momentum (son 30 gün)</p>
+                  <p className="text-[13px] font-medium text-charcoal">Momentum (son 30 gün)</p>
                   {m.reviewsPerDay === null && m.favoritesPerDay === null ? (
                     <p className="mt-1 text-sm text-muted">Hesaplanamadı. {m.notes.join(" ")}</p>
                   ) : (
@@ -146,7 +146,7 @@ export default async function CompetitorPage({ params }: PageProps<"/intelligenc
                   {m.notes
                     .filter((n) => !n.startsWith("Momentum için"))
                     .map((n) => (
-                      <p key={n} className="text-xs text-[#7a5300]">
+                      <p key={n} className="text-xs text-warn">
                         {n}
                       </p>
                     ))}

@@ -1,16 +1,26 @@
 @import "tailwindcss";
 
-/* Vesper Fern marka token'ları — docs/BRAND_GUIDELINES.md */
+/*
+ * Craftspire arayüz token'ları — docs/UI_STYLE.md
+ * Sınıf adları (charcoal, ivory, gold…) renk değil rol adıdır; ilk paletten kalmıştır.
+ */
 :root {
-  --vf-charcoal: #2b2a28;
-  --vf-charcoal-2: #3a3835;
-  --vf-ivory: #f6f1e7;
-  --vf-ivory-2: #fbf8f2;
-  --vf-gold: #b08d57;
-  --vf-burgundy: #6e2f3a;
-  --vf-teal: #2f5d62;
-  --vf-line: #e4dccb;
-  --vf-muted: #6f6a61;
+  --vf-charcoal: #111214; /* mürekkep: koyu zemin, metin, birincil düğme */
+  --vf-charcoal-2: #212327; /* koyu zeminde yükseltilmiş yüzey */
+  --vf-ivory: #f4f4f2; /* sayfa zemini, koyu zeminde metin */
+  --vf-ivory-2: #fafaf9; /* açık yüzey, üzerine gelme */
+  --vf-gold: #c4c7cc; /* gümüş: koyu zeminde vurgu */
+  --vf-burgundy: #8f2430; /* hata, silme, demo bandı */
+  --vf-teal: #22364a; /* bağlantı, odak, seçili */
+  --vf-line: #dddedc;
+  --vf-muted: #5f6267;
+  --vf-mist: #a4a7ad; /* koyu zeminde ikincil metin */
+  --vf-ok: #1f5b3b;
+  --vf-ok-bg: #eaf2ed;
+  --vf-ok-line: #c6dacd;
+  --vf-warn: #6d4a08;
+  --vf-warn-bg: #faf4e3;
+  --vf-warn-line: #e6d8b0;
 }
 
 @theme inline {
@@ -23,8 +33,18 @@
   --color-teal: var(--vf-teal);
   --color-line: var(--vf-line);
   --color-muted: var(--vf-muted);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-cormorant), ui-serif, Georgia, serif;
+  --color-mist: var(--vf-mist);
+  --color-ok: var(--vf-ok);
+  --color-ok-bg: var(--vf-ok-bg);
+  --color-ok-line: var(--vf-ok-line);
+  --color-warn: var(--vf-warn);
+  --color-warn-bg: var(--vf-warn-bg);
+  --color-warn-line: var(--vf-warn-line);
+  --radius-sm: 1px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-display), ui-serif, Georgia, serif;
 }
 
 body {
@@ -32,12 +52,18 @@ body {
   color: var(--vf-charcoal);
 }
 
-h1, h2, h3 {
+/* Marcellus tek kalınlıktadır: tarayıcı sahte kalın üretmesin. */
+h1, h2, .font-serif {
   font-family: var(--font-serif);
-  letter-spacing: 0.01em;
+  font-synthesis-weight: none;
 }
 
 :focus-visible {
   outline: 2px solid var(--vf-teal);
   outline-offset: 2px;
+}
+
+.bg-charcoal :focus-visible,
+.bg-charcoal-2 :focus-visible {
+  outline-color: var(--vf-ivory);
 }

@@ -170,7 +170,7 @@ export function GeometryEditor({ roomUrl, roomW, roomH, initial, action }: Geome
             }}
             onPointerMove={onMove}
           >
-            {wallPolygon && <polygon points={pts(wallPolygon)} fill="rgba(47,93,98,0.18)" stroke="#2f5d62" strokeWidth={stroke} strokeDasharray={`${stroke * 4} ${stroke * 2}`} />}
+            {wallPolygon && <polygon points={pts(wallPolygon)} fill="rgba(34,54,74,0.18)" stroke="#22364a" strokeWidth={stroke} strokeDasharray={`${stroke * 4} ${stroke * 2}`} />}
             {quad.length > 1 && (
               <polyline points={pts(complete ? [...quad, quad[0]] : quad)} fill={complete ? "rgba(201,162,39,0.15)" : "none"} stroke={convex || !complete ? "#c9a227" : "#8b2e3c"} strokeWidth={stroke} />
             )}
@@ -241,7 +241,7 @@ export function GeometryEditor({ roomUrl, roomW, roomH, initial, action }: Geome
           </ul>
         )}
         {persp && (
-          <p className={`text-xs ${persp.maxVerticalTiltDeg > 6 || persp.sideRatio > 1.6 ? "text-[#7a5300]" : "text-muted"}`}>
+          <p className={`text-xs ${persp.maxVerticalTiltDeg > 6 || persp.sideRatio > 1.6 ? "text-warn" : "text-muted"}`}>
             Perspektif: dikey sapma {persp.maxVerticalTiltDeg}° · yan kenar oranı {persp.sideRatio} · üst/alt oranı {persp.topBottomRatio}
             {(persp.maxVerticalTiltDeg > 6 || persp.sideRatio > 1.6) && " — kontrollü, cepheden açı önerilir."}
           </p>

@@ -48,7 +48,7 @@ const shot = async (name) => SHOTS && page.screenshot({ path: path.join(SHOTS, `
 
 try {
   await page.goto(`${BASE}/`);
-  check("Oturumsuz ana adres ajans tanıtım sayfasını gösterir", new URL(page.url()).pathname === "/" && (await page.getByRole("heading", { level: 1 }).textContent())?.includes("Etsy figür mağazanızın"));
+  check("Oturumsuz ana adres ajans tanıtım sayfasını gösterir", new URL(page.url()).pathname === "/" && (await page.getByRole("heading", { level: 1 }).textContent())?.includes("üretim bizden"));
   await shot("54-landing");
   check("Tanıtım 3D figür odaklıdır; duvar kâğıdı anılmaz", !/duvar kâğıdı|wallpaper/i.test(await page.locator("body").innerText()));
   await page.goto(`${BASE}/basvuru?tur=magaza`);

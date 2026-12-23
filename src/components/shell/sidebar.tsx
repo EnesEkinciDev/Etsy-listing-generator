@@ -52,7 +52,7 @@ export function Sidebar({
       <div className="flex-1 overflow-y-auto pb-4">
         {agency && (
           <nav className="mb-5 space-y-0.5 px-2" aria-label="Ana panel" data-testid="agency-nav">
-            <p className="px-3 pb-1 text-xs text-[#a59f94]">Ana panel</p>
+            <p className="px-3 pb-1 text-xs text-mist">Ana panel</p>
             {AGENCY_NAV.map((i) => {
               const current = i.href === currentAgency;
               return (
@@ -62,11 +62,11 @@ export function Sidebar({
                   title={i.hint}
                   className={cn(
                     "flex items-center justify-between rounded-md px-3 py-1.5 text-sm transition",
-                    current ? "bg-charcoal-2 text-ivory" : "text-[#cfc8ba] hover:bg-charcoal-2 hover:text-ivory",
+                    current ? "bg-charcoal-2 text-ivory" : "text-mist hover:bg-charcoal-2 hover:text-ivory",
                   )}
                   aria-current={current ? "page" : undefined}
                 >
-                  <span className={cn(current && "border-l-2 border-gold pl-2")}>{i.label}</span>
+                  <span className={cn(current && "-ml-3 border-l-2 border-ivory pl-[10px]")}>{i.label}</span>
                   {!!badges[i.href] && (
                     <span className="rounded-full bg-gold px-1.5 text-[10px] font-semibold text-charcoal" aria-label={`${badges[i.href]} bekleyen`}>
                       {badges[i.href]}
@@ -77,9 +77,9 @@ export function Sidebar({
             })}
           </nav>
         )}
-        {agency && <p className="px-5 pb-1 text-xs text-[#a59f94]">Kullanıcı paneli</p>}
+        {agency && <p className="px-5 pb-1 text-xs text-mist">Kullanıcı paneli</p>}
         <form action={switchShop} className="mx-3 mb-4 rounded-md bg-charcoal-2 px-2 py-2" data-testid="shop-switcher">
-          <label htmlFor="shopId" className="block px-1 text-[10px] uppercase tracking-[0.15em] text-[#8d867a]">
+          <label htmlFor="shopId" className="block px-1 text-xs text-mist">
             Mağaza
           </label>
           <select
@@ -115,12 +115,12 @@ export function Sidebar({
               </>
             )}
           </select>
-          <p className="mt-1 px-1 text-[10px] text-gold">
+          <p className="mt-1 px-1 text-xs text-mist">
             {active?.businessType === "FIGURE_3D" ? "3D baskı figür" : "Duvar kâğıdı POD"}
             {active && !active.own && " · müşteri mağazası"}
           </p>
           <noscript>
-            <button className="mt-1 text-xs text-gold underline">Geç</button>
+            <button className="mt-1 text-xs text-ivory underline">Geç</button>
           </noscript>
         </form>
         <nav className="space-y-0.5 px-2" aria-label="Ana menü">
@@ -135,11 +135,11 @@ export function Sidebar({
                 data-nav-section={section.key}
                 className={cn(
                   "flex items-center justify-between rounded-md px-3 py-2 text-sm transition",
-                  current ? "bg-charcoal-2 text-ivory" : "text-[#cfc8ba] hover:bg-charcoal-2 hover:text-ivory",
+                  current ? "bg-charcoal-2 text-ivory" : "text-mist hover:bg-charcoal-2 hover:text-ivory",
                 )}
                 aria-current={current ? "page" : undefined}
               >
-                <span className={cn(current && "border-l-2 border-gold pl-2")}>{section.label}</span>
+                <span className={cn(current && "-ml-3 border-l-2 border-ivory pl-[10px]")}>{section.label}</span>
                 {badge > 0 && (
                   <span className="rounded-full bg-gold px-1.5 text-[10px] font-semibold text-charcoal" aria-label={`${badge} bekleyen`}>
                     {badge}
@@ -150,11 +150,11 @@ export function Sidebar({
           })}
         </nav>
       </div>
-      <div className="border-t border-charcoal-2 px-5 py-4 text-xs text-[#cfc8ba]">
+      <div className="border-t border-charcoal-2 px-5 py-4 text-xs text-mist">
         <p className="truncate">{userLabel}</p>
-        <p className="mt-0.5 text-[#8d867a]">{mode === "local" ? "Yerel mod (JSON)" : "Supabase"}</p>
+        <p className="mt-0.5 text-mist">{mode === "local" ? "Yerel mod (JSON)" : "Supabase"}</p>
         <form action={logout}>
-          <button className="mt-2 text-gold hover:underline">Çıkış yap</button>
+          <button className="mt-2 text-ivory hover:underline">Çıkış yap</button>
         </form>
       </div>
     </aside>

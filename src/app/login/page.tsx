@@ -1,8 +1,8 @@
-import { BrandMark } from "@/components/brand/brand-mark";
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Notice } from "@/components/ui";
-import { FigurePanel } from "@/components/public/figure-panel";
+import { Wordmark } from "@/components/public/public-shell";
 import { homePath } from "@/lib/auth/home";
 import { getSessionUser, localAuthConfigured } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
@@ -16,17 +16,17 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const linkError = (await searchParams).hata === "baglanti";
   const mode = backendMode();
   return (
-    <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
-      <div className="relative hidden overflow-hidden bg-[#24494d] lg:block">
-        <FigurePanel className="absolute inset-0 h-full w-full p-10" />
+    <main className="grid min-h-screen lg:grid-cols-[1.15fr_1fr]">
+      <div className="relative hidden overflow-hidden bg-charcoal lg:block">
+        <Image src="/brand/statue.webp" alt="" fill priority sizes="60vw" className="object-cover object-[78%_50%]" />
       </div>
-      <div className="flex items-center justify-center bg-ivory px-5 py-10">
+      <div className="flex items-center justify-center bg-white px-5 py-10">
         <div className="w-full max-w-sm">
-          <Link href="/" prefetch={false} className="mb-10 block w-fit">
-            <BrandMark />
+          <Link href="/" prefetch={false} className="mb-14 block w-fit">
+            <Wordmark />
           </Link>
-          <h1 className="text-3xl font-semibold">Giriş yapın</h1>
-          <p className="mb-6 mt-1 text-sm text-muted">Ekip, mağaza sahibi ve müşteri aynı yerden girer. Hesabınıza tanımlı panel açılır.</p>
+          <h1 className="text-4xl">Giriş yapın</h1>
+          <p className="mb-8 mt-3 text-[15px] leading-relaxed text-muted">Ekip, mağaza sahibi ve müşteri aynı yerden girer. Hesabınıza tanımlı panel açılır.</p>
           {mode === "supabase" && <EmailLinkHandler />}
           {linkError && (
             <div className="mb-4">

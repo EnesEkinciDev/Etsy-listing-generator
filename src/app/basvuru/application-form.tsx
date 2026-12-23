@@ -26,8 +26,8 @@ export function ApplicationForm({ initialKind = "PRODUCTION_CLIENT" }: { initial
   };
   if (state.ok) {
     return (
-      <div className="rounded-md border border-[#c9dfc6] bg-[#e7f1e6] p-5" role="status" data-testid="application-sent">
-        <p className="font-semibold text-[#2e5b2b]">Başvurunuz alındı, teşekkürler!</p>
+      <div className="rounded-md border border-ok-line bg-ok-bg p-5" role="status" data-testid="application-sent">
+        <p className="font-medium text-ok">Başvurunuz alındı, teşekkürler!</p>
         <p className="mt-1 text-sm">
           İnceleyip en kısa sürede dönüş yapacağız. Onaylanırsa e-postanıza “şifrenizi belirleyin” bağlantısı içeren bir davet gelir.
           {kind === "STUDIO_USER"
@@ -39,9 +39,9 @@ export function ApplicationForm({ initialKind = "PRODUCTION_CLIENT" }: { initial
     );
   }
   return (
-    <form onSubmit={onSubmit} className="grid gap-4 md:grid-cols-2" noValidate>
+    <form onSubmit={onSubmit} className="grid gap-5 md:grid-cols-2" noValidate>
       <fieldset className="md:col-span-2">
-        <legend className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">Ne için başvuruyorsunuz?</legend>
+        <legend className="mb-1 block text-[13px] font-medium text-charcoal">Ne için başvuruyorsunuz?</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {APPLICATION_KIND_OPTIONS.map((o) => (
             <label key={o.value} className="flex cursor-pointer gap-2 rounded-md border border-line bg-white p-3 text-sm has-[:checked]:border-teal">
@@ -51,7 +51,7 @@ export function ApplicationForm({ initialKind = "PRODUCTION_CLIENT" }: { initial
                 value={o.value}
                 checked={kind === o.value}
                 onChange={() => setKind(o.value)}
-                className="mt-1 accent-teal"
+                className="mt-1 shrink-0 self-start accent-teal"
               />
               <span>
                 <span className="font-medium">{o.label}</span>
@@ -73,7 +73,7 @@ export function ApplicationForm({ initialKind = "PRODUCTION_CLIENT" }: { initial
         <Err state={state} name="email" />
       </Field>
       <Field label="Etsy mağaza adı" htmlFor="a-shop">
-        <Input id="a-shop" name="etsyShopName" required maxLength={120} placeholder="ör. MinorDeitiesUS" />
+        <Input id="a-shop" name="etsyShopName" required maxLength={120} placeholder="ör. MagazaAdi" />
         <Err state={state} name="etsyShopName" />
       </Field>
       <Field label="Etsy mağaza linki (isteğe bağlı)" htmlFor="a-url">
@@ -114,13 +114,13 @@ export function ApplicationForm({ initialKind = "PRODUCTION_CLIENT" }: { initial
       </div>
       <div className="md:col-span-2">
         <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" name="consent" className="mt-1 accent-teal" />
+          <input type="checkbox" name="consent" className="mt-1 shrink-0 self-start accent-teal" />
           <span>Başvurumu değerlendirmek için bu bilgilerin saklanmasını ve benimle e-posta/telefonla iletişime geçilmesini kabul ediyorum.</span>
         </label>
         <Err state={state} name="consent" />
       </div>
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} className="px-7 py-3">
           {pending ? "Gönderiliyor…" : "Başvuruyu gönder"}
         </Button>
         {state.error && (
