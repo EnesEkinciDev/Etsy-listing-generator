@@ -90,8 +90,8 @@ export const PORTAL_PREFIX = "/portal";
 const PERMISSION_PATHS: [string, PermissionKey][] = [["/prompts", "prompt-management"]];
 
 /** Modüle bağlı olmayan, oturumlu her ekip üyesinin açabileceği yollar. */
-// /platform sayfası platform yöneticisi kontrolünü kendisi yapar (mağaza üyeliğinden bağımsız).
-const OPEN_PATHS = ["/erisim-yok", "/sifre-belirle", "/api/csv-templates", "/kurulum", "/platform"];
+// /ana-panel sayfaları ana panel yetkisi kontrolünü kendileri yapar (mağaza üyeliğinden bağımsız).
+const OPEN_PATHS = ["/erisim-yok", "/sifre-belirle", "/api/csv-templates", "/kurulum", "/ana-panel", "/platform"];
 
 /** API rotaları → modül. Listede olmayan API rotaları herkese açık değildir: en yakın modül seçilir. */
 const API_MODULES: [string, ModuleKey][] = [

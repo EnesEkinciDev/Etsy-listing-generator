@@ -25,9 +25,10 @@ export async function grantStudioAccess(email: string, opts: { isAdmin?: boolean
   const user = await inviteOrFindUser(email);
   if (user.userId === opts.invitedBy) throw new Error("Kendinizi davet edemezsiniz.");
   const sb = await createSupabaseServerClient();
+  // is_admin yalnızca verilirken yazılır: yeniden davet, var olan ana panel yetkisini sessizce kaldırmaz.
   const { error } = await sb
     .from("platform_accounts")
-    .upsert({ user_id: user.userId, email, is_admin: Boolean(opts.isAdmin), invited_by: opts.invitedBy }, { onConflict: "user_id" });
+    .upsert({ user_id: user.userId, email, ...(opts.isAdmin ? { is_admin: true } : {}), invited_by: opts.invitedBy }, { onConflict: "user_id" });
   if (error) throw new Error(`Hesap izni kaydedilemedi (yalnızca platform yöneticisi davet edebilir): ${error.message}`);
   return user;
 }

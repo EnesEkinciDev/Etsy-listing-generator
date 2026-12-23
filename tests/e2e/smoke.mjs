@@ -47,6 +47,13 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 const shot = async (name) => SHOTS && page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true });
 
 try {
+  await page.goto(`${BASE}/`);
+  check("Oturumsuz ana adres ajans tanıtım sayfasını gösterir", new URL(page.url()).pathname === "/" && (await page.getByRole("heading", { level: 1 }).textContent())?.includes("Etsy mağazanızın"));
+  await shot("54-landing");
+  await page.goto(`${BASE}/basvuru?tur=uretim`);
+  check("Tanıtımdaki seçim başvuru türünü doldurur", await page.locator("input[name=kind][value=PRODUCTION_CLIENT]").isChecked());
+  await page.goto(`${BASE}/ana-panel`);
+  check("Oturumsuz ana panel /login'e yönlenir", page.url().endsWith("/login"));
   await page.goto(`${BASE}/products`);
   check("Oturumsuz erişim /login'e yönlenir", page.url().endsWith("/login"));
   await shot("01-login");
@@ -58,8 +65,17 @@ try {
 
   await page.fill("#password", PASSWORD);
   await page.click("button[type=submit]");
+  await page.waitForURL(`${BASE}/ana-panel`);
+  check("Giriş başarılı; ana panel yetkisi ana paneli açar", (await page.getByTestId("agency-nav").count()) === 1 && (await page.getByTestId("agency-stats").count()) === 1);
+  await shot("55-ana-panel");
+  for (const [path, title] of [["magazalar", "Tüm mağazalar"], ["kullanicilar", "Kullanıcılar & yetkiler"], ["ayarlar", "Ana ayarlar"]]) {
+    await page.goto(`${BASE}/ana-panel/${path}`);
+    check(`Ana panel → ${title} açılır`, (await page.getByRole("heading", { level: 1, name: title }).count()) === 1);
+  }
+  await page.goto(`${BASE}/platform`);
+  check("Eski /platform adresi ana panele yönlenir", page.url().endsWith("/ana-panel/magazalar"));
+  await page.getByRole("button", { name: "Paneli aç" }).first().click();
   await page.waitForURL(`${BASE}/`);
-  check("Giriş başarılı", true);
   await page.getByText("Henüz gerçek sipariş verisi yok").waitFor();
   check("Boş dashboard sıfır uydurmaz (boş durum gösterilir, sayı kartı yok)", (await page.getByText("Bugün (tam boy)", { exact: true }).count()) === 0);
   await shot("02-dashboard-empty");
@@ -877,8 +893,9 @@ try {
   await shot("22-pinterest");
 
   // ───────────── Platform: tüm mağazalar + ana ayarlar ─────────────
-  await page.goto(`${BASE}/platform`);
+  await page.goto(`${BASE}/ana-panel/magazalar`);
   check("Tüm mağazalar ekranı mağazaları listeler", ((await page.getByTestId("platform-shops").last().textContent()) ?? "").includes("MinorDeitiesUS"));
+  await page.goto(`${BASE}/ana-panel/ayarlar`);
   check("Ana ayarlar başlangıçta sistem varsayılanı", (await page.getByTestId("platform-defaults").getByText("Ayarlandı").count()) === 0);
   await page.goto(`${BASE}/settings/production`);
   await page.getByRole("button", { name: "Bu tabloyu platform varsayılanı yap", exact: true }).click();
@@ -908,7 +925,7 @@ try {
   await page.getByTestId("prompt-WALLPAPER_POD").getByRole("button", { name: /platform varsayılanı yap/ }).click();
   await page.getByTestId("prompt-WALLPAPER_POD").getByText("Platform varsayılanı", { exact: true }).waitFor({ timeout: 15_000 });
   check("Duvar kâğıdı talimatı platform varsayılanı olur", true);
-  await page.goto(`${BASE}/platform`);
+  await page.goto(`${BASE}/ana-panel/ayarlar`);
   check("Ana ayarlarda iki varsayılan ayarlı görünür", (await page.getByTestId("platform-defaults").getByText("Ayarlandı").count()) === 2);
   await shot("45-platform");
   }

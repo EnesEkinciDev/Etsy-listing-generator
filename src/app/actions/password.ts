@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { homePath } from "@/lib/auth/home";
 import { requireUser } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
 import { audit } from "@/lib/data";
@@ -29,7 +30,7 @@ export async function setPasswordAction(_: PasswordState, formData: FormData): P
   if (error) return { error: "Şifre kaydedilemedi. Bağlantının süresi dolmuş olabilir; yeni davet veya sıfırlama e-postası isteyin." };
 
   await audit("auth.password_set", "user", user.id);
-  redirect("/");
+  redirect(await homePath(supabase));
 }
 
 const linkSchema = z.object({ accessToken: z.string().min(20).max(4096), refreshToken: z.string().min(1).max(512) });

@@ -12,7 +12,9 @@ import { isModuleKey, isPathAllowed, isPermissionKey, landingPath, pickActiveWor
  * mağazadaki modül yetkisine bakılır; yetkisiz yollar /erisim-yok'a gider.
  * Server Action'lar ayrıca kendi içinde requireModule() ile korunur.
  */
-const PUBLIC_PATHS = ["/login", "/api/health", "/auth/confirm", "/basvuru"];
+/** Oturumsuz ziyaretçinin "/" adresinde gördüğü ajans tanıtım sayfası (adres çubuğu "/" kalır). */
+const LANDING_PATH = "/tanitim";
+const PUBLIC_PATHS = [LANDING_PATH, "/login", "/api/health", "/auth/confirm", "/basvuru"];
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -35,6 +37,7 @@ export async function proxy(request: NextRequest) {
       },
     });
     const { data } = await supabase.auth.getUser();
+    if (!data.user && pathname === "/") return NextResponse.rewrite(new URL(LANDING_PATH, request.url));
     if (!data.user) return NextResponse.redirect(new URL("/login", request.url));
 
     const req = requirementFor(pathname);
@@ -64,12 +67,14 @@ export async function proxy(request: NextRequest) {
       return response; // ilk kurulum: mağaza listShops() içinde oluşturulur
     }
     const cookieShop = request.cookies.get("vf_shop")?.value;
-    if (cookieShop && !rows.some((r) => r.workspaceId === cookieShop)) {
-      // Üyesi olmadığı mağaza seçili: platform yöneticisiyse sahip yetkisiyle her modül açıktır (RLS aynı kuralı uygular).
+    const active = pickActiveWorkspace(rows, cookieShop, process.env.SUPABASE_WORKSPACE_ID || undefined);
+    const foreignShop = Boolean(cookieShop && !rows.some((r) => r.workspaceId === cookieShop));
+    if (foreignShop || !isPathAllowed(active, pathname)) {
+      // Üyesi olmadığı mağaza seçili ya da üyeliği bu yolu kapsamıyor: ana panel yetkisi varsa
+      // sahip yetkisiyle her modül açıktır (RLS aynı kuralı uygular).
       const pa = await supabase.from("platform_accounts").select("is_admin").eq("user_id", data.user.id).maybeSingle();
       if (!pa.error && pa.data?.is_admin) return response;
     }
-    const active = pickActiveWorkspace(rows, cookieShop, process.env.SUPABASE_WORKSPACE_ID || undefined);
     if (isPathAllowed(active, pathname)) return response;
     if (pathname.startsWith("/api/") || request.headers.has("next-action")) {
       return withCookies(NextResponse.json({ error: "Bu modül için yetkiniz yok." }, { status: 403 }));
@@ -79,7 +84,10 @@ export async function proxy(request: NextRequest) {
   }
 
   // Yerel mod: çerez varlığı kontrolü (imza doğrulaması sunucu tarafında yapılır).
-  if (!request.cookies.get("vf_session")) return NextResponse.redirect(new URL("/login", request.url));
+  if (!request.cookies.get("vf_session")) {
+    if (pathname === "/") return NextResponse.rewrite(new URL(LANDING_PATH, request.url));
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
   return NextResponse.next();
 }
 

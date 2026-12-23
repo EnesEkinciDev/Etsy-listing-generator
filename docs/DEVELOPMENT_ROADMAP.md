@@ -245,3 +245,16 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 - Gerçek anahtarla canlı metin kalitesi henüz denenmedi.
 - Gemini ücretsiz katmanında Google girdileri ürün geliştirmede kullanabilir; bu yüzden sağlayıcılara yalnızca ürün bilgisi gönderilir.
 - Figür ilanları (MinorDeitiesUS) henüz bu katmanı kullanmıyor.
+
+
+## Ajans düzeni: tanıtım sayfası + tek girişte iki panel — 2026-12-23
+
+### Tamamlanan
+- **Tanıtım sayfası**: oturumsuz ziyaretçi `/` adresinde ajans sayfasını görür (`src/app/tanitim`, `proxy.ts` rewrite). Giriş ve başvuru sayfaları aynı görsel dile geçti. Arama motorlarına kapalı (`robots: noindex`, kök layout).
+- **Tek giriş**: girişten sonra açılan panel e-postaya tanımlı yetkiden çıkar (`src/lib/auth/home.ts`, `src/lib/domain/panels.ts`). Ana panel yetkisi (`platform_accounts.is_admin`) → `/ana-panel`; mağaza üyesi → kendi paneli; üretim müşterisi → `/portal`; mağazasız davetli → `/kurulum`.
+- **Ana panel** (`/ana-panel`): ajans özeti, tüm mağazalar, başvurular, kullanıcılar & yetkiler, ana ayarlar. Ayrı uygulama değildir: aynı menünün üstünde, yalnızca yetkili e-postaya görünür. `/platform` yeni adrese yönlenir.
+- Ana panel yetkisi, mağazadaki daha dar üyelikten önce gelir (proxy ve `getMemberAccessForShop`; RLS `is_platform_admin()` zaten böyleydi). Yalnızca üretim müşterisi olan hesaba verilemez. Migration gerekmez.
+
+### Test edilenler
+- `tests/unit/panels.test.ts`; uçtan uca testte tanıtım, giriş yönlendirmesi ve ana panel sayfaları.
+- Beş hesap türüyle giriş ve yetki ver/kaldır akışı, taklit Supabase sunucusuna karşı elle çalıştırıldı (canlı Supabase'e karşı değil).

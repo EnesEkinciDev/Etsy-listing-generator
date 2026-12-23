@@ -14,10 +14,10 @@ function Err({ state, name }: { state: ActionState; name: string }) {
   ) : null;
 }
 
-export function ApplicationForm() {
+export function ApplicationForm({ initialKind = "STUDIO_USER" }: { initialKind?: ApplicationKind }) {
   const [state, dispatch, pending] = useActionState<ActionState, FormData>(submitApplicationAction, {});
   const [, startTransition] = useTransition();
-  const [kind, setKind] = useState<ApplicationKind>("STUDIO_USER");
+  const [kind, setKind] = useState<ApplicationKind>(initialKind);
   // React'in form action'ı alanları sıfırlar; hata durumunda yazılanlar kaybolmasın diye elle gönderiyoruz.
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
