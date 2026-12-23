@@ -198,7 +198,7 @@ export default function LandingPage() {
         </section>
 
         <section className="relative overflow-hidden bg-charcoal text-ivory">
-          <Image src="/brand/statue-wing.webp" alt="" fill sizes="100vw" className="object-cover object-right opacity-40 md:opacity-100" />
+          <Image src="/brand/statue-wing.webp" alt="" fill sizes="100vw" className="object-cover object-right opacity-25 md:opacity-100" />
           <div className={`${wrap} relative py-24 lg:py-40`}>
             <h2 className={`${h2} max-w-xl`}>İlk siparişinizi birlikte çıkaralım</h2>
             <div className="mt-10 flex flex-wrap gap-3">

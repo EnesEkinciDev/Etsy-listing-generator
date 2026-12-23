@@ -51,7 +51,7 @@ export function PublicHeader({ sections = false, overlay = false }: { sections?:
 
 export function PublicFooter() {
   return (
-    <footer className="bg-charcoal text-mist">
+    <footer className="border-t border-ivory/20 bg-charcoal text-mist">
       <div className="mx-auto flex max-w-[84rem] flex-col gap-8 px-5 py-12 text-sm sm:px-10 md:flex-row md:items-end md:justify-between">
         <div>
           <Wordmark className="text-lg text-ivory" />
