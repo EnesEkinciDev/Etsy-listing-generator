@@ -22,6 +22,14 @@ export type FigureFinish = (typeof FIGURE_FINISHES)[number];
 export const FINISH_LABELS: Record<FigureFinish, string> = { UNPAINTED: "Boyasız", PAINTED: "Boyalı (el boyaması)" };
 export const FINISH_LABELS_EN: Record<FigureFinish, string> = { UNPAINTED: "Unpainted", PAINTED: "Painted" };
 
+/** Figür çeşidi: hepsi aynı boy, maliyet ve ilan akışını kullanır; ilandaki ürün adını belirler. */
+export const FIGURE_KINDS = ["FIGURE", "BUST", "DIORAMA", "MINIATURE", "CHIBI"] as const;
+export type FigureKind = (typeof FIGURE_KINDS)[number];
+export const FIGURE_KIND_LABELS: Record<FigureKind, string> = { FIGURE: "Tam figür / heykel", BUST: "Büst", DIORAMA: "Diorama (sahneli figür)", MINIATURE: "Minyatür", CHIBI: "Chibi figür" };
+/** Müşterinin gördüğü ürün adı ("Apollo Bust"). */
+export const FIGURE_KIND_EN: Record<FigureKind, string> = { FIGURE: "Figure", BUST: "Bust", DIORAMA: "Diorama", MINIATURE: "Miniature", CHIBI: "Chibi Figure" };
+export const figureKindOf = (spec: { kind?: FigureKind | null } | null): FigureKind => spec?.kind ?? "FIGURE";
+
 export const PRINT_MATERIALS = ["RESIN", "PLA", "MIXED"] as const;
 export type PrintMaterial = (typeof PRINT_MATERIALS)[number];
 export const PRINT_MATERIAL_LABELS: Record<PrintMaterial, string> = { RESIN: "Reçine (ml)", PLA: "PLA (g)", MIXED: "Karma" };
@@ -57,6 +65,8 @@ export const PHOTO_KIND_LABELS: Record<PhotoKind, string> = {
 export interface FigureSpec {
   id: string;
   productId: string;
+  /** Eski kayıtlarda yoktur; `figureKindOf()` ile okunur. */
+  kind?: FigureKind;
   characterName: string | null;
   franchise: string | null;
   shopSection: string | null;
@@ -322,22 +332,26 @@ export function buildFigureListingDraft(ctx: ListingContext): FigureListingDraft
   const brandAllowed = spec.ipCategory === "LICENSED_IP" && spec.franchise;
   const descriptor = product.designStyle?.trim() || null;
 
+  const kind = figureKindOf(spec);
+  const noun = FIGURE_KIND_EN[kind];
+  const nounLc = noun.toLowerCase();
+  const collectible = kind === "FIGURE" ? "3D Printed Collectible Statue" : "3D Printed Collectible";
   const titleParts = [
-    `${cap(subject)} Figure`,
+    `${cap(subject)} ${noun}`,
     descriptor ? cap(descriptor) : null,
     brandAllowed ? cap(spec.franchise!) : null,
     // Kural seti panel-1.0: iki bitiş başlıkta sayılmaz; yalnız boyalı ürün gerçekse “Hand Painted”.
-    ctx.finishes.length === 1 && ctx.finishes[0] === "PAINTED" ? "Hand Painted 3D Printed Collectible Statue" : "3D Printed Collectible Statue",
+    ctx.finishes.length === 1 && ctx.finishes[0] === "PAINTED" ? `Hand Painted ${collectible}` : collectible,
   ].filter(Boolean) as string[];
   let title = titleParts.join(", ");
   if ([...title].length > 140) title = titleParts.slice(0, 3).join(", ");
 
   const tagCandidates = [
     product.primaryKeyword,
-    `${subject} figure`,
-    `${subject} statue`,
-    descriptor ? `${descriptor} figure` : null,
-    "3d printed figure",
+    `${subject} ${nounLc}`,
+    kind === "FIGURE" ? `${subject} statue` : `${subject} figure`,
+    descriptor ? `${descriptor} ${nounLc}` : null,
+    `3d printed ${nounLc}`,
     "collectible statue",
     "collector gift",
     "gaming shelf decor",
@@ -373,7 +387,7 @@ export function buildFigureListingDraft(ctx: ListingContext): FigureListingDraft
   const [sMin, sMax] = profile.shippingEstimateDays;
   const lines: string[] = [];
   lines.push(
-    `${subject} is brought to life as a detailed physical 3D printed figure${descriptor ? ` with a ${descriptor.toLowerCase()} look` : ""}, made to order for your display shelf.`,
+    `${subject} is brought to life as a detailed physical 3D printed ${nounLc}${descriptor ? ` with a ${descriptor.toLowerCase()} look` : ""}, made to order for your display shelf.`,
   );
   lines.push("");
   lines.push("Your order includes a physical 3D-printed collectible. No digital STL file is included.");

@@ -8,8 +8,8 @@
 - Half-wall oranları (ör. üst %55 / alt %45 + ince çizgi) **ürüne özel** `design_versions.layout_spec` içinde saklanır; varsayılan değildir.
 - Stripe ürünlerde yamulma, perspektif bozulması ve düzensiz genişlik kabul edilmez.
 
-## Serbest ürün çeşitleri ve satış kanalları
-- Figür ve duvar kâğıdı dışındaki her ürün `GENERAL` + bir `product_categories` kaydıdır (en fazla 3 seçenek). Yeni ürün türü için kod yazılmaz.
+## Figür çeşitleri ve satış kanalları
+- Ürün çeşitliliği figür içindedir: `figure_specs.kind` (tam figür, büst, diorama, minyatür, chibi). Hepsi figür akışını kullanır; figür dışı genel ürün tipi yoktur.
 - Ürün bir kez hazırlanır; her kanala aynı `ChannelProduct` biçiminden gider. Sorunu olan ürün gönderilemez.
 - Kanala ilk gönderim her zaman taslaktır ve kullanıcı onayı ister. “Yayında” durumu bağlantı + kullanıcı teyidi gerektirir.
 - Kanal ücretleri kullanıcı girdisidir; girilmediyse kâr hesaplanmaz.

@@ -1,18 +1,11 @@
 import "server-only";
 import type { Repository } from "@/lib/data/repository";
-import { shortTitle, productProblems, type ChannelProduct, type ChannelVariant } from "@/lib/domain/channels";
-import { FINISH_LABELS_EN } from "@/lib/domain/figures";
-import { generalTextProblems, variantOptions, type ProductCategory } from "@/lib/domain/product-categories";
+import { shortTitle, productProblems, type ChannelProduct } from "@/lib/domain/channels";
+import { FIGURE_KIND_EN, figureKindOf, FINISH_LABELS_EN } from "@/lib/domain/figures";
 import { findUnverifiedClaims } from "@/lib/domain/readiness";
 import { isFigureType } from "@/lib/domain/shops";
 import type { Product } from "@/lib/domain/types";
 import { figureReadiness } from "./figures";
-
-/** Çeşitler, ada göre. Migration uygulanmamış veritabanında boş liste (ürün ekleme sayfası çalışmaya devam eder). */
-export async function listCategories(repo: Repository): Promise<ProductCategory[]> {
-  const rows = await repo.list("productCategories").catch(() => []);
-  return rows.filter((c) => c.active).sort((a, b) => a.name.localeCompare(b.name, "tr"));
-}
 
 type Draft = Omit<ChannelProduct, "problems" | "sku" | "vendor">;
 
@@ -33,7 +26,7 @@ async function fromFigure(repo: Repository, product: Product): Promise<{ draft: 
       seoTitle: d.listing?.title ?? "",
       description: d.listing?.description ?? "",
       tags: d.listing?.tags ?? [],
-      productType: "3D Printed Figure",
+      productType: `3D Printed ${FIGURE_KIND_EN[figureKindOf(d.spec)]}`,
       options: ["Size", "Finish"],
       variants: active.map((v) => ({
         values: [size.get(v.sizeId)?.label ?? "", FINISH_LABELS_EN[v.finish]],
@@ -87,34 +80,10 @@ async function fromWallpaper(repo: Repository, product: Product): Promise<{ draf
   };
 }
 
-async function fromGeneral(repo: Repository, product: Product): Promise<{ draft: Draft; problems: string[] }> {
-  const [specs, rows] = await Promise.all([repo.list("generalSpecs", { where: { productId: product.id }, limit: 1 }), repo.list("generalVariants", { where: { productId: product.id } })]);
-  const spec = specs[0] ?? null;
-  const category = spec ? await repo.get("productCategories", spec.categoryId) : null;
-  const options = category?.optionNames ?? [];
-  const variants: ChannelVariant[] = rows
-    .filter((v) => v.active)
-    .reverse()
-    .map((v) => ({ values: variantOptions(v).slice(0, options.length), price: v.price, unitCost: v.unitCost, shippingCost: v.shippingCost, shippingCharged: v.shippingCharged }));
-  return {
-    problems: spec ? generalTextProblems(spec) : ["Ürün bilgisi girilmedi."],
-    draft: {
-      title: spec?.title ? shortTitle(spec.title) : "",
-      seoTitle: spec?.title ?? "",
-      description: spec?.description ?? "",
-      tags: spec?.tags ?? [],
-      productType: category?.nameEn ?? "",
-      options,
-      variants,
-      etsyDiscount: 0,
-    },
-  };
-}
-
 /** Ürünün bütün kanallarda kullanılan ortak biçimi ve göndermeyi engelleyen sorunlar. */
 export async function channelProductOf(repo: Repository, product: Product): Promise<ChannelProduct> {
   const [{ draft, problems }, brand] = await Promise.all([
-    product.productType === "GENERAL" ? fromGeneral(repo, product) : isFigureType(product.productType) ? fromFigure(repo, product) : fromWallpaper(repo, product),
+    isFigureType(product.productType) ? fromFigure(repo, product) : fromWallpaper(repo, product),
     repo.getBrandSettings(),
   ]);
   const p = { ...draft, sku: product.sku, vendor: brand.brandName };

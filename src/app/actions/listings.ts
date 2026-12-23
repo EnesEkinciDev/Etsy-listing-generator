@@ -14,7 +14,7 @@ import { generateText } from "@/lib/ai/text";
 import { buildListingPrompt, mergeAiListing, parseAiListing } from "@/lib/domain/listing-ai";
 import { buildAltTexts, generateListing, validateListing, type GeneratedListing, type ListingDraft } from "@/lib/domain/listing-engine";
 import type { EtsyListing, ListingVersion } from "@/lib/domain/listing-records";
-import { isWallpaperType } from "@/lib/domain/shops";
+import { isFigureType } from "@/lib/domain/shops";
 import { LIFECYCLE_STATUSES, type LifecycleStatus } from "@/lib/domain/types";
 import { firstIssue, formObject, optText } from "@/lib/forms";
 import { loadListingContext } from "@/lib/services/listing-context";
@@ -26,7 +26,7 @@ const paths = (productId: string) => {
   revalidatePath(`/listings/${productId}`);
   revalidatePath(`/products/${productId}`);
 };
-const FIGURE_MSG = "Bu ürünün ilan metni ürün sayfasında hazırlanır.";
+const FIGURE_MSG = "Figür ilanları ürün sayfasındaki İlan sekmesinde hazırlanır.";
 const idSchema = z.string().min(1).max(100);
 const idx = (s: LifecycleStatus) => LIFECYCLE_STATUSES.indexOf(s);
 
@@ -88,7 +88,7 @@ export async function generateListingAction(productId: string): Promise<ActionSt
   const repo = await getRepository();
   const product = await repo.getProduct(productId);
   if (!product) return { error: "Ürün bulunamadı." };
-  if (!isWallpaperType(product.productType)) return { error: FIGURE_MSG };
+  if (isFigureType(product.productType)) return { error: FIGURE_MSG };
   const ctx = await loadListingContext(repo, product);
   const { v, version, report } = await saveGenerated(repo, product, ctx, generateListing(ctx.input), "rules-v1");
   await audit("listing.generate", "listing_version", v.id, { productId, version, valid: report.valid, errors: errorsOf(report).length });
@@ -107,7 +107,7 @@ export async function improveListingWithAiAction(productId: string): Promise<Act
   const repo = await getRepository();
   const product = await repo.getProduct(productId);
   if (!product) return { error: "Ürün bulunamadı." };
-  if (!isWallpaperType(product.productType)) return { error: FIGURE_MSG };
+  if (isFigureType(product.productType)) return { error: FIGURE_MSG };
   const ctx = await loadListingContext(repo, product);
   const draft = generateListing(ctx.input);
   // Talimat: AI promptları sayfası (Prompt yönetimi yetkisi); kilitli kurallar her zaman eklenir.
@@ -156,7 +156,7 @@ export async function saveListingAction(productId: string, versionId: string, _:
   const repo = await getRepository();
   const [product, base] = await Promise.all([repo.getProduct(productId), repo.get("listingVersions", versionId)]);
   if (!product || !base) return { error: "İlan bulunamadı." };
-  if (!isWallpaperType(product.productType)) return { error: FIGURE_MSG };
+  if (isFigureType(product.productType)) return { error: FIGURE_MSG };
   const ctx = await loadListingContext(repo, product);
   const draft: ListingDraft = { title: p.data.title, tags: p.data.tags, description: p.data.description, altTexts: p.data.altTexts.filter(Boolean), primaryKeyword: p.data.primaryKeyword };
   const report = validateListing(draft, ctx.validationContext);
@@ -194,7 +194,7 @@ export async function approveListingAction(productId: string, versionId: string)
   const repo = await getRepository();
   const [product, v] = await Promise.all([repo.getProduct(productId), repo.get("listingVersions", versionId)]);
   if (!product || !v) return { error: "İlan bulunamadı." };
-  if (!isWallpaperType(product.productType)) return { error: FIGURE_MSG };
+  if (isFigureType(product.productType)) return { error: FIGURE_MSG };
   // Onay anında güncel verilerle yeniden doğrula (malzeme doğrulaması değişmiş olabilir)
   const ctx = await loadListingContext(repo, product);
   const report = validateListing({ title: v.title, tags: v.tags, description: v.description, altTexts: v.altTexts, primaryKeyword: v.primaryKeyword }, ctx.validationContext);

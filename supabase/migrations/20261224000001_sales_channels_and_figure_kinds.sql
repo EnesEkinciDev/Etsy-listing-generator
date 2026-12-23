@@ -1,70 +1,18 @@
--- Craftspire — çoklu satış kanalı (Etsy, Shopify, diğer) ve serbest ürün çeşitleri
+-- Craftspire — çoklu satış kanalı (Etsy, Shopify, diğer) ve figür çeşitleri
 -- Canlı Supabase'de 20261217000001_platform_admin_access.sql'den sonra bir kez çalıştırılmalıdır.
 --
--- product_categories: mağazanın sattığı ürün çeşitleri (ör. Tişört: Color × Size). Figür ve duvar
---   kâğıdı kendi özel akışlarında kalır; diğer her şey product_type = 'GENERAL' + bir çeşittir.
--- general_specs / general_variants: bu ürünlerin müşteri metni ve seçenek × maliyet × fiyat satırları.
+-- figure_specs.kind: figürün çeşidi (tam figür, büst, diorama, minyatür, chibi). Hepsi aynı boy,
+--   maliyet ve ilan akışını kullanır; mevcut figürler FIGURE olur.
 -- sales_channels: mağazanın sattığı yerler. channel_listings: ürünün o kanaldaki durumu.
--- Boş maliyet/ücret = bilinmiyor (0 değil).
+-- Boş ücret = bilinmiyor (0 değil).
 
--- Not: yeni enum değeri bu dosyada KULLANILMAZ (aynı işlemde kullanılamaz).
-alter type product_type add value if not exists 'GENERAL';
+alter table figure_specs add column if not exists kind text not null default 'FIGURE'
+  check (kind in ('FIGURE','BUST','DIORAMA','MINIATURE','CHIBI'));
 
-create table if not exists product_categories (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references workspaces(id) on delete cascade,
-  name text not null check (length(trim(name)) >= 2),
-  name_en text not null check (length(trim(name_en)) >= 2),
-  option_names text[] not null default '{}' check (cardinality(option_names) <= 3),
-  active boolean not null default true,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (workspace_id, name)
-);
-
-create or replace function product_category_workspace(c uuid) returns uuid
-language sql stable security definer set search_path = public as $$
-  select workspace_id from product_categories where id = c;
-$$;
 create or replace function product_workspace_of(p uuid) returns uuid
 language sql stable security definer set search_path = public as $$
   select workspace_id from products where id = p;
 $$;
-
-create table if not exists general_specs (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references workspaces(id) on delete cascade,
-  product_id uuid not null unique references products(id) on delete cascade,
-  category_id uuid not null references product_categories(id) on delete restrict,
-  title text,
-  description text,
-  tags text[] not null default '{}' check (cardinality(tags) <= 13),
-  materials text,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  check (workspace_id = product_workspace_of(product_id)),
-  check (workspace_id = product_category_workspace(category_id))
-);
-
-create table if not exists general_variants (
-  id uuid primary key default gen_random_uuid(),
-  workspace_id uuid not null references workspaces(id) on delete cascade,
-  product_id uuid not null references products(id) on delete cascade,
-  option1 text not null default '',
-  option2 text not null default '',
-  option3 text not null default '',
-  unit_cost numeric(10,2) check (unit_cost >= 0),
-  shipping_cost numeric(10,2) check (shipping_cost >= 0),
-  shipping_charged numeric(10,2) check (shipping_charged >= 0),
-  price numeric(10,2) check (price >= 0),
-  currency text not null default 'USD',
-  cost_source text,
-  active boolean not null default true,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (product_id, option1, option2, option3),
-  check (workspace_id = product_workspace_of(product_id))
-);
 
 create table if not exists sales_channels (
   id uuid primary key default gen_random_uuid(),
@@ -109,7 +57,6 @@ create table if not exists channel_listings (
   constraint channel_listing_live_confirmed check (state <> 'LIVE' or (external_url is not null and confirmed_by is not null)),
   constraint channel_listing_sent_has_id check (state <> 'SENT_DRAFT' or external_id is not null)
 );
-create index if not exists general_variants_product_idx on general_variants (product_id);
 create index if not exists channel_listings_channel_idx on channel_listings (channel_id);
 
 -- Her mağaza Etsy kanalıyla başlar (mevcut mağazalar dahil).
@@ -128,7 +75,7 @@ insert into sales_channels (workspace_id, kind, name) select id, 'ETSY', 'Etsy' 
 do $$
 declare t text;
 begin
-  foreach t in array array['product_categories','general_specs','general_variants','sales_channels','channel_listings'] loop
+  foreach t in array array['sales_channels','channel_listings'] loop
     execute format('drop trigger if exists %I on %I', t || '_updated', t);
     execute format('create trigger %I before update on %I for each row execute function set_updated_at()', t || '_updated', t);
     execute format('alter table %I enable row level security', t);

@@ -28,7 +28,6 @@ import type { ClientApplication } from "@/lib/domain/client-applications";
 import type { FigureSizeCost } from "@/lib/domain/figure-sizes";
 import type { FigureMaterial, MaterialUsage } from "@/lib/domain/figure-materials";
 import type { ChannelListing, SalesChannel } from "@/lib/domain/channels";
-import type { GeneralSpec, GeneralVariant, ProductCategory } from "@/lib/domain/product-categories";
 import type { AiPrompt } from "@/lib/domain/ai-prompts";
 import type { FigureListingAi } from "@/lib/domain/figure-listing-ai";
 
@@ -66,9 +65,6 @@ export interface EntityMap {
   clientApplications: ClientApplication;
   figureMaterials: FigureMaterial;
   figureMaterialUsage: MaterialUsage;
-  productCategories: ProductCategory;
-  generalSpecs: GeneralSpec;
-  generalVariants: GeneralVariant;
   salesChannels: SalesChannel;
   channelListings: ChannelListing;
 }
@@ -446,36 +442,6 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     numeric: ["quantity"],
     arrays: [],
     unique: [["sizeId", "finish", "materialId"]],
-    children: [],
-  },
-  productCategories: {
-    table: "product_categories",
-    sortField: "createdAt",
-    hasCreatedAt: true,
-    hasUpdatedAt: true,
-    numeric: [],
-    arrays: ["optionNames"],
-    unique: [["name"]],
-    children: [],
-  },
-  generalSpecs: {
-    table: "general_specs",
-    sortField: "createdAt",
-    hasCreatedAt: true,
-    hasUpdatedAt: true,
-    numeric: [],
-    arrays: ["tags"],
-    unique: [["productId"]],
-    children: [],
-  },
-  generalVariants: {
-    table: "general_variants",
-    sortField: "createdAt",
-    hasCreatedAt: true,
-    hasUpdatedAt: true,
-    numeric: ["unitCost", "shippingCost", "shippingCharged", "price"],
-    arrays: [],
-    unique: [["productId", "option1", "option2", "option3"]],
     children: [],
   },
   salesChannels: {

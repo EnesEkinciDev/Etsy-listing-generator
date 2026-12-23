@@ -8,8 +8,7 @@ import { audit, getRepository, getStorage } from "@/lib/data";
 import { checkReadyToPublish, requiresUserApproval } from "@/lib/domain/readiness";
 import { LIFECYCLE_STATUSES, PRODUCT_TYPE_LABELS, PRODUCT_TYPES, REPEAT_TYPES } from "@/lib/domain/types";
 import { getActiveShop } from "@/lib/data/shops";
-import { checkGeneralReadiness } from "@/lib/domain/product-categories";
-import { BUSINESS_TYPE_LABELS, isFigureType, sellableTypesFor } from "@/lib/domain/shops";
+import { BUSINESS_TYPE_LABELS, isFigureType, productTypesFor } from "@/lib/domain/shops";
 import { figureReadiness } from "@/lib/services/figures";
 
 export interface ActionState {
@@ -78,7 +77,7 @@ function parseProduct(formData: FormData) {
 /** Ürün tipi etkin mağazanın iş modeline uymalı (duvar kâğıdı ve figür karışmaz). */
 async function typeAllowed(productType: (typeof PRODUCT_TYPES)[number]): Promise<string | null> {
   const shop = await getActiveShop();
-  if (sellableTypesFor(shop.businessType).includes(productType)) return null;
+  if (productTypesFor(shop.businessType).includes(productType)) return null;
   return `“${PRODUCT_TYPE_LABELS[productType]}” bu mağazanın iş modeline (${BUSINESS_TYPE_LABELS[shop.businessType]}) uymuyor.`;
 }
 
@@ -96,10 +95,6 @@ export async function createProductAction(_: ActionState, formData: FormData): P
   if (typeError) return { error: typeError, fieldErrors: { productType: typeError } };
   const repo = await getRepository();
   const v = parsed.data;
-  const general = v.productType === "GENERAL";
-  const categoryId = formData.get("categoryId");
-  const category = general && typeof categoryId === "string" && categoryId ? await repo.get("productCategories", categoryId).catch(() => null) : null;
-  if (general && !category) return { error: "Ürün çeşidi seçin.", fieldErrors: { categoryId: "Ürün çeşidi seçin." } };
   const product = await repo.createProduct({
     name: v.name,
     productType: v.productType,
@@ -119,8 +114,7 @@ export async function createProductAction(_: ActionState, formData: FormData): P
     opportunityScore: null,
     dataConfidence: null,
   });
-  if (category) await repo.insert("generalSpecs", [{ productId: product.id, categoryId: category.id, title: null, description: null, tags: [], materials: null }]);
-  await audit("product.create", "product", product.id, { sku: product.sku, category: category?.name });
+  await audit("product.create", "product", product.id, { sku: product.sku });
   revalidatePath("/products");
   redirect(`/products/${product.id}`);
 }
@@ -133,10 +127,6 @@ export async function updateProductAction(id: string, _: ActionState, formData: 
   if (typeError) return { error: typeError, fieldErrors: { productType: typeError } };
   const repo = await getRepository();
   const v = parsed.data;
-  const before = await repo.getProduct(id);
-  if (!before) return { error: "Ürün bulunamadı." };
-  // Serbest çeşit ile figür/duvar kâğıdı farklı kayıtlar kullanır; sonradan birbirine çevrilmez.
-  if ((before.productType === "GENERAL") !== (v.productType === "GENERAL")) return { error: "Bu ürünün tipi değiştirilemez; yeni ürün oluşturun." };
   await repo.updateProduct(id, {
     ...v,
     repeatType: v.productType === "WALLPAPER_MURAL" ? "NONE" : (v.repeatType ?? null),
@@ -168,14 +158,6 @@ export async function changeStatusAction(id: string, _: ActionState, formData: F
 
   if (status === "READY_TO_PUBLISH" && isFigureType(product.productType)) {
     const result = (await figureReadiness(repo, product)).readiness;
-    if (!result.ready)
-      return {
-        error: "Yayına hazır koşulları karşılanmıyor.",
-        details: result.checks.filter((c) => !c.passed).map((c) => (c.detail ? `${c.label}: ${c.detail}` : c.label)),
-      };
-  } else if (status === "READY_TO_PUBLISH" && product.productType === "GENERAL") {
-    const [specs, variants] = await Promise.all([repo.list("generalSpecs", { where: { productId: id }, limit: 1 }), repo.list("generalVariants", { where: { productId: id } })]);
-    const result = checkGeneralReadiness(specs[0] ?? null, variants);
     if (!result.ready)
       return {
         error: "Yayına hazır koşulları karşılanmıyor.",

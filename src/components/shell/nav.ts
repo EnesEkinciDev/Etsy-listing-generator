@@ -36,7 +36,6 @@ const I = {
   listings: { href: "/listings", label: "Etsy ilanları", hint: "Başlık, 13 tag, açıklama ve görsel sırasını hazırlayın; onaylayıp Etsy'ye aktarın." },
   imageListing: { href: "/listings/new", label: "İlan oluştur", hint: "Ürün eklemeden görselden ilan: görseli yükleyin, AI inceleyip kural setine göre ilanı yazar." },
   channels: { href: "/channels", label: "Satış kanalları", hint: "Etsy, Shopify ve diğer kanallar: ürünler nerede yayında, kanal ücretleri ve fiyat farkı." },
-  categories: { href: "/product-categories", label: "Ürün çeşitleri", hint: "Sattığınız ürün çeşitleri ve seçenekleri: lamba, büst, tişört, kupa ya da kendi çeşidiniz." },
   pinterest: { href: "/pinterest", label: "Pinterest", hint: "Ürün için pin içerikleri hazırlayın, onaylayın ve sonuçlarını takip edin." },
   analytics: { href: "/analytics", label: "Satış verisi", hint: "Etsy sipariş ve trafik CSV'lerini içe aktarın; Genel Bakış bu veriyle dolar." },
   automations: { href: "/automations", label: "Otomasyonlar", hint: "Planlanan modül: tekrarlayan işlerin otomatik yapılması.", soon: true },
@@ -58,7 +57,7 @@ const S = {
     key: "products",
     label: "Ürünler",
     hint: "Ürün kartları, tasarım, mockup ve fiyat.",
-    items: [I.products, I.categories, I.designStudio, I.mockups, I.pricing],
+    items: [I.products, I.designStudio, I.mockups, I.pricing],
   },
   marketing: { key: "marketing", label: "Pazarlama", hint: "İlanlar, satış kanalları ve Pinterest pinleri.", items: [I.listings, I.imageListing, I.channels, I.pinterest] },
   clients: {

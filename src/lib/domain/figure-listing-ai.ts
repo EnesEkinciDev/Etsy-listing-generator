@@ -10,7 +10,7 @@
 import { z } from "zod";
 import { composeSystemPrompt, DEFAULT_LISTING_INSTRUCTIONS } from "./ai-prompts";
 import { DEFAULT_ETSY_LIMITS, normalizeTag, validateTitle } from "./etsy-validation";
-import { FINISH_LABELS_EN, type FigureListingDraft, type ListingContext } from "./figures";
+import { FIGURE_KIND_EN, figureKindOf, FINISH_LABELS_EN, type FigureListingDraft, type ListingContext } from "./figures";
 import { checkPlaybookTitle } from "./figure-playbook";
 import { findUnverifiedClaims, RESTRICTED_CLAIMS } from "./readiness";
 
@@ -41,6 +41,7 @@ export function buildFigureListingPrompt(ctx: ListingContext, draft: FigureListi
   const facts = {
     subject: ctx.spec.characterName?.trim() || ctx.product.name,
     productName: ctx.product.name,
+    productKind: FIGURE_KIND_EN[figureKindOf(ctx.spec)],
     style: ctx.product.designStyle,
     primaryKeyword: ctx.product.primaryKeyword,
     theme: ctx.spec.shopSection,

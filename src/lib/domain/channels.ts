@@ -1,6 +1,6 @@
 /**
  * Satış kanalları. Bir ürün tek kez hazırlanır, birden çok kanala gider. Her ürün türü
- * (figür, duvar kâğıdı, serbest ürün) önce ortak `ChannelProduct` biçimine çevrilir;
+ * (figür, duvar kâğıdı) önce ortak `ChannelProduct` biçimine çevrilir;
  * Shopify CSV'si, Shopify API taslağı ve kanal kârlılığı yalnızca bu biçimden üretilir.
  */
 import { toCsv } from "@/lib/csv";

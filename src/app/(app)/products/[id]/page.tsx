@@ -13,20 +13,10 @@ import { cn } from "@/lib/cn";
 import { MOCKUP_STATUS_LABELS } from "@/lib/domain/mockup-records";
 import { FigureIdentityTab, FigureListingTab, FigurePricingTab, FigureReadinessCard, FigureVariantsTab } from "@/components/figures/figure-product";
 import { getActiveShop } from "@/lib/data/shops";
-import { isFigureType, sellableTypesFor } from "@/lib/domain/shops";
+import { isFigureType, productTypesFor } from "@/lib/domain/shops";
 import { figureReadiness } from "@/lib/services/figures";
 import { getTextProviderStatuses } from "@/lib/ai/text";
 import { ProductChannelsTab } from "@/components/channels/product-channels";
-import { GeneralDetailsTab, GeneralVariantsTab } from "@/components/products/general-product";
-
-/** Serbest çeşitler (tişört, kupa, lamba…): müşteri metni, seçenek × fiyat ve kanallar. */
-const GENERAL_TABS = [
-  ["overview", "Genel", 1],
-  ["details", "Ürün bilgisi", 1],
-  ["variants", "Varyasyonlar", 1],
-  ["channels", "Kanallar", 1],
-  ["activity", "Aktivite", 1],
-] as const;
 
 /** 3D figür ürünleri: desen/mockup/baskı QC yerine figür bilgisi, boy × bitiş maliyeti ve ilan taslağı. */
 const FIGURE_TABS = [
@@ -66,9 +56,8 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
   const product = await repo.getProduct(id);
   if (!product) notFound();
   const figure = isFigureType(product.productType);
-  const general = product.productType === "GENERAL";
-  const tabs: readonly (readonly [string, string, number])[] = general ? GENERAL_TABS : figure ? FIGURE_TABS : TABS;
-  const tab = (tabs.find(([k]) => k === sp.tab)?.[0] ?? "overview") as (typeof TABS)[number][0] | (typeof FIGURE_TABS)[number][0] | (typeof GENERAL_TABS)[number][0];
+  const tabs: readonly (readonly [string, string, number])[] = figure ? FIGURE_TABS : TABS;
+  const tab = (tabs.find(([k]) => k === sp.tab)?.[0] ?? "overview") as (typeof TABS)[number][0] | (typeof FIGURE_TABS)[number][0];
   const shop = await getActiveShop();
   const fig = figure ? await figureReadiness(repo, product) : null;
 
@@ -98,9 +87,9 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
         description={
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-mono">{product.sku}</span>· {PRODUCT_TYPE_LABELS[product.productType]}
-            {!figure && !general && ` · Design v${product.designVersion}`}
+            {!figure && ` · Design v${product.designVersion}`}
             <StatusBadge status={product.status} />
-            {!general && <QcBadge status={product.qcStatus} />}
+            <QcBadge status={product.qcStatus} />
             <OriginBadge origin={product.origin} />
           </span>
         }
@@ -139,7 +128,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
               action={updateProductAction.bind(null, id)}
               collections={collections}
               product={product}
-              productTypes={general ? ["GENERAL"] : sellableTypesFor(shop.businessType).filter((t) => t !== "GENERAL")}
+              productTypes={productTypesFor(shop.businessType)}
               submitLabel="Değişiklikleri kaydet"
             />
           </Card>
@@ -148,7 +137,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
               <StatusForm action={changeStatusAction.bind(null, id)} current={product.status} etsyListingId={product.etsyListingId} />
             </Card>
             {fig && <FigureReadinessCard data={fig} />}
-            {!figure && !general && (
+            {!figure && (
             <Card className="p-5 text-sm">
               <dl className="grid grid-cols-2 gap-2">
                 <dt className="text-muted">Tekrar</dt>
@@ -369,10 +358,8 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
       {fig && tab === "listing" && <FigureListingTab productId={id} data={fig} shopName={shop.name} providers={(await getTextProviderStatuses()).filter((p) => p.configured)} />}
 
       {tab === "channels" && <ProductChannelsTab product={product} />}
-      {general && tab === "details" && <GeneralDetailsTab productId={id} />}
-      {general && tab === "variants" && <GeneralVariantsTab productId={id} />}
 
-      {!figure && !general && tab === "variants" && (
+      {!figure && tab === "variants" && (
         <Card>
           <CardHeader title="Varyasyonlar (Ölçü × Malzeme)" description="Renk varyasyonu kullanılmaz; farklı paletler ayrı ürün olarak yönetilir. Eksik maliyet tahmin edilmez." />
           <div className="border-b border-line p-5">

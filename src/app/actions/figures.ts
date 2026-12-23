@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { audit, getRepository } from "@/lib/data";
 import { getActiveShop } from "@/lib/data/shops";
-import { FIGURE_FINISHES, PRINT_MATERIALS, figureSettingsOf } from "@/lib/domain/figures";
+import { FIGURE_FINISHES, FIGURE_KINDS, PRINT_MATERIALS, figureSettingsOf } from "@/lib/domain/figures";
 import { isFigureType } from "@/lib/domain/shops";
 import { checkbox, firstIssue, formObject, optDate, optNumber, optText, zodFieldErrors } from "@/lib/forms";
 import { extractJsonObject } from "@/lib/ai/providers";
@@ -61,6 +61,7 @@ export async function saveFigureSettingsAction(_: ActionState, formData: FormDat
 // ───────────────────────────── Figür kimliği ─────────────────────────────
 
 const specSchema = z.object({
+  kind: z.enum(FIGURE_KINDS, "Figür çeşidi seçin."),
   characterName: optText(120),
   franchise: optText(120),
   shopSection: optText(80),
@@ -103,6 +104,7 @@ export async function saveFigureSpecAction(productId: string, _: ActionState, fo
     return { error: (e as Error).message };
   }
   await audit(existing ? "figure.spec.update" : "figure.spec.create", "product", productId, {
+    kind: v.kind,
     characterName: v.characterName,
     finishes: v.finishes,
   });

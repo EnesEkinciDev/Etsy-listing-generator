@@ -20,6 +20,7 @@ import {
   FIGURE_SYSTEM_MESSAGE_TR,
 } from "./figure-playbook-content";
 
+import { FIGURE_KIND_EN, figureKindOf, type FigureKind } from "./figures";
 import {
   FIGURE_COMMAND_DEFS_V2,
   FIGURE_ORIN_EXAMPLE_V2,
@@ -431,6 +432,7 @@ export function composeFigureCommandPrompt(commandId: string, sources: FigurePro
 export interface FigurePromptContext {
   product: { name: string; primaryKeyword?: string | null; designStyle?: string | null };
   spec: {
+    kind?: FigureKind;
     characterName: string | null;
     franchise: string | null;
     shopSection: string | null;
@@ -461,6 +463,7 @@ export function figurePromptInputs(ctx: FigurePromptContext, profile: FigurePlay
   });
   const product = {
     model: ctx.product.name,
+    figure_kind: FIGURE_KIND_EN[figureKindOf(s)],
     character: s?.characterName?.trim() || null,
     franchise: s?.franchise?.trim() || null,
     designer: s?.designerName?.trim() || null,

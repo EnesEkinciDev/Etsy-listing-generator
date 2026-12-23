@@ -32,7 +32,7 @@ import {
   type PinIssue,
   type PinterestContent,
 } from "@/lib/domain/pinterest";
-import { isWallpaperType } from "@/lib/domain/shops";
+import { isFigureType } from "@/lib/domain/shops";
 import { firstIssue, formObject, list, optNumber, optText, reqText } from "@/lib/forms";
 import { requireIntegration } from "@/lib/integrations";
 import { parseCsvRows } from "@/lib/research-schemas";
@@ -44,7 +44,7 @@ const paths = (productId?: string) => {
   if (productId) revalidatePath(`/pinterest/${productId}`);
 };
 const errorsOf = (issues: PinIssue[]) => issues.filter((i) => i.level === "error").map((i) => i.message);
-const FIGURE_MSG = "Pinterest içerik paketi şimdilik duvar kâğıdı ürünleri içindir (diğer ürünlerde onaylı mockup akışı yok).";
+const FIGURE_MSG = "Pinterest içerik paketi şimdilik duvar kâğıdı ürünleri içindir (figür mağazasında onaylı mockup akışı yok).";
 
 async function wrap(fn: () => Promise<ActionState>): Promise<ActionState> {
   try {
@@ -111,7 +111,7 @@ export async function generatePinsAction(productId: string, _: ActionState, fd: 
     const repo = await getRepository();
     const product = await repo.getProduct(productId);
     if (!product) return { error: "Ürün bulunamadı." };
-    if (!isWallpaperType(product.productType)) return { error: FIGURE_MSG };
+    if (isFigureType(product.productType)) return { error: FIGURE_MSG };
     const pc = await loadPinterestContext(repo, product);
     // "Ürün onaylı" kapısı: güncel tasarım için en az bir onaylı mockup
     if (pc.images.length === 0) return { error: "Önce Mockup stüdyosu'da bu tasarım sürümü için bir mockup onaylayın (tercihen 2:3 dikey Pinterest formatı)." };

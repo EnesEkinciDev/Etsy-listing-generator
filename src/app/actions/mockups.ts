@@ -175,7 +175,6 @@ export async function renderMockupAction(productId: string, _: ActionState, fd: 
   const repo = await getRepository();
   const [product, template, asset] = await Promise.all([repo.getProduct(productId), repo.get("mockupTemplates", p.data.templateId), repo.getArtwork(p.data.assetId)]);
   if (!product) return { error: "Ürün bulunamadı." };
-  if (product.productType === "GENERAL") return { error: "Oda mockup'ı yalnızca duvar kâğıdı ürünleri içindir." };
   if (product.productType === "SAMPLE") return { error: "Numune ürünleri için oda mockup'ı üretilmez." };
   if (!template) return { error: "Oda şablonu bulunamadı." };
   if (!asset || asset.productId !== productId) return { error: "Kaynak desen bu ürüne ait değil." };

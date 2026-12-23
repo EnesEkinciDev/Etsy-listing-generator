@@ -15,8 +15,6 @@ export const PRODUCT_TYPES = [
   "FIGURE",
   "FIGURE_SET",
   "CUSTOM_FIGURE",
-  /** Figür/duvar kâğıdı dışındaki her ürün; türünü product_categories belirler. */
-  "GENERAL",
 ] as const;
 export type ProductType = (typeof PRODUCT_TYPES)[number];
 
@@ -32,7 +30,6 @@ export const PRODUCT_TYPE_LABELS: Record<ProductType, string> = {
   FIGURE: "3D figür",
   FIGURE_SET: "3D figür seti",
   CUSTOM_FIGURE: "Kişiye özel 3D figür",
-  GENERAL: "Diğer ürün çeşidi",
 };
 
 export const REPEAT_TYPES = ["STRAIGHT", "HALF_DROP", "BRICK", "ENGINEERED", "NONE"] as const;

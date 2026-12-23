@@ -4,8 +4,6 @@ import {
   type ChannelProduct, type SalesChannel,
 } from "@/lib/domain/channels";
 import { DEFAULT_FEE_SCHEDULE } from "@/lib/domain/defaults";
-import { CATEGORY_TEMPLATES, checkGeneralReadiness, combineOptions, generalTextProblems, MAX_OPTIONS, optionProblem, type GeneralSpec, type GeneralVariant } from "@/lib/domain/product-categories";
-import { isWallpaperType, productTypesFor, sellableTypesFor } from "@/lib/domain/shops";
 import { parseCsv } from "@/lib/csv";
 
 const channel = (over: Partial<SalesChannel> = {}): SalesChannel => ({
@@ -81,36 +79,5 @@ describe("satış kanalları", () => {
     expect(etsyListingIdFromUrl("https://www.etsy.com/uk/listing/123456")).toBe("123456");
     expect(etsyListingIdFromUrl("https://evil.com/etsy.com/listing/1")).toBeNull();
     expect(etsyListingIdFromUrl("https://notetsy.com/listing/1")).toBeNull();
-  });
-});
-
-describe("serbest ürün çeşitleri", () => {
-  const spec: GeneralSpec = { id: "s", productId: "p", categoryId: "c", title: "Moon Lamp, Night Light", description: "A warm lamp.", tags: ["moon lamp"], materials: null, createdAt: "", updatedAt: "" };
-  const variant: GeneralVariant = {
-    id: "v", productId: "p", option1: "Small", option2: "", option3: "", unitCost: 10, shippingCost: 5, shippingCharged: 0, price: 40, currency: "USD", costSource: null, active: true, createdAt: "", updatedAt: "",
-  };
-  it("hazır çeşitler geçerli ve benzersizdir", () => {
-    expect(new Set(CATEGORY_TEMPLATES.map((t) => t.key)).size).toBe(CATEGORY_TEMPLATES.length);
-    expect(CATEGORY_TEMPLATES.every((t) => t.optionNames.length > 0 && t.optionNames.length <= MAX_OPTIONS)).toBe(true);
-  });
-  it("her mağaza GENERAL satabilir; ana hat tipleri değişmez", () => {
-    for (const b of ["WALLPAPER_POD", "FIGURE_3D"] as const) {
-      expect(sellableTypesFor(b)).toEqual([...productTypesFor(b), "GENERAL"]);
-      expect(productTypesFor(b)).not.toContain("GENERAL");
-    }
-    expect([isWallpaperType("GENERAL"), isWallpaperType("FIGURE"), isWallpaperType("SAMPLE")]).toEqual([false, false, true]);
-  });
-  it("birleşim ve seçenek uyumu", () => {
-    expect(combineOptions([["S", "M"], ["Red", "Blue"]])).toEqual([["S", "Red"], ["S", "Blue"], ["M", "Red"], ["M", "Blue"]]);
-    expect(combineOptions([])).toEqual([[]]);
-    expect(optionProblem(["Size"], ["S", "", ""])).toBeNull();
-    expect(optionProblem(["Size"], ["", "", ""])).toMatch(/Size/);
-    expect(optionProblem(["Size"], ["S", "Red", ""])).toMatch(/olmayan/);
-  });
-  it("hazırlık: eksik maliyet ve doğrulanmamış iddia engeller", () => {
-    expect(checkGeneralReadiness(spec, [variant]).ready).toBe(true);
-    expect(checkGeneralReadiness(null, []).ready).toBe(false);
-    expect(checkGeneralReadiness(spec, [{ ...variant, unitCost: null }]).checks.find((c) => c.key === "pricing")).toMatchObject({ passed: false, detail: "Eksik: Small" });
-    expect(generalTextProblems({ ...spec, description: "Made in USA and waterproof." }).join(" ")).toMatch(/Doğrulanmamış iddialar/);
   });
 });

@@ -805,32 +805,25 @@ describe("Supabase migration'ları", () => {
     await expect(link("PREPARING", {}, foreign)).rejects.toThrow();
   });
 
-  it("Serbest ürün: GENERAL tipi, en fazla 3 seçenek, aynı birleşim bir kez, mağaza dışı erişim yok", async () => {
-    await expect(db.query(`insert into product_categories (workspace_id, name, name_en, option_names) values ($1,'Dört','Four','{a,b,c,d}')`, [WS])).rejects.toThrow();
-    const cat = (await db.query<{ id: string }>(`insert into product_categories (workspace_id, name, name_en, option_names) values ($1,'Kupa','Mug','{Size}') returning id`, [WS])).rows[0].id;
-    const pid = await product("GENERAL", null);
-    await db.query(`insert into general_specs (workspace_id, product_id, category_id) values ($1,$2,$3)`, [WS, pid, cat]);
-    const variant = () => db.query(`insert into general_variants (workspace_id, product_id, option1) values ($1,$2,'11 oz')`, [WS, pid]);
-    await variant();
-    await expect(variant()).rejects.toThrow();
-    expect((await db.query<{ unit_cost: string | null }>(`select unit_cost from general_variants where product_id = $1`, [pid])).rows[0].unit_cost).toBeNull();
-    await expect(db.query(`delete from product_categories where id = $1`, [cat])).rejects.toThrow();
+  it("Figür çeşidi: varsayılan FIGURE, listede olmayan değer reddedilir; kanallar mağaza dışından görünmez", async () => {
+    const pid = await product("FIGURE", null);
+    await db.query(`insert into figure_specs (workspace_id, product_id) values ($1,$2)`, [WS, pid]);
+    expect((await db.query<{ kind: string }>(`select kind from figure_specs where product_id = $1`, [pid])).rows[0].kind).toBe("FIGURE");
+    await db.query(`update figure_specs set kind = 'BUST' where product_id = $1`, [pid]);
+    await expect(db.query(`update figure_specs set kind = 'MUG' where product_id = $1`, [pid])).rejects.toThrow();
 
     await db.exec(`create role ch_probe; grant usage on schema public to ch_probe; grant select, insert, update, delete on all tables in schema public to ch_probe;`);
-    const counts = async (uid: string) => {
+    const probe = async (uid: string) => {
       await db.exec(`set role ch_probe`);
       await db.query(`select set_config('test.uid', $1, false)`, [uid]);
       const out: number[] = [];
-      for (const t of ["product_categories", "general_specs", "general_variants", "sales_channels", "channel_listings"])
-        out.push((await db.query<{ n: number }>(`select count(*)::int n from ${t} where workspace_id = '${WS}'`)).rows[0].n);
-      const write = await db.query(`insert into product_categories (workspace_id, name, name_en) values ('${WS}','Sızma','Leak')`).then(() => "ok", () => "denied");
+      for (const t of ["sales_channels", "channel_listings"]) out.push((await db.query<{ n: number }>(`select count(*)::int n from ${t} where workspace_id = '${WS}'`)).rows[0].n);
+      const write = await db.query(`insert into sales_channels (workspace_id, kind, name) values ('${WS}','OTHER','Sızma')`).then(() => "ok", () => "denied");
       await db.exec(`reset role`);
       return { out, write };
     };
-    const stranger = await counts("99999999-9999-9999-9999-999999999999");
-    expect(stranger.out).toEqual([0, 0, 0, 0, 0]);
-    expect(stranger.write).toBe("denied");
-    const owner = await counts(USER);
+    expect(await probe("99999999-9999-9999-9999-999999999999")).toEqual({ out: [0, 0], write: "denied" });
+    const owner = await probe(USER);
     expect(owner.out.every((n) => n > 0)).toBe(true);
     expect(owner.write).toBe("ok");
   });
