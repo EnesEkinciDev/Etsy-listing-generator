@@ -102,19 +102,15 @@ export default function LandingPage() {
               <Image src="/brand/statue-detail.webp" alt="" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
             </div>
             <div className="flex flex-col justify-center px-5 py-16 sm:px-10 lg:px-20">
-              <h2 className={h2}>Önce figür</h2>
-              <p className="mt-5 max-w-md text-lg leading-relaxed text-muted">Üretimin merkezinde 3D baskı figür var. Boyu, malzemeyi ve bitişi siz seçersiniz.</p>
+              <h2 className={h2}>İşimiz figür</h2>
+              <p className="mt-5 max-w-md text-lg leading-relaxed text-muted">Yalnızca 3D baskı figür üretiriz. Boyu, malzemeyi ve bitişi siz seçersiniz.</p>
               <ul className="mt-10">
                 {PRODUCTS.map(([t, d]) => (
-                  <li key={t} className="border-t border-line py-5">
+                  <li key={t} className="border-t border-line py-5 last:border-b">
                     <h3 className="text-xl font-medium">{t}</h3>
                     <p className="mt-1 text-muted">{d}</p>
                   </li>
                 ))}
-                <li className="flex items-baseline justify-between gap-6 border-y border-line py-5 text-muted">
-                  <span className="text-xl">Yeni ürün türleri</span>
-                  <span className="text-sm">Hazırlanıyor</span>
-                </li>
               </ul>
             </div>
           </div>
