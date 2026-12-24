@@ -1,3 +1,4 @@
+import { CopyButton } from "@/components/design/copy-button";
 import type { ActionState } from "@/app/actions/products";
 
 /** `listFieldErrors`: alan hataları alanların yanında gösterilmiyorsa liste halinde göster. */
@@ -24,9 +25,17 @@ export function FormStatus({ state, listFieldErrors = false }: { state: ActionSt
     );
   if (state.ok)
     return (
-      <p className="text-sm text-ok" role="status">
-        {state.ok}
-      </p>
+      <div className="min-w-0 text-sm text-ok" role="status">
+        <p>{state.ok}</p>
+        {state.copy && (
+          <div className="mt-2 space-y-2 text-charcoal">
+            <code className="block break-all text-xs" data-testid="copy-value">
+              {state.copy}
+            </code>
+            <CopyButton text={state.copy} />
+          </div>
+        )}
+      </div>
     );
   return null;
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { inviteOrFindUser } from "@/lib/auth/invite";
+import type { InviteResult } from "@/lib/domain/account-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /**
@@ -7,7 +8,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * ya da var olan hesabı bağlar. Ekip üyesi e-postaları reddedilir (müşteri ve ekip
  * hesapları ayrı tutulur). Yalnızca sahip çağırır (RLS: client_users insert = OWNER).
  */
-export async function grantPortalAccess(clientId: string, workspaceId: string, email: string): Promise<{ userId: string; invited: boolean }> {
+export async function grantPortalAccess(clientId: string, workspaceId: string, email: string): Promise<{ userId: string } & InviteResult> {
   const user = await inviteOrFindUser(email);
   const sb = await createSupabaseServerClient();
   const member = await sb.from("workspace_members").select("user_id").eq("user_id", user.userId).limit(1);
@@ -21,7 +22,7 @@ export async function grantPortalAccess(clientId: string, workspaceId: string, e
  * Mağazaya bağlamadan davet: kişi giriş yapınca kendi mağazasını (ve kendi Etsy/API
  * anahtarlarını) kurar. platform_accounts'a yalnızca platform yöneticisi yazabilir (RLS).
  */
-export async function grantStudioAccess(email: string, opts: { isAdmin?: boolean; invitedBy: string }): Promise<{ userId: string; invited: boolean }> {
+export async function grantStudioAccess(email: string, opts: { isAdmin?: boolean; invitedBy: string }): Promise<{ userId: string } & InviteResult> {
   const user = await inviteOrFindUser(email);
   if (user.userId === opts.invitedBy) throw new Error("Kendinizi davet edemezsiniz.");
   const sb = await createSupabaseServerClient();

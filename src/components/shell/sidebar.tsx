@@ -153,6 +153,11 @@ export function Sidebar({
       <div className="border-t border-charcoal-2 px-5 py-4 text-xs text-mist">
         <p className="truncate">{userLabel}</p>
         <p className="mt-0.5 text-mist">{mode === "local" ? "Yerel mod (JSON)" : "Supabase"}</p>
+        {mode === "supabase" && (
+          <Link className="mt-2 block text-ivory hover:underline" href="/sifre-belirle">
+            Şifremi değiştir
+          </Link>
+        )}
         <form action={logout}>
           <button className="mt-2 text-ivory hover:underline">Çıkış yap</button>
         </form>

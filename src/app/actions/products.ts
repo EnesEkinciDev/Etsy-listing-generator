@@ -16,6 +16,8 @@ export interface ActionState {
   ok?: string;
   fieldErrors?: Record<string, string>;
   details?: string[];
+  /** Başarı mesajının altında kopyalanabilir gösterilecek değer (ör. bağlantı). */
+  copy?: string;
 }
 
 const optText = z

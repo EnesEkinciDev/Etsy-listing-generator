@@ -23,7 +23,7 @@ export function EmailLinkHandler() {
     void (async () => {
       await Promise.resolve();
       if (linkError || !accessToken || !refreshToken || (type !== "invite" && type !== "recovery")) {
-        fail("E-postadaki bağlantının süresi dolmuş ya da daha önce kullanılmış. Yeni bir davet veya şifre sıfırlama e-postası isteyin.");
+        fail("E-postadaki bağlantının süresi dolmuş ya da daha önce kullanılmış. Aşağıdaki “Şifremi unuttum” ile kendinize yeni bağlantı gönderebilirsiniz.");
         return;
       }
       setStatus("working");
