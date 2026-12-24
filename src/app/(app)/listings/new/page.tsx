@@ -21,7 +21,7 @@ export default async function QuickListingPage() {
   const repo = await getRepository();
   const shop = await getActiveShop();
   const [brand, providers, allSizes, materials] = await Promise.all([repo.getBrandSettings(), getTextProviderStatuses(), repo.listSizes(), repo.listMaterials()]);
-  // Figür boy listesi (Boyutlar & maliyet): etkin boylar küçükten büyüğe, formda seçilebilir
+  // Figür boy listesi (Fiyat & maliyet): etkin boylar küçükten büyüğe, formda seçilebilir
   const sizeOptions = allSizes
     .filter((s) => s.kind === "FIGURE_HEIGHT" && s.active)
     .sort((a, b) => a.widthIn - b.widthIn)

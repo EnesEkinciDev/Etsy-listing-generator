@@ -542,6 +542,7 @@ try {
   await shot("15-figure-info");
 
   await page.goto(`${figUrl}?tab=variants`);
+  await page.getByText("Tek varyasyon ekle").click();
   await page.selectOption("#printMaterial-new", "RESIN");
   for (const [id, v] of [["materialQty-new", "200"], ["printHours-new", "8"], ["prepHours-new", "1"], ["packagingCost-new", "4"], ["shippingCost-new", "12"], ["shippingCharged-new", "0"], ["price-new", "160"]])
     await page.fill(`#${id}`, v);
@@ -654,18 +655,24 @@ try {
   await submit("Boyu ekle");
   await okText("9 inch / 22.9 cm eklendi");
   await page.reload();
-  const row9 = page.locator("[data-size='9 inch / 22.9 cm']");
-  await row9.locator("summary").click();
-  const painted = row9.locator("[data-cost-form=PAINTED]");
-  for (const [n, v] of [["materialCost", "6"], ["printCost", "3"], ["prepCost", "5"], ["paintCost", "25"], ["packagingCost", "2"], ["shippingCost", "9"], ["clientPrice", "70"]])
-    await painted.locator(`input[name=${n}]`).fill(v);
-  await painted.getByRole("button", { name: "Kaydet", exact: true }).click();
-  await okText("Maliyet ve müşteri fiyatı kaydedildi.");
+  const priceRow = (finish) => page.locator(`[data-price-row='9 inch / 22.9 cm ${finish}']`);
+  const painted9 = priceRow("PAINTED");
+  for (const [n, v] of [["materialCost", "6"], ["printCost", "3"], ["prepCost", "5"], ["paintCost", "25"], ["packagingCost", "2"], ["shippingCost", "9"], ["shippingCharged", "0"], ["salePrice", "159,90"], ["clientPrice", "70"]])
+    await painted9.locator(`input[name=${n}]`).fill(v);
+  check("Kâr kaydetmeden canlı hesaplanır", /\$/.test((await painted9.locator("[data-profit]").textContent()) ?? "") && ((await painted9.locator("[data-total]").textContent()) ?? "").includes("$50.00"));
+  await painted9.locator("input[name=otherCost]").fill("abc");
+  check("Geçersiz tutar kaydedilemez", await page.getByRole("button", { name: "Fiyatları kaydet" }).isDisabled());
+  await painted9.locator("input[name=otherCost]").fill("");
+  await submit("Fiyatları kaydet");
+  await okText("1 satır kaydedildi.");
   await page.reload();
-  const cell9 = (await page.locator("[data-size='9 inch / 22.9 cm'] [data-cost=PAINTED]").textContent()) ?? "";
-  check("Boy maliyeti toplanır ($50), müşteri fiyatı ve kâr görünür", cell9.includes("$50.00") && cell9.includes("$70.00") && cell9.includes("Kâr $20.00"), cell9);
-  const cell9u = (await page.locator("[data-size='9 inch / 22.9 cm'] [data-cost=UNPAINTED]").textContent()) ?? "";
-  check("Boş maliyet 0 sayılmaz (eksik kalem)", cell9u.includes("kalem eksik"));
+  check(
+    "Boy × bitiş maliyeti, satış ve müşteri fiyatı kalıcıdır (159,90 → 159.9)",
+    (await painted9.locator("input[name=salePrice]").inputValue()) === "159.9" &&
+      (await painted9.locator("input[name=clientPrice]").inputValue()) === "70" &&
+      ((await painted9.locator("[data-total]").textContent()) ?? "").includes("$50.00"),
+  );
+  check("Boş maliyet 0 sayılmaz (boyasız satır eksik)", ((await priceRow("UNPAINTED").locator("[data-profit]").textContent()) ?? "").includes("eksik"));
   await shot("35-sizes");
 
   await page.goto(`${BASE}/materials`);
@@ -688,8 +695,31 @@ try {
   await use9.getByRole("button", { name: "Ekle", exact: true }).click();
   await okText("Grey ABS-like Resin eklendi.");
   await page.reload();
-  const cell9m = (await page.locator("[data-size='9 inch / 22.9 cm'] [data-cost=PAINTED]").textContent()) ?? "";
-  check("Malzeme kullanımı boy maliyetine yansır (300 ml × $0.03 = $9 → toplam $53)", cell9m.includes("$53.00") && cell9m.includes("Kâr $17.00"), cell9m);
+  const total9m = (await priceRow("PAINTED").locator("[data-total]").textContent()) ?? "";
+  check("Malzeme kullanımı boy maliyetine yansır (300 ml × $0.03 = $9 → toplam $53)", total9m.includes("$53.00"), total9m);
+
+  // Ana panel yetkilisi aynı tabloyu mağaza paneline geçmeden düzenler
+  await page.goto(`${BASE}/ana-panel/fiyatlar`);
+  await priceRow("UNPAINTED").locator("input[name=salePrice]").fill("89");
+  await submit("Fiyatları kaydet");
+  await okText("1 satır kaydedildi.");
+  await shot("68-ana-panel-fiyatlar");
+  await page.goto(`${BASE}/sizes`);
+  check("Ana panelde girilen fiyat mağazada görünür", (await priceRow("UNPAINTED").locator("input[name=salePrice]").inputValue()) === "89");
+
+  // Tablo fiyatı figür ürününe yansır; ürüne özel fiyat önce gelir
+  await page.goto(`${figUrl}?tab=variants`);
+  await submit("Bütün boyları ekle");
+  await okText("varyasyon eklendi.");
+  await page.goto(`${figUrl}?tab=pricing`);
+  const own9 = page.getByLabel("9 inch / 22.9 cm · Painted: normal fiyat");
+  check("Ürün fiyatı boşken tablodan gelir", (await own9.inputValue()) === "" && (await own9.getAttribute("placeholder")) === "159.9");
+  await own9.fill("199");
+  await submit("Bu figürün fiyatlarını kaydet");
+  await okText("1 varyasyonun fiyatı kaydedildi.");
+  await page.reload();
+  check("Ürüne özel fiyat kalıcıdır", (await own9.inputValue()) === "199");
+  await shot("69-figur-fiyat");
 
   await page.goto(`${BASE}/clients`);
   await page.fill("#client-name", "Olympus Prints");

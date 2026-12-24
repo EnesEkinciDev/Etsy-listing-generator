@@ -295,3 +295,18 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 
 ### Test edilenler
 - `tests/unit/account-access.test.ts`; yerelde gerçek Supabase Auth (GoTrue) + PostgREST ve depo migration'larıyla 23 adımlık tarayıcı testi.
+
+
+## Fiyat & maliyet tablosu — 2026-12-24
+
+### Tamamlanan
+- **Tek tablo** (`/sizes`, menüde Ürünler → Fiyat & maliyet): her boy × boyasız/boyalı için malzeme, baskı, hazırlık ve boyama işçiliği, ambalaj, diğer, ödenen/alınan kargo, Etsy fiyatı ve müşteri fiyatı yerinde düzenlenir. Toplam maliyet, Etsy ücretleri sonrası kâr ve önerilen fiyat yazarken hesaplanır (`src/lib/domain/figure-pricing.ts`).
+- **Ana panel → Figür fiyatları** (`/ana-panel/fiyatlar`): ana panel yetkilisi aynı tabloyu her figür mağazası için, o mağazaya geçmeden düzenler (Enes, 2026-12-24). Mağaza ekibinde satış fiyatları “Fiyat yönetimi” yetkisi ister.
+- Üründe boş bırakılan maliyet, kargo ve fiyat tablodan gelir; ürüne özel değer önce gelir (`resolveVariant`). “Bütün boyları ekle” ve ürünün Fiyat sekmesinde toplu düzenleme.
+- Migration `20261224000002_size_sale_prices.sql` birleştirmeden önce uygulanmalıdır.
+
+### Test edilenler
+- `tests/unit/figure-pricing.test.ts`, PGlite migration testi, uçtan uca testte tablo, ana panel ve ürüne yansıma.
+
+### Bilinen sınırlamalar
+- Ana paneldeki ekran yerel modda denendi; canlı Supabase hesabıyla henüz denenmedi.

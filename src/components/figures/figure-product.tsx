@@ -1,5 +1,13 @@
 import Link from "next/link";
-import { clearFigureListingAiAction, deleteFigureVariantAction, generateFigureListingWithAiAction, saveFigureSpecAction, saveFigureVariantAction } from "@/app/actions/figures";
+import {
+  addAllFigureVariantsAction,
+  clearFigureListingAiAction,
+  deleteFigureVariantAction,
+  generateFigureListingWithAiAction,
+  saveFigureSpecAction,
+  saveFigureVariantAction,
+  saveVariantPricesAction,
+} from "@/app/actions/figures";
 import type { TextProviderStatus } from "@/lib/ai/text";
 import { CopyButton } from "@/components/design/copy-button";
 import { FigureCommandPanel } from "@/components/figures/figure-commands";
@@ -15,7 +23,6 @@ import {
   FIGURE_KINDS,
   figureKindOf,
   PRINT_MATERIAL_LABELS,
-  computeFigureUnitCost,
   expectedMaterial,
   saleWarnings,
   type FigureVariant,
@@ -170,7 +177,7 @@ export function FigureVariantsTab({ productId, data }: { productId: string; data
   const sizeById = new Map(data.sizes.map((s) => [s.id, s]));
   const rule = data.settings.resinMaxHeightIn;
   const suggested = rule === null ? undefined : `Mağaza kuralı: ${rule} in'e kadar reçine, üstü PLA.`;
-  const variants = [...data.variants].sort(
+  const variants = [...data.rawVariants].sort(
     (a, b) => (sizeById.get(a.sizeId)?.widthIn ?? 0) - (sizeById.get(b.sizeId)?.widthIn ?? 0) || a.finish.localeCompare(b.finish),
   );
   return (
@@ -179,11 +186,15 @@ export function FigureVariantsTab({ productId, data }: { productId: string; data
         title="Varyasyonlar (Boy × Bitiş)"
         description={
           <>
-            Her varyasyonun girdileri ayrı tutulur; maliyet{" "}
+            Boş bıraktığınız maliyet, kargo ve fiyat{" "}
+            <Link className="underline" href="/sizes">
+              Fiyat & maliyet
+            </Link>{" "}
+            tablosundan gelir. Bu figüre özel miktar ve süre girerseniz maliyet{" "}
             <Link className="underline" href="/settings/figures">
               atölye oranlarıyla
             </Link>{" "}
-            hesaplanır. Boş girdi tahminle doldurulmaz.
+            hesaplanır.
           </>
         }
       />
@@ -196,9 +207,19 @@ export function FigureVariantsTab({ productId, data }: { productId: string; data
             sekmesinden “Figür yüksekliği” türünde boy ekleyin.
           </Notice>
         ) : (
-          <ActionForm action={saveFigureVariantAction.bind(null, productId)} submitLabel="Varyasyon ekle" className="grid gap-3 md:grid-cols-4">
-            <VariantFields sizes={sizes} suggested={suggested} />
-          </ActionForm>
+          <div className="space-y-4">
+            <ActionForm action={addAllFigureVariantsAction.bind(null, productId)} submitLabel="Bütün boyları ekle" className="block">
+              <p className="mb-3 text-sm text-muted">Etkin boyların hepsi, bu figürün sunduğu bitişlerle eklenir; fiyatları tablodan gelir.</p>
+            </ActionForm>
+            <details>
+              <summary className="cursor-pointer text-sm text-teal">Tek varyasyon ekle</summary>
+              <div className="mt-3">
+                <ActionForm action={saveFigureVariantAction.bind(null, productId)} submitLabel="Varyasyon ekle" className="grid gap-3 md:grid-cols-4">
+                  <VariantFields sizes={sizes} suggested={suggested} />
+                </ActionForm>
+              </div>
+            </details>
+          </div>
         )}
       </div>
       {variants.length === 0 ? (
@@ -207,7 +228,7 @@ export function FigureVariantsTab({ productId, data }: { productId: string; data
         <ul className="divide-y divide-line text-sm">
           {variants.map((v) => {
             const size = sizeById.get(v.sizeId);
-            const cost = computeFigureUnitCost(v, data.settings, size?.heightIn ?? null);
+            const { unitCost: cost, variant: effective, fromTable } = data.resolved.get(v.id)!;
             const exp = expectedMaterial(size?.heightIn ?? null, data.settings);
             return (
               <li key={v.id} className="px-5 py-3" data-variant={`${size?.label} ${v.finish}`}>
@@ -221,7 +242,10 @@ export function FigureVariantsTab({ productId, data }: { productId: string; data
                     <span>
                       Birim maliyet: <strong>{usd(cost.total)}</strong>
                     </span>
-                    <span>Fiyat: {usd(v.price)}</span>
+                    <span>
+                      Fiyat: {usd(effective.price)}
+                      {fromTable.price && <span className="ml-1 text-xs text-muted">(tablodan)</span>}
+                    </span>
                     <form action={deleteFigureVariantAction.bind(null, productId, v.id)}>
                       <Button variant="ghost" className="text-xs text-burgundy">
                         Sil
@@ -264,7 +288,8 @@ export function FigureVariantsTab({ productId, data }: { productId: string; data
 
 // ───────────────────────────── Fiyat ─────────────────────────────
 
-export function FigurePricingTab({ data }: { data: Data }) {
+export function FigurePricingTab({ productId, data }: { productId: string; data: Data }) {
+  const rawById = new Map(data.rawVariants.map((v) => [v.id, v]));
   const statusLabel = {
     OK: ["green", "Uygun"],
     MISSING_COST: ["amber", "Maliyet eksik"],
@@ -293,11 +318,12 @@ export function FigurePricingTab({ data }: { data: Data }) {
       <Card>
         <CardHeader
           title="Varyasyon bazında kârlılık"
-          description={`Minimum marj %${data.brand.minMarginPct} · Hedef marj %${data.brand.targetMarginPct} · Etsy ücretleri: ${data.fees.name}`}
+          description={`Minimum marj %${data.brand.minMarginPct} · Hedef marj %${data.brand.targetMarginPct} · Etsy ücretleri: ${data.fees.name}. Gri değer Fiyat & maliyet tablosundan gelir; üzerine yazarsanız yalnızca bu figür için geçerli olur.`}
         />
         {data.pricing.length === 0 ? (
           <EmptyState title="Önce varyasyon ekleyin" />
         ) : (
+          <ActionForm action={saveVariantPricesAction.bind(null, productId)} submitLabel="Bu figürün fiyatlarını kaydet" resetOnSuccess={false} className="block [&>div:last-child]:p-5">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-ivory-2 text-left text-[13px] text-muted">
@@ -305,7 +331,9 @@ export function FigurePricingTab({ data }: { data: Data }) {
                   <th className="px-4 py-2">Varyasyon</th>
                   <th className="px-4 py-2">Durum</th>
                   <th className="px-4 py-2">Birim maliyet</th>
-                  <th className="px-4 py-2">Normal fiyat</th>
+                  <th className="px-4 py-2">Normal fiyat $</th>
+                  <th className="px-4 py-2">Ödenen kargo $</th>
+                  <th className="px-4 py-2">Alınan kargo $</th>
                   <th className="px-4 py-2">Alıcının ödediği</th>
                   <th className="px-4 py-2">Katkı kârı</th>
                   <th className="px-4 py-2">Marj</th>
@@ -315,6 +343,8 @@ export function FigurePricingTab({ data }: { data: Data }) {
               </thead>
               <tbody className="divide-y divide-line">
                 {data.pricing.map((r) => {
+                  const raw = rawById.get(r.variantId);
+                  const effective = data.resolved.get(r.variantId)!.variant;
                   const b = r.recommendation?.breakdownAtCurrentPrice;
                   const [tone, label] = statusLabel[r.status];
                   return (
@@ -324,7 +354,20 @@ export function FigurePricingTab({ data }: { data: Data }) {
                         <Badge tone={tone}>{label}</Badge>
                       </td>
                       <td className="px-4 py-2">{usd(r.unitCost.total)}</td>
-                      <td className="px-4 py-2">{usd(r.recommendation?.customerFacingPrice ?? null)}</td>
+                      {(["price", "shippingCost", "shippingCharged"] as const).map((k) => (
+                        <td key={k} className="px-2 py-1">
+                          <Input
+                            name={`${k}:${r.variantId}`}
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            className="min-w-24 px-2 py-1.5 text-right"
+                            aria-label={`${r.label}: ${{ price: "normal fiyat", shippingCost: "ödenen kargo", shippingCharged: "alınan kargo" }[k]}`}
+                            defaultValue={val(raw?.[k])}
+                            placeholder={val(effective[k])}
+                          />
+                        </td>
+                      ))}
                       <td className="px-4 py-2">{usd(r.salePrice)}</td>
                       <td className={cn("px-4 py-2", b && b.contributionProfit < 0 && "text-burgundy")}>{usd(b?.contributionProfit)}</td>
                       <td className="px-4 py-2">{b?.contributionMarginPct === null || !b ? "—" : `%${b.contributionMarginPct}`}</td>
@@ -336,6 +379,7 @@ export function FigurePricingTab({ data }: { data: Data }) {
               </tbody>
             </table>
           </div>
+          </ActionForm>
         )}
       </Card>
     </div>

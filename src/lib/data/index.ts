@@ -95,8 +95,9 @@ export const getStorage = cache(async (bucket: "artwork" | "mockups" = "artwork"
   return new LocalStorage(path.resolve(env().DATA_DIR, "storage"));
 });
 
-export async function audit(action: string, entityType: string, entityId: string | null, details: Record<string, unknown> = {}) {
+/** `target`: etkin mağaza dışındaki bir mağazada yapılan işlem o mağazanın kaydına yazılır. */
+export async function audit(action: string, entityType: string, entityId: string | null, details: Record<string, unknown> = {}, target?: Repository) {
   const user = await requireUser();
-  const repo = await getRepository();
+  const repo = target ?? (await getRepository());
   await repo.logActivity({ actor: user.label, action, entityType, entityId, details });
 }

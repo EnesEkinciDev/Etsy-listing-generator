@@ -546,6 +546,9 @@ describe("Supabase migration'ları", () => {
     await db.query(`insert into figure_size_costs (workspace_id, size_id, finish, material_cost, print_cost) values ($1,$2,'PAINTED',5,3)`, [WS, s12]);
     // boyasızda boyama maliyeti olmaz; aynı boy+bitiş iki kez olmaz; başka mağazanın boyu reddedilir
     await expect(db.query(`insert into figure_size_costs (workspace_id, size_id, finish, paint_cost) values ($1,$2,'UNPAINTED',4)`, [WS, s12])).rejects.toThrow();
+    // Satış fiyatı ve alıcıdan alınan kargo aynı satırda; negatif olamaz
+    await db.query(`update figure_size_costs set sale_price = 160, shipping_charged = 0 where size_id = $1`, [s12]);
+    await expect(db.query(`update figure_size_costs set sale_price = -1 where size_id = $1`, [s12])).rejects.toThrow();
     await expect(db.query(`insert into figure_size_costs (workspace_id, size_id, finish) values ($1,$2,'PAINTED')`, [WS, s12])).rejects.toThrow();
     const ws2 = (await db.query<{ id: string }>(`insert into workspaces (name) values ('Size WS2') returning id`)).rows[0].id;
     await expect(db.query(`insert into figure_size_costs (workspace_id, size_id, finish) values ($1,$2,'PAINTED')`, [ws2, s8])).rejects.toThrow();

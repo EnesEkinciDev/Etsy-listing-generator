@@ -46,7 +46,7 @@ export const PERMISSIONS = [
   {
     key: "price-management",
     label: "Fiyat yönetimi",
-    description: "Müşteri fiyat listesini (varsayılan ve müşteriye özel fiyatlar) ekler, değiştirir, siler ve siparişe elle tutar girer. Diğer üyeler fiyat listesini yalnızca görür ve uygular.",
+    description: "Müşteri fiyat listesini (varsayılan ve müşteriye özel fiyatlar) ekler, değiştirir, siler, siparişe elle tutar girer ve Fiyat & maliyet tablosundaki satış fiyatlarını değiştirir. Diğer üyeler fiyat listesini yalnızca görür ve uygular.",
   },
   {
     key: "prompt-management",
@@ -96,11 +96,11 @@ const PERMISSION_PATHS: [string, PermissionKey][] = [["/prompts", "prompt-manage
 const OPEN_PATHS = ["/erisim-yok", "/sifre-belirle", "/api/csv-templates", "/kurulum", "/ana-panel", "/platform"];
 
 /** API rotaları → modül. Listede olmayan API rotaları herkese açık değildir: en yakın modül seçilir. */
-const API_MODULES: [string, ModuleKey][] = [
+const API_MODULES: [string, ModuleKey, ModuleKey?][] = [
   // Müşteri üretimi sayfaları (modül href'i /clients altında değil)
   ["/client-orders", "clients"],
-  ["/sizes", "clients"],
-  ["/materials", "clients"],
+  ["/sizes", "clients", "products"],
+  ["/materials", "clients", "products"],
   ["/channels", "listings"],
   ["/api/channels", "listings"],
   ["/api/listings", "listings"],
@@ -116,7 +116,8 @@ export type PathRequirement =
   | { kind: "admin" }
   | { kind: "portal" }
   | { kind: "permission"; permission: PermissionKey }
-  | { kind: "module"; module: ModuleKey };
+  /** `alt`: bu modül de yeterlidir (iki bölümün ortak sayfaları). */
+  | { kind: "module"; module: ModuleKey; alt?: ModuleKey };
 
 const under = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
@@ -126,7 +127,7 @@ export function requirementFor(pathname: string): PathRequirement {
   if (under(pathname, ADMIN_PREFIX)) return { kind: "admin" };
   if (under(pathname, PORTAL_PREFIX)) return { kind: "portal" };
   for (const [prefix, p] of PERMISSION_PATHS) if (under(pathname, prefix)) return { kind: "permission", permission: p };
-  for (const [prefix, m] of API_MODULES) if (under(pathname, prefix)) return { kind: "module", module: m };
+  for (const [prefix, m, alt] of API_MODULES) if (under(pathname, prefix)) return { kind: "module", module: m, ...(alt && { alt }) };
   if (pathname === "/" || pathname === "") return { kind: "module", module: "dashboard" };
   for (const m of MODULES) if (m.href !== "/" && under(pathname, m.href)) return { kind: "module", module: m.key };
   // Bilinmeyen yollar (404 vb.) yalnızca genel bakış yetkisi olanlara.
@@ -156,7 +157,7 @@ export function isPathAllowed(member: (Pick<MemberAccess, "role" | "modules"> & 
   if (req.kind === "open" || req.kind === "portal") return true;
   if (req.kind === "admin") return isAdmin(member);
   if (req.kind === "permission") return hasPermission(member, req.permission);
-  return canUseModule(member, req.module);
+  return canUseModule(member, req.module) || (req.alt !== undefined && canUseModule(member, req.alt));
 }
 
 /**

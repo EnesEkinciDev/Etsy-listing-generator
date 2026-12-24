@@ -409,7 +409,7 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     sortField: "createdAt",
     hasCreatedAt: true,
     hasUpdatedAt: true,
-    numeric: ["materialCost", "printCost", "prepCost", "paintCost", "packagingCost", "shippingCost", "otherCost", "printHours"],
+    numeric: ["materialCost", "printCost", "prepCost", "paintCost", "packagingCost", "shippingCost", "otherCost", "salePrice", "shippingCharged", "printHours"],
     arrays: [],
     unique: [["sizeId", "finish"]],
     children: [],

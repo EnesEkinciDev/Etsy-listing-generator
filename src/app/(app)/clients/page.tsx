@@ -109,7 +109,7 @@ export default async function ClientsPage() {
         title="Varsayılan fiyat listesi"
         description={
           figureSizes.length
-            ? "Tüm müşterilere uygulanır. Boy fiyatlarını en kolay “Boyutlar & maliyet” sayfasından girersiniz; burada ürün adına (SKU/kelime) özel fiyat ekleyin. Müşteriye özel fiyat varsayılanın önüne geçer."
+            ? "Tüm müşterilere uygulanır. Boy fiyatlarını en kolay “Fiyat & maliyet” sayfasından girersiniz; burada ürün adına (SKU/kelime) özel fiyat ekleyin. Müşteriye özel fiyat varsayılanın önüne geçer."
             : "Tüm müşterilere uygulanır. Bir müşteriye farklı fiyat vermek için müşteri sayfasından özel fiyat ekleyin; özel fiyat varsayılanın önüne geçer."
         }
       />

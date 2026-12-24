@@ -245,6 +245,8 @@ export interface FigurePricingInput {
   variant: FigureVariant;
   label: string;
   heightIn: number | null;
+  /** Önceden hesaplanmış birim maliyet (Fiyat & maliyet tablosundan). Yoksa atölye oranlarıyla hesaplanır. */
+  unitCost?: FigureUnitCost;
 }
 
 /**
@@ -254,8 +256,8 @@ export interface FigurePricingInput {
  */
 export function priceFigureVariants(rows: FigurePricingInput[], fees: FeeSchedule, opts: RecommendationOptions, s: FigureShopSettings): FigurePricingRow[] {
   const discountPct = s.activeSalePct ? s.activeSalePct / 100 : 0;
-  return rows.map(({ variant: v, label, heightIn }) => {
-    const unitCost = computeFigureUnitCost(v, s, heightIn);
+  return rows.map(({ variant: v, label, heightIn, unitCost: known }) => {
+    const unitCost = known ?? computeFigureUnitCost(v, s, heightIn);
     const salePrice = v.price === null ? null : r2(v.price * (1 - discountPct));
     if (unitCost.total === null || v.shippingCost === null || v.shippingCharged === null) {
       return { variantId: v.id, label, unitCost, salePrice, status: "MISSING_COST", recommendation: null };

@@ -9,6 +9,8 @@ import {
   type FigureListingDraft,
   type ListingContext,
 } from "@/lib/domain/figures";
+import { resolveVariant } from "@/lib/domain/figure-pricing";
+import { usageCost } from "@/lib/domain/figure-materials";
 import { mergeFigureAiListing, type FigureListingAi } from "@/lib/domain/figure-listing-ai";
 import { validateTags, validateTitle } from "@/lib/domain/etsy-validation";
 import { findUnverifiedClaims } from "@/lib/domain/readiness";
@@ -20,16 +22,28 @@ import type { Product } from "@/lib/domain/types";
  * hesaplamayı kullanır.
  */
 export async function figureReadiness(repo: Repository, product: Product) {
-  const [specs, variants, sizes, fees, brand] = await Promise.all([
+  const [specs, rawVariants, sizes, fees, brand, sizeCosts, materials, usages] = await Promise.all([
     repo.list("figureSpecs", { where: { productId: product.id }, limit: 1 }),
     repo.list("figureVariants", { where: { productId: product.id } }),
     repo.listSizes(),
     repo.getActiveFeeSchedule(),
     repo.getBrandSettings(),
+    repo.list("figureSizeCosts", { limit: 10_000 }),
+    repo.list("figureMaterials", { limit: 10_000 }),
+    repo.list("figureMaterialUsage", { limit: 100_000 }),
   ]);
   const spec = specs[0] ?? null;
   const settings = figureSettingsOf(brand);
   const sizeById = new Map(sizes.map((s) => [s.id, s]));
+  const resolved = new Map(
+    rawVariants.map((v) => {
+      const row = sizeCosts.find((c) => c.sizeId === v.sizeId && c.finish === v.finish) ?? null;
+      const usage = usageCost(usages.filter((u) => u.sizeId === v.sizeId && u.finish === v.finish), materials);
+      return [v.id, resolveVariant(v, row, usage, settings, sizeById.get(v.sizeId)?.heightIn ?? null)] as const;
+    }),
+  );
+  // Boş fiyat/kargo alanları Fiyat & maliyet tablosundan doldurulmuş hâli; düzenleme formu rawVariants kullanır.
+  const variants = rawVariants.map((v) => resolved.get(v.id)!.variant);
   const active = variants.filter((v) => v.active);
   const sorted = [...active].sort(
     (a, b) => (sizeById.get(a.sizeId)?.heightIn ?? 0) - (sizeById.get(b.sizeId)?.heightIn ?? 0) || a.finish.localeCompare(b.finish),
@@ -37,7 +51,7 @@ export async function figureReadiness(repo: Repository, product: Product) {
   const pricing = priceFigureVariants(
     sorted.map((v) => {
       const s = sizeById.get(v.sizeId);
-      return { variant: v, label: `${s?.label ?? "?"} · ${v.finish === "PAINTED" ? "Painted" : "Unpainted"}`, heightIn: s?.heightIn ?? null };
+      return { variant: v, label: `${s?.label ?? "?"} · ${v.finish === "PAINTED" ? "Painted" : "Unpainted"}`, heightIn: s?.heightIn ?? null, unitCost: resolved.get(v.id)!.unitCost };
     }),
     fees,
     { minMarginPct: brand.minMarginPct, targetMarginPct: brand.targetMarginPct },
@@ -58,7 +72,7 @@ export async function figureReadiness(repo: Repository, product: Product) {
     sizes: usedSizes.map((s) => ({ label: s.label, verification: s.verification })),
     listing,
   });
-  return { spec, variants, sizes, fees, brand, settings, pricing, listing, templateListing, ai, listingContext, readiness };
+  return { spec, variants, rawVariants, resolved, sizes, fees, brand, settings, pricing, listing, templateListing, ai, listingContext, readiness };
 }
 
 async function latestFigureAi(repo: Repository, productId: string): Promise<FigureListingAi | null> {
