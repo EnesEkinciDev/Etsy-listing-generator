@@ -166,6 +166,77 @@ export async function saveFigureVariantAction(productId: string, _: ActionState,
   return { ok: "Varyasyon kaydedildi." };
 }
 
+/** Mağazadaki her etkin boyu, ürünün sunduğu bitişlerle ekler; fiyat ve maliyet Fiyat & maliyet tablosundan gelir. */
+export async function addAllFigureVariantsAction(productId: string, _: ActionState): Promise<ActionState> {
+  void _;
+  await requireAnyModule("products", "settings");
+  const ctx = await requireFigureProduct(productId);
+  if (ctx.error !== null) return { error: ctx.error };
+  const { repo } = ctx;
+  const [sizes, existing, [spec]] = await Promise.all([
+    repo.listSizes(),
+    repo.list("figureVariants", { where: { productId }, limit: 1000 }),
+    repo.list("figureSpecs", { where: { productId }, limit: 1 }),
+  ]);
+  const have = new Set(existing.map((v) => `${v.sizeId}|${v.finish}`));
+  const finishes = spec?.finishes.length ? spec.finishes : FIGURE_FINISHES;
+  const rows = sizes
+    .filter((s) => s.kind === "FIGURE_HEIGHT" && s.active)
+    .flatMap((s) => finishes.filter((f) => !have.has(`${s.id}|${f}`)).map((finish) => ({ ...EMPTY_VARIANT, productId, sizeId: s.id, finish })));
+  if (rows.length === 0) return { ok: "Bütün boylar zaten ekli." };
+  try {
+    await repo.insert("figureVariants", rows);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  await audit("figure.variant.add_all", "product", productId, { count: rows.length });
+  revalidatePath(`/products/${productId}`);
+  return { ok: `${rows.length} varyasyon eklendi.` };
+}
+
+const EMPTY_VARIANT = {
+  printMaterial: null,
+  materialQty: null,
+  printHours: null,
+  prepHours: null,
+  paintHours: null,
+  extraCost: null,
+  packagingCost: null,
+  shippingCost: null,
+  shippingCharged: null,
+  price: null,
+  currency: "USD",
+  costSource: null,
+  costVerifiedAt: null,
+  active: true,
+};
+
+const variantPriceSchema = z.object({ price: money("Fiyat"), shippingCost: money("Ödenen kargo"), shippingCharged: money("Alınan kargo") });
+
+/** Ürünün Fiyat sekmesi: varyasyon başına ürüne özel fiyat ve kargo. Boş alan tablodaki değere döner. */
+export async function saveVariantPricesAction(productId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAnyModule("products", "settings");
+  const ctx = await requireFigureProduct(productId);
+  if (ctx.error !== null) return { error: ctx.error };
+  const variants = await ctx.repo.list("figureVariants", { where: { productId }, limit: 1000 });
+  const changes = [];
+  for (const v of variants) {
+    if (!fd.has(`price:${v.id}`)) continue;
+    const p = variantPriceSchema.safeParse({ price: fd.get(`price:${v.id}`), shippingCost: fd.get(`shippingCost:${v.id}`), shippingCharged: fd.get(`shippingCharged:${v.id}`) });
+    if (!p.success) return { error: p.error.issues[0].message };
+    if (p.data.price !== v.price || p.data.shippingCost !== v.shippingCost || p.data.shippingCharged !== v.shippingCharged) changes.push({ id: v.id, data: p.data });
+  }
+  if (changes.length === 0) return { ok: "Değişiklik yok." };
+  try {
+    for (const c of changes) await ctx.repo.update("figureVariants", c.id, c.data);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  await audit("figure.variant.prices", "product", productId, { changes });
+  revalidatePath(`/products/${productId}`);
+  return { ok: `${changes.length} varyasyonun fiyatı kaydedildi.` };
+}
+
 export async function deleteFigureVariantAction(productId: string, variantId: string) {
   await requireAnyModule("products", "settings");
   const ctx = await requireFigureProduct(productId);

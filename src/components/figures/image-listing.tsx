@@ -132,7 +132,7 @@ export function ImageListingStudio({ profile, visionProviders, sizeOptions = [] 
         <Field
           label={sizeOptions.length > 0 ? "Listede olmayan boylar" : "Boylar"}
           htmlFor="il-sizes"
-          hint={`${sizeOptions.length > 0 ? "" : "Boy listesi boş (Boyutlar & maliyet sayfasından ekleyebilirsiniz). "}Virgülle ayırın, birim yazın: 6 in, 8 in, 30 cm. Birimsiz boy bilinmiyor sayılır.`}
+          hint={`${sizeOptions.length > 0 ? "" : "Boy listesi boş (Fiyat & maliyet sayfasından ekleyebilirsiniz). "}Virgülle ayırın, birim yazın: 6 in, 8 in, 30 cm. Birimsiz boy bilinmiyor sayılır.`}
         >
           <Input id="il-sizes" value={fields.sizes ?? ""} onChange={(e) => set("sizes", e.target.value)} />
         </Field>

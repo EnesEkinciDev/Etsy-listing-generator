@@ -41,7 +41,7 @@ const I = {
   clients: { href: "/clients", label: "Müşteriler", hint: "Üretim yaptığınız müşteriler, siparişleri, fiyat listeleri ve kazançları." },
   applications: { href: "/admin/basvurular", label: "Başvurular", hint: "Kayıt başvurularını onaylayın: mağaza sahibi kendi mağazasını kurar, üretim müşterisi portal daveti alır." },
   clientOrders: { href: "/client-orders", label: "Müşteri siparişleri", hint: "Tüm müşterilerin siparişleri tek listede: müşteri, durum ve boya göre filtreleyin, durumu güncelleyin." },
-  sizes: { href: "/sizes", label: "Boyutlar & maliyet", hint: "Figür boylarını ekleyin, her boy için maliyet kalemlerini ve müşteri fiyatını girin." },
+  sizes: { href: "/sizes", label: "Fiyat & maliyet", hint: "Her boy için boyasız ve boyalı üretim, işçilik, ambalaj, kargo ve satış fiyatını tek tabloda düzenleyin." },
   materials: { href: "/materials", label: "Malzemeler", hint: "Reçine, filament, boya ve sarfların paket fiyatları; birim fiyat ve boy maliyeti buradan hesaplanır." },
   settings: { href: "/settings", label: "Ayarlar", tab: "Mağaza & anahtarlar", hint: "Marka, mağazalar, üretim ücretleri ve entegrasyon anahtarları." },
   prompts: { href: "/prompts", label: "AI promptları", hint: "“AI ile oluştur”un ilan yazarken izlediği talimatlar: duvar kâğıdı ve 3D yan yana." },
@@ -55,14 +55,14 @@ const S = {
     key: "products",
     label: "Ürünler",
     hint: "Ürün kartları, tasarım, mockup ve fiyat.",
-    items: [I.products, I.designStudio, I.mockups, I.pricing],
+    items: [I.products, I.sizes, I.materials, I.designStudio, I.mockups, I.pricing],
   },
   marketing: { key: "marketing", label: "Pazarlama", hint: "Etsy ilanları ve Pinterest pinleri.", items: [I.listings, I.imageListing, I.pinterest] },
   clients: {
     key: "clients",
     label: "Müşteriler",
     hint: "Üretim yaptığınız müşteriler, siparişleri ve fiyatları.",
-    items: [I.clientOrders, I.clients, I.sizes, I.materials],
+    items: [I.clientOrders, I.clients],
   },
   reports: { key: "reports", label: "Raporlar", hint: "Satış ve trafik verisi.", items: [I.analytics, I.automations] },
   settings: {
@@ -86,6 +86,7 @@ export const NAV_SECTIONS: Record<BusinessType, NavSection[]> = {
 export const AGENCY_NAV: NavItem[] = [
   { href: "/ana-panel", label: "Ajans özeti", hint: "Tüm mağazalar, bekleyen başvurular ve açık müşteri siparişleri." },
   { href: "/ana-panel/magazalar", label: "Tüm mağazalar", hint: "Her müşteri mağazası; paneli tek tıkla açılır." },
+  { href: "/ana-panel/fiyatlar", label: "Figür fiyatları", hint: "Mağaza seçin; boy ve boyama durumuna göre maliyet ve fiyatları düzenleyin." },
   { href: "/admin/basvurular", label: "Başvurular", hint: "Yeni müşteri başvurularını onaylayın." },
   { href: "/ana-panel/kullanicilar", label: "Kullanıcılar & yetkiler", hint: "Hangi e-posta hangi paneli görür." },
   { href: "/ana-panel/ayarlar", label: "Ana ayarlar", hint: "Bütün mağazalara yansıyan varsayılanlar." },
