@@ -16,13 +16,12 @@ export default async function ApplyPage({ searchParams }: PageProps<"/basvuru">)
       <main className="flex-1 py-14 lg:py-24">
         <div className="mx-auto grid w-full max-w-[84rem] gap-12 px-5 sm:px-10 lg:grid-cols-[1fr_1.35fr] lg:gap-20">
           <div>
-            <h1 className="text-balance text-5xl leading-[1.08] sm:text-6xl">Hesap başvurusu</h1>
+            <h1 className="text-balance text-5xl leading-[1.08] sm:text-6xl">Figürlerinizi konuşalım</h1>
             <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">
-              Etsy&apos;de sattığınız 3D figürleri bize ürettirebilir ya da kendi mağazanızı Craftspire ile yönetebilirsiniz. Formu doldurun;
-              başvurunuzu inceleyip onaylarsak e-postanıza davet gelir.
+              Ne sattığınızı, hangi boyda ve ayda kaç sipariş çıktığını yazın. Başvurunuzu okur, onaylarsak size davet yollarız.
             </p>
             <ol className="mt-10 max-w-md">
-              {["Formu gönderin", "Başvurunuzu inceleyelim", "Onayda davet e-postanıza gelsin"].map((t, i) => (
+              {["Siz anlatın", "Biz okuyalım", "Davet e-postanıza düşsün"].map((t, i) => (
                 <li key={t} className="flex items-baseline gap-5 border-t border-line py-4 last:border-b">
                   <span className="font-serif text-2xl">{i + 1}</span>
                   {t}
