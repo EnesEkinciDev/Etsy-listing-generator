@@ -10,6 +10,7 @@ import { requireUser } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
 import { audit } from "@/lib/data";
 import { listShops } from "@/lib/data/shops";
+import { existingAccountNote } from "@/lib/domain/account-access";
 import { normalizeModules, normalizePermissions, ROLES } from "@/lib/domain/access";
 import { formObject, zodFieldErrors } from "@/lib/forms";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -57,7 +58,7 @@ export async function inviteMemberAction(_: ActionState, fd: FormData): Promise<
   return {
     ok: invited.invited
       ? `${v.email} adresine davet e-postası gönderildi. Bağlantıyla şifresini belirleyip giriş yapacak.`
-      : `${v.email} zaten kayıtlı; ekibe eklendi. Mevcut şifresiyle giriş yapabilir.`,
+      : `Ekibe eklendi. ${existingAccountNote(v.email, invited)}`,
   };
 }
 
@@ -136,7 +137,7 @@ export async function invitePlatformUserAction(_: ActionState, fd: FormData): Pr
   return {
     ok: r.invited
       ? `${p.data.email} adresine davet gönderildi. Şifresini belirleyip ${next}.`
-      : `${p.data.email} zaten kayıtlı; mevcut şifresiyle giriş yapabilir. Yetkisi kaydedildi.`,
+      : `Yetkisi kaydedildi. ${existingAccountNote(p.data.email, r)}`,
   };
 }
 

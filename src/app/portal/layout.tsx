@@ -34,6 +34,11 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
               </form>
             )}
             {portal.kind !== "local" && <span className="truncate">{portal.user.label}</span>}
+            {portal.kind !== "local" && (
+              <Link className="text-ivory hover:underline" href="/sifre-belirle">
+                Şifremi değiştir
+              </Link>
+            )}
             <form action={logoutAction}>
               <button className="text-ivory hover:underline">Çıkış yap</button>
             </form>

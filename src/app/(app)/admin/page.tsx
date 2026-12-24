@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { sendMemberEmailAction } from "@/app/actions/accounts";
 import { inviteMemberAction, removeMemberAction, updateMemberAction } from "@/app/actions/team";
 import { ModuleCheckboxes, PermissionCheckboxes } from "@/components/clients/module-checkboxes";
 import { ActionForm } from "@/components/settings-forms";
 import { Badge, Button, Card, CardHeader, Field, Input, Notice, PageHeader, Select } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/access";
+import { authStatuses } from "@/lib/auth/accounts";
 import { inviteAvailable } from "@/lib/auth/invite";
 import { requireUser } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
@@ -47,6 +49,8 @@ export default async function AdminPage() {
   const [shop, shops] = await Promise.all([getActiveShop(), listShops()]);
   const local = backendMode() === "local";
   const members = local ? [] : await listMembers(shop.id);
+  const canEmail = !local && inviteAvailable();
+  const statuses = canEmail ? await authStatuses() : null;
   const platformAdmin = !local && (await isPlatformAdmin());
 
   return (
@@ -95,6 +99,7 @@ export default async function AdminPage() {
                   <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
                     <span className="font-medium">{m.email}</span>
                     {m.userId === me.id && <Badge tone="teal">Siz</Badge>}
+                    {statuses?.get(m.userId)?.pending && <Badge tone="amber">Davet bekliyor</Badge>}
                     <Badge tone={m.role === "OWNER" ? "gold" : "neutral"}>{ROLE_LABELS[m.role].split(" (")[0]}</Badge>
                     <span className="text-xs text-muted">
                       {m.role === "OWNER" || m.modules === null
@@ -123,6 +128,17 @@ export default async function AdminPage() {
                       <ModuleCheckboxes selected={m.modules} idPrefix={`mod-${m.userId}`} />
                       <PermissionCheckboxes selected={m.permissions} idPrefix={`perm-${m.userId}`} />
                     </ActionForm>
+                    {canEmail && m.userId !== me.id && (
+                      <div className="mt-4">
+                        <ActionForm
+                          action={sendMemberEmailAction.bind(null, m.userId)}
+                          submitLabel={statuses?.get(m.userId)?.pending ? "Daveti yeniden gönder" : "Şifre yenileme e-postası gönder"}
+                          variant="secondary"
+                        >
+                          {null}
+                        </ActionForm>
+                      </div>
+                    )}
                     {m.userId !== me.id && (
                       <form action={removeMemberAction.bind(null, m.userId)} className="mt-3">
                         <Button variant="danger" className="text-xs">

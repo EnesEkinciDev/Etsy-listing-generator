@@ -15,8 +15,10 @@ import { OrderUpdateForm } from "@/components/clients/order-update-form";
 import { PriceRulesCard } from "@/components/clients/price-rules";
 import { EarningsTable, MonthlySummaryCard, OrderStats, OrdersTable } from "@/components/clients/tables";
 import { ActionForm } from "@/components/settings-forms";
-import { Button, Card, CardHeader, Field, Input, Notice, PageHeader, Textarea } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, Field, Input, Notice, PageHeader, Textarea } from "@/components/ui";
 import { getMemberAccess, requireModule } from "@/lib/auth/access";
+import { sendClientUserEmailAction } from "@/app/actions/accounts";
+import { authStatuses } from "@/lib/auth/accounts";
 import { inviteAvailable } from "@/lib/auth/invite";
 import { backendMode } from "@/lib/config/env";
 import { getRepository } from "@/lib/data";
@@ -54,6 +56,7 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
   const month = typeof q === "string" && /^\d{4}-\d{2}$/.test(q) ? q : currentMonth();
   const existing = earnings.find((e) => e.periodMonth.startsWith(month)) ?? null;
   const owner = isAdmin(access);
+  const statuses = owner && backendMode() === "supabase" ? await authStatuses() : null;
   const canPrice = hasPermission(access, "price-management");
 
   return (
@@ -141,8 +144,20 @@ export default async function ClientDetailPage({ params, searchParams }: PagePro
             ) : (
               <ul className="space-y-2 text-sm">
                 {users.map((u) => (
-                  <li key={u.userId} className="flex items-center justify-between gap-2">
-                    <span>{u.email}</span>
+                  <li key={u.userId} className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {u.email} {statuses?.get(u.userId)?.pending && <Badge tone="amber">Davet bekliyor</Badge>}
+                    </span>
+                    {owner && inviteAvailable() && (
+                      <ActionForm
+                        action={sendClientUserEmailAction.bind(null, id, u.userId)}
+                        submitLabel={statuses?.get(u.userId)?.pending ? "Daveti yeniden gönder" : "Şifre yenileme e-postası gönder"}
+                        variant="secondary"
+                        className="grid gap-2"
+                      >
+                        {null}
+                      </ActionForm>
+                    )}
                     {owner && (
                       <form action={removeClientUserAction.bind(null, id, u.userId)}>
                         <Button variant="ghost" className="text-xs text-burgundy">
