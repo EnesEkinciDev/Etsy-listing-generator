@@ -1,6 +1,9 @@
+import Link from "next/link";
+import { createAccountLinkAction, sendAccountEmailAction, setAccountPasswordAction } from "@/app/actions/accounts";
 import { invitePlatformUserAction, removeShopSetupAction, setMainAccessAction } from "@/app/actions/team";
 import { ActionForm } from "@/components/settings-forms";
 import { Badge, Button, Card, CardHeader, Field, Input, Notice, PageHeader, Select } from "@/components/ui";
+import { authStatuses } from "@/lib/auth/accounts";
 import { inviteAvailable } from "@/lib/auth/invite";
 import { backendMode } from "@/lib/config/env";
 import { ROLE_LABELS } from "@/lib/domain/access";
@@ -23,6 +26,8 @@ export default async function PlatformUsersPage() {
   await requirePlatformAdmin();
   const accounts = (await listPlatformAccounts()) ?? [];
   const local = backendMode() === "local";
+  const canManage = !local && inviteAvailable();
+  const statuses = canManage ? await authStatuses() : null;
   return (
     <div className="space-y-6">
       <PageHeader
@@ -43,12 +48,14 @@ export default async function PlatformUsersPage() {
         <CardHeader title="Hesaplar" description={`${accounts.length} hesap`} />
         <div className="divide-y divide-line" data-testid="platform-accounts">
           {accounts.map((a) => {
+            const status = statuses?.get(a.userId);
             const editable = !local && !a.isMe;
             const summary = (
               <>
                 <span className="font-medium">{a.email}</span>
                 {a.isMe && <Badge>Siz</Badge>}
                 <Badge tone={PANEL_TONES[a.panel]}>{PANEL_LABELS[a.panel]}</Badge>
+                {status?.pending && <Badge tone="amber">Davet bekliyor</Badge>}
                 <span className="text-xs text-muted">{reach(a)}</span>
               </>
             );
@@ -56,6 +63,11 @@ export default async function PlatformUsersPage() {
               return (
                 <div key={a.userId} className="flex flex-wrap items-center gap-2 px-5 py-3 text-sm" data-account={a.email}>
                   {summary}
+                  {!local && a.isMe && (
+                    <Link className="text-xs text-teal underline" href="/sifre-belirle">
+                      Şifremi değiştir
+                    </Link>
+                  )}
                 </div>
               );
             }
@@ -65,6 +77,31 @@ export default async function PlatformUsersPage() {
                   <span className="inline-flex flex-wrap items-center gap-2 align-middle">{summary}</span>
                 </summary>
                 <div className="mt-3 max-w-2xl space-y-3 text-sm">
+                  {canManage && (
+                    <section className="space-y-4 border-b border-line pb-4" aria-label="Giriş ve şifre" data-testid="account-access">
+                      <p className="text-muted">
+                        {status?.pending
+                          ? "Bu kişi davetini henüz kabul etmedi. E-postadaki bağlantı kısa sürede geçersiz olur; yenisini gönderin ya da bağlantıyı kendiniz iletin."
+                          : "Şifresini unuttuysa e-posta gönderin, bağlantıyı kendiniz iletin ya da yeni bir şifre verin."}
+                      </p>
+                      <ActionForm
+                        action={sendAccountEmailAction.bind(null, a.userId)}
+                        submitLabel={!status ? "Davet / şifre e-postası gönder" : status.pending ? "Daveti yeniden gönder" : "Şifre yenileme e-postası gönder"}
+                        variant="secondary"
+                        className="grid gap-3"
+                      >
+                        {null}
+                      </ActionForm>
+                      <ActionForm action={createAccountLinkAction.bind(null, a.userId)} submitLabel="Bağlantı oluştur" variant="secondary" className="grid gap-3">
+                        {null}
+                      </ActionForm>
+                      <ActionForm action={setAccountPasswordAction.bind(null, a.userId)} submitLabel="Yeni şifreyi kaydet" variant="secondary" className="grid gap-3">
+                        <Field label="Yeni şifre" htmlFor={`pw-${a.userId}`} hint="En az 12 karakter. Kaydedince kişinin açık oturumları kapanır.">
+                          <Input id={`pw-${a.userId}`} name="password" type="text" autoComplete="off" spellCheck={false} minLength={12} maxLength={72} required />
+                        </Field>
+                      </ActionForm>
+                    </section>
+                  )}
                   {a.panel === "MAIN" ? (
                     <ActionForm action={setMainAccessAction.bind(null, a.userId)} submitLabel="Ana panel yetkisini kaldır" variant="secondary" resetOnSuccess={false} className="grid gap-3">
                       <input type="hidden" name="op" value="revoke" />

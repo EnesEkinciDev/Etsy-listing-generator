@@ -5,6 +5,7 @@ import { homePath } from "@/lib/auth/home";
 import { requireUser } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
 import { audit } from "@/lib/data";
+import { authErrorMessage, passwordField } from "@/lib/domain/account-access";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export interface PasswordState {
@@ -13,7 +14,7 @@ export interface PasswordState {
 
 const schema = z
   .object({
-    password: z.string().min(12, "Şifre en az 12 karakter olmalı.").max(128, "Şifre en fazla 128 karakter olabilir."),
+    password: passwordField,
     confirm: z.string(),
   })
   .refine((v) => v.password === v.confirm, { message: "Şifreler eşleşmiyor.", path: ["confirm"] });
@@ -27,7 +28,7 @@ export async function setPasswordAction(_: PasswordState, formData: FormData): P
 
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
-  if (error) return { error: "Şifre kaydedilemedi. Bağlantının süresi dolmuş olabilir; yeni davet veya sıfırlama e-postası isteyin." };
+  if (error) return { error: `Şifre kaydedilemedi: ${authErrorMessage(error)}` };
 
   await audit("auth.password_set", "user", user.id);
   redirect(await homePath(supabase));

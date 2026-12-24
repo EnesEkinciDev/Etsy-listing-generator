@@ -89,6 +89,11 @@ uygulama açıldıktan sonra **Ayarlar → Entegrasyonlar** ekranından girilir.
 - **3D müşterileri** (`/clients`, figür mağazası): müşteri kaydı, sipariş durumu/takip kodu, aylık kazanç + üretim payı,
   portal daveti. Müşteri kullanıcıları ekip üyesi değildir; giriş yaptıklarında `/portal`'a yönlenir ve RLS ile
   yalnızca kendi kayıtlarını görürler. Sipariş dosyası: Etsy Order Items / Orders CSV'si veya .xlsx.
+- **Yeniden davet ve şifre**: Ana panel → Kullanıcılar & yetkiler'de hesap satırı açılınca davet yeniden gönderilir, elden iletilecek
+  tek kullanımlık bağlantı oluşturulur ya da yeni şifre verilir. Mağaza sahibi kendi üyesine ve müşterisine yalnızca e-posta gönderebilir.
+  Kullanıcı kendisi `/login/sifremi-unuttum` ile yeni bağlantı ister.
+- Bağlantı ömrü Supabase'ten gelir (varsayılan 1 saat): Authentication → Sign In / Providers → Email → **Email OTP Expiration**
+  (en çok 86400 saniye = 24 saat). Varsayılan e-posta servisi saatte çok az e-posta gönderir; sınır dolunca bağlantıyı elden iletin.
 - Davet için Vercel'de `SUPABASE_SERVICE_ROLE_KEY` gerekir (yalnızca sunucuda kullanılır). Davet bağlantısı
   Supabase Auth → URL Configuration → Redirect URLs listesinde `https://<alan-adı>/login` olmalıdır; yoksa Site URL'ye düşer
   (o da çalışır).

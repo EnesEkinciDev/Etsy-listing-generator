@@ -31,7 +31,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           {linkError && (
             <div className="mb-4">
               <Notice title="Bağlantı geçersiz">
-                E-postadaki bağlantının süresi dolmuş ya da daha önce kullanılmış. Yeni bir davet veya şifre sıfırlama e-postası isteyin.
+                E-postadaki bağlantının süresi dolmuş ya da daha önce kullanılmış. Aşağıdaki “Şifremi unuttum” ile kendinize yeni bağlantı gönderebilirsiniz.
               </Notice>
             </div>
           )}
@@ -43,6 +43,13 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             </Notice>
           ) : (
             <LoginForm mode={mode} />
+          )}
+          {mode === "supabase" && (
+            <p className="mt-4 text-sm">
+              <Link className="text-teal underline" href="/login/sifremi-unuttum">
+                Şifremi unuttum
+              </Link>
+            </p>
           )}
           {(mode === "supabase" || localAuthConfigured()) && (
             <p className="mt-6 border-t border-line pt-4 text-sm">

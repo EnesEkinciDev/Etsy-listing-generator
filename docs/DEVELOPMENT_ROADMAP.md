@@ -261,3 +261,14 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 ### Test edilenler
 - `tests/unit/panels.test.ts`; uçtan uca testte tanıtım, giriş yönlendirmesi ve ana panel sayfaları.
 - Beş hesap türüyle giriş ve yetki ver/kaldır akışı, taklit Supabase sunucusuna karşı elle çalıştırıldı (canlı Supabase'e karşı değil).
+
+
+## Yeniden davet ve şifre güncelleme — 2026-12-24
+
+### Tamamlanan
+- Süresi dolmuş davet yeniden gönderilir (hesap satırından ya da aynı e-postayı tekrar davet ederek); “Davet bekliyor” rozeti.
+- Ana panel: tek kullanımlık bağlantı oluşturma ve hesaba yeni şifre verme (`src/lib/auth/accounts.ts`, `src/app/actions/accounts.ts`). Mağaza sahibi yalnızca e-posta gönderebilir; aksi halde ekibine eklediği herhangi bir hesabı ele geçirebilirdi.
+- Giriş ekranında “Şifremi unuttum”, menülerde “Şifremi değiştir”. Migration gerekmez.
+
+### Test edilenler
+- `tests/unit/account-access.test.ts`; yerelde gerçek Supabase Auth (GoTrue) + PostgREST ve depo migration'larıyla 23 adımlık tarayıcı testi.

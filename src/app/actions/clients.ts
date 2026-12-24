@@ -5,6 +5,7 @@ import { permissionError, requireAdmin, requireModule } from "@/lib/auth/access"
 import { backendMode } from "@/lib/config/env";
 import { audit, getRepository } from "@/lib/data";
 import { CLIENT_ORDER_STATUSES, formatMoney, toPeriodMonth } from "@/lib/domain/client-orders";
+import { existingAccountNote } from "@/lib/domain/account-access";
 import { priceOrder } from "@/lib/domain/client-pricing";
 import { attachSizeAndFinish } from "@/lib/domain/figure-sizes";
 import { FIGURE_FINISHES } from "@/lib/domain/figures";
@@ -90,7 +91,7 @@ export async function inviteClientUserAction(clientId: string, _: ActionState, f
   return {
     ok: user.invited
       ? `${email.data} adresine davet gönderildi. Şifresini belirleyince doğrudan müşteri portalına girer.`
-      : `${email.data} zaten kayıtlı; portal erişimi verildi.`,
+      : `Portal erişimi verildi. ${existingAccountNote(email.data, user)}`,
   };
 }
 

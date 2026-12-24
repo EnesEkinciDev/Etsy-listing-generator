@@ -1,4 +1,5 @@
 import { BrandMark } from "@/components/brand/brand-mark";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { logoutAction } from "@/app/actions/auth";
 import { createFirstShopAction } from "@/app/actions/shops";
@@ -67,6 +68,11 @@ export default async function SetupPage() {
         </div>
         <div className="mt-6 flex items-center justify-between border-t border-line pt-4 text-xs text-muted">
           <span>{user.label}</span>
+          {user.mode === "supabase" && (
+            <Link className="text-teal hover:underline" href="/sifre-belirle">
+              Şifremi değiştir
+            </Link>
+          )}
           <form action={logoutAction}>
             <button className="text-teal hover:underline">Çıkış yap</button>
           </form>

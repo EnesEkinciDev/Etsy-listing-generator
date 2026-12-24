@@ -11,6 +11,7 @@ import { grantPortalAccess, grantStudioAccess } from "@/lib/auth/portal-access";
 import { requireUser } from "@/lib/auth/session";
 import { backendMode, env } from "@/lib/config/env";
 import { audit, getRepository, localRepositoryForPublicApplication } from "@/lib/data";
+import { existingAccountNote } from "@/lib/domain/account-access";
 import { applicationErrorMessage, applicationSchema, clientDraftFromApplication } from "@/lib/domain/client-applications";
 import { checkbox, formObject, optText, zodFieldErrors } from "@/lib/forms";
 import { getApplication, isPlatformAdmin, updateApplication } from "@/lib/services/applications";
@@ -150,7 +151,7 @@ export async function approveApplicationAction(id: string, _: ActionState, fd: F
       "ok",
       r.invited
         ? `Onaylandı: ${app.email} adresine davet gönderildi. Şifresini belirleyip girince kendi mağazasını kuracak.`
-        : `Onaylandı: ${app.email} zaten kayıtlı; artık kendi mağazasını kurabilir.`,
+        : `Onaylandı: artık kendi mağazasını kurabilir. ${existingAccountNote(app.email, r)}`,
     );
   }
 
@@ -179,7 +180,7 @@ export async function approveApplicationAction(id: string, _: ActionState, fd: F
     else {
       try {
         const r = await grantPortalAccess(clientId, access.workspaceId, app.email);
-        inviteMsg = r.invited ? ` ${app.email} adresine portal daveti gönderildi.` : ` ${app.email} zaten kayıtlı; portal erişimi verildi.`;
+        inviteMsg = r.invited ? ` ${app.email} adresine portal daveti gönderildi.` : ` Portal erişimi verildi. ${existingAccountNote(app.email, r)}`;
       } catch (e) {
         inviteError = (e as Error).message;
       }
