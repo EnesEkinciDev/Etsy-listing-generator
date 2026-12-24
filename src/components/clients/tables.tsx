@@ -6,19 +6,24 @@ import { dueSummary } from "@/lib/domain/client-pricing";
 import {
   CLIENT_ORDER_SOURCE_LABELS,
   CLIENT_ORDER_STATUS_LABELS,
+  CLIENT_ORDER_STATUSES,
   formatMoney,
   formatMonth,
   monthlyOrderSummary,
+  orderProgress,
   statusCounts,
   type ClientEarning,
   type ClientOrder,
   type ClientOrderStatus,
 } from "@/lib/domain/client-orders";
 
-const STATUS_TONE: Record<ClientOrderStatus, "neutral" | "amber" | "green" | "burgundy"> = {
+const STATUS_TONE: Record<ClientOrderStatus, "neutral" | "amber" | "teal" | "green" | "burgundy"> = {
   RECEIVED: "neutral",
   IN_PRODUCTION: "amber",
+  PAINTING: "amber",
+  PACKED: "teal",
   SHIPPED: "green",
+  DELIVERED: "green",
   CANCELLED: "burgundy",
 };
 
@@ -26,27 +31,46 @@ export function OrderStatusBadge({ status }: { status: ClientOrderStatus }) {
   return <Badge tone={STATUS_TONE[status]}>{CLIENT_ORDER_STATUS_LABELS[status]}</Badge>;
 }
 
+/** Siparişin hangi adımda olduğunu gösteren çubuk. İptalde gösterilmez. */
+export function OrderProgress({ order }: { order: Pick<ClientOrder, "status" | "finish"> }) {
+  const p = orderProgress(order);
+  if (!p) return null;
+  const next = p.steps[p.index + 1];
+  return (
+    <div className="mt-1.5 w-40" data-testid="order-progress">
+      <div className="flex gap-0.5" aria-hidden>
+        {p.steps.map((s, i) => (
+          <span key={s} className={`h-1 flex-1 rounded-sm ${i <= p.index ? "bg-charcoal" : "bg-line"}`} />
+        ))}
+      </div>
+      <p className="mt-1 text-[11px] text-muted">
+        Adım {p.index + 1}/{p.steps.length}
+        {next && ` · sırada: ${CLIENT_ORDER_STATUS_LABELS[next]}`}
+      </p>
+    </div>
+  );
+}
+
 export function OrderStats({ orders }: { orders: ClientOrder[] }) {
   const c = statusCounts(orders);
   const due = dueSummary(orders);
   return (
-    <div className="grid gap-4 sm:grid-cols-5">
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
       <Stat
         label="Ödenecek toplam"
         value={formatMoney(due.total)}
         sub={due.unpricedLines ? `${due.unpricedLines} satır fiyat bekliyor` : "iptaller hariç"}
       />
-      <Stat label="Alındı" value={c.RECEIVED} />
-      <Stat label="Üretimde" value={c.IN_PRODUCTION} />
-      <Stat label="Kargolandı" value={c.SHIPPED} />
-      <Stat label="İptal" value={c.CANCELLED} tone="muted" />
+      {CLIENT_ORDER_STATUSES.map((s) => (
+        <Stat key={s} label={CLIENT_ORDER_STATUS_LABELS[s]} value={c[s]} tone={s === "CANCELLED" ? "muted" : undefined} />
+      ))}
     </div>
   );
 }
 
 /**
- * Sipariş tablosu. `renderActions` verilirse (ekip tarafı) her satırın altında
- * durum/takip formu gösterilir. `showAddress` tam teslimat adresini açar (üretim/kargo için).
+ * Sipariş tablosu. `renderActions` verilirse (ekip tarafı) durum rozeti yerine
+ * durum seçimi ve takip formu gösterilir. `showAddress` tam teslimat adresini açar (üretim/kargo için).
  */
 export function OrdersTable({
   orders,
@@ -133,11 +157,12 @@ export function OrdersTable({
                 )}
               </td>
               <td className="px-4 py-2">
-                <OrderStatusBadge status={o.status} />
+                {!renderActions && <OrderStatusBadge status={o.status} />}
+                {renderActions?.(o)}
+                <OrderProgress order={o} />
                 {o.trackingCode && <p className="mt-1 font-mono text-[11px]">Takip: {o.trackingCode}</p>}
                 {o.teamNote && <p className="mt-1 text-xs text-muted">{o.teamNote}</p>}
                 {o.dateShipped && <p className="mt-1 text-[11px] text-muted">Etsy kargo tarihi: {o.dateShipped}</p>}
-                {renderActions && <div className="mt-2">{renderActions(o)}</div>}
               </td>
             </tr>
           ))}

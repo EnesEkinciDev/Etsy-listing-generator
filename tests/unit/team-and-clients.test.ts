@@ -11,7 +11,7 @@ import {
   requirementFor,
   MODULE_KEYS,
 } from "@/lib/domain/access";
-import { detectSource, monthlyOrderSummary, normalizeHeader, parseClientOrderRows, parseMoney, parseSaleDate, toPeriodMonth } from "@/lib/domain/client-orders";
+import { detectSource, monthlyOrderSummary, normalizeHeader, orderProgress, parseClientOrderRows, parseMoney, parseSaleDate, statusCounts, toPeriodMonth } from "@/lib/domain/client-orders";
 import { isXlsx, readXlsxFirstSheet } from "@/lib/xlsx";
 
 const parse = (csv: string) => {
@@ -162,5 +162,23 @@ describe("Etsy sipariş dosyası", () => {
 
   it("bozuk Excel dosyası anlaşılır hata verir", () => {
     expect(() => readXlsxFirstSheet(Buffer.from("PK\u0003\u0004 bozuk"))).toThrow(/Excel/);
+  });
+});
+
+describe("Sipariş durumu adımları", () => {
+  it("boyalı figürde boyama adımı vardır, boyasızda atlanır", () => {
+    expect(orderProgress({ status: "PAINTING", finish: "PAINTED" })).toEqual({
+      steps: ["RECEIVED", "IN_PRODUCTION", "PAINTING", "PACKED", "SHIPPED", "DELIVERED"],
+      index: 2,
+    });
+    expect(orderProgress({ status: "PACKED", finish: "UNPAINTED" })).toEqual({ steps: ["RECEIVED", "IN_PRODUCTION", "PACKED", "SHIPPED", "DELIVERED"], index: 2 });
+  });
+  it("bitiş bilinmiyorsa ya da boyasızda elle seçildiyse boyama adımı görünür", () => {
+    expect(orderProgress({ status: "RECEIVED", finish: null })?.steps).toContain("PAINTING");
+    expect(orderProgress({ status: "PAINTING", finish: "UNPAINTED" })?.index).toBe(2);
+  });
+  it("iptalin adımı yoktur; sayaç her durumu ayrı sayar", () => {
+    expect(orderProgress({ status: "CANCELLED", finish: null })).toBeNull();
+    expect(statusCounts([{ status: "PAINTING" }, { status: "PAINTING" }, { status: "DELIVERED" }])).toMatchObject({ PAINTING: 2, DELIVERED: 1, SHIPPED: 0 });
   });
 });

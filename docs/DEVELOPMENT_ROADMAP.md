@@ -287,3 +287,19 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 
 ### Bilinen sınırlamalar
 - Ana paneldeki ekran yerel modda denendi; canlı Supabase hesabıyla henüz denenmedi.
+
+
+## Müşteri siparişinde durum takibi — 2026-12-24
+
+### Tamamlanan
+- Durumlar: Alındı → Üretimde → Boyanıyor → Paketlendi → Kargolandı → Teslim edildi (ve İptal). Boyasız figürde boyama adımı gösterilmez (`orderProgress`, `src/lib/domain/client-orders.ts`).
+- Ekip durumu sipariş satırındaki listeden seçer, seçim anında kaydolur ve denetim kaydına eski/yeni durumla yazılır. Takip kodu ve not ayrı formdadır; durumu değiştirmez.
+- Müşteri portalında durum rozeti, adım çubuğu ve her durumun sayısı görünür. “Açık” filtresi henüz kargolanmamış siparişlerin tamamını kapsar.
+- Migration `20261224000003_client_order_statuses.sql` birleştirmeden önce uygulanmalıdır; yoksa yeni durumlar kaydedilmez.
+
+### Test edilenler
+- Birim testleri, PGlite migration testi, uçtan uca testte durum seçimi ve takip kodu.
+
+### Bilinen sınırlamalar
+- Müşteri portalı yerel modda açılmadığı için portal ekranı tarayıcıda denenmedi; ekiple aynı tablo bileşenini kullanır.
+- Durum değişince müşteriye e-posta gitmez.

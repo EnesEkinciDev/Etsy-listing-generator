@@ -2,7 +2,7 @@
  * Yönetim → Müşteri siparişleri: tüm müşterilerin siparişleri için filtre.
  * Saf mantık; URL arama parametrelerinden okunur.
  */
-import { CLIENT_ORDER_STATUSES, type ClientOrder, type ClientOrderStatus } from "./client-orders";
+import { CLIENT_ORDER_STATUSES, isOpenOrder, type ClientOrder } from "./client-orders";
 import { FIGURE_FINISHES, type FigureFinish } from "./figures";
 
 export const ORDER_STATUS_FILTERS = ["ALL", "OPEN", ...CLIENT_ORDER_STATUSES] as const;
@@ -36,15 +36,13 @@ export function parseOrderFilter(sp: Record<string, string | string[] | undefine
   };
 }
 
-const OPEN: ClientOrderStatus[] = ["RECEIVED", "IN_PRODUCTION"];
-
 /** Filtreler ve en yeni sipariş üstte olacak şekilde sıralar (giriş tarihi, sonra satış tarihi). */
 export function filterClientOrders<O extends ClientOrder>(orders: O[], f: ClientOrderFilter): O[] {
   const q = f.q?.toLocaleLowerCase("tr") ?? null;
   return orders
     .filter((o) => {
       if (f.clientId && o.clientId !== f.clientId) return false;
-      if (f.status === "OPEN" ? !OPEN.includes(o.status) : f.status !== "ALL" && o.status !== f.status) return false;
+      if (f.status === "OPEN" ? !isOpenOrder(o.status) : f.status !== "ALL" && o.status !== f.status) return false;
       if (f.sizeId && o.sizeId !== f.sizeId) return false;
       if (f.finish && o.finish !== f.finish) return false;
       if (q) {

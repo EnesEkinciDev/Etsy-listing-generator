@@ -115,14 +115,16 @@ describe("Müşteri siparişleri filtresi", () => {
     { ...base, id: "1", clientId: "11111111-1111-1111-1111-111111111111", status: "RECEIVED", createdAt: "2026-12-01", sizeId: "22222222-2222-2222-2222-222222222222", finish: "PAINTED" },
     { ...base, id: "2", clientId: "11111111-1111-1111-1111-111111111111", status: "SHIPPED", createdAt: "2026-12-03" },
     { ...base, id: "3", clientId: "33333333-3333-3333-3333-333333333333", status: "IN_PRODUCTION", createdAt: "2026-12-02", itemName: "Zeus" },
+    { ...base, id: "4", clientId: "33333333-3333-3333-3333-333333333333", status: "PACKED", createdAt: "2026-11-30" },
+    { ...base, id: "5", clientId: "33333333-3333-3333-3333-333333333333", status: "DELIVERED", createdAt: "2026-11-29" },
   ];
   it("varsayılan: hepsi, en yeni üstte", () => {
-    expect(filterClientOrders(orders, parseOrderFilter({})).map((o) => o.id)).toEqual(["2", "3", "1"]);
+    expect(filterClientOrders(orders, parseOrderFilter({})).map((o) => o.id)).toEqual(["2", "3", "1", "4", "5"]);
   });
   it("müşteri, açık durum, boy, bitiş ve arama", () => {
     const f = (sp: Record<string, string>) => filterClientOrders(orders, parseOrderFilter(sp)).map((o) => o.id);
     expect(f({ client: "11111111-1111-1111-1111-111111111111" })).toEqual(["2", "1"]);
-    expect(f({ status: "OPEN" })).toEqual(["3", "1"]);
+    expect(f({ status: "OPEN" })).toEqual(["3", "1", "4"]);
     expect(f({ size: "22222222-2222-2222-2222-222222222222", finish: "PAINTED" })).toEqual(["1"]);
     expect(f({ q: "zeus" })).toEqual(["3"]);
     expect(parseOrderFilter({ client: "not-a-uuid", status: "BOGUS" })).toMatchObject({ clientId: null, status: "ALL" });

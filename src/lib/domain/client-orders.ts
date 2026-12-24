@@ -7,14 +7,31 @@
 import type { FigureFinish } from "./figures";
 import type { DataOrigin } from "./types";
 
-export const CLIENT_ORDER_STATUSES = ["RECEIVED", "IN_PRODUCTION", "SHIPPED", "CANCELLED"] as const;
+export const CLIENT_ORDER_STATUSES = ["RECEIVED", "IN_PRODUCTION", "PAINTING", "PACKED", "SHIPPED", "DELIVERED", "CANCELLED"] as const;
 export type ClientOrderStatus = (typeof CLIENT_ORDER_STATUSES)[number];
 export const CLIENT_ORDER_STATUS_LABELS: Record<ClientOrderStatus, string> = {
   RECEIVED: "Alındı",
   IN_PRODUCTION: "Üretimde",
+  PAINTING: "Boyanıyor",
+  PACKED: "Paketlendi",
   SHIPPED: "Kargolandı",
+  DELIVERED: "Teslim edildi",
   CANCELLED: "İptal",
 };
+
+/** Henüz elimizden çıkmamış siparişler. */
+export const OPEN_ORDER_STATUSES = ["RECEIVED", "IN_PRODUCTION", "PAINTING", "PACKED"] as const satisfies readonly ClientOrderStatus[];
+export const isOpenOrder = (s: ClientOrderStatus) => (OPEN_ORDER_STATUSES as readonly ClientOrderStatus[]).includes(s);
+
+/**
+ * Siparişin geçtiği adımlar ve bulunduğu adım. Boyasız figürde “Boyanıyor” adımı yoktur
+ * (ekip yine de seçtiyse gösterilir). İptal edilen siparişin adımı olmaz: null.
+ */
+export function orderProgress(o: Pick<ClientOrder, "status" | "finish">): { steps: ClientOrderStatus[]; index: number } | null {
+  if (o.status === "CANCELLED") return null;
+  const steps = CLIENT_ORDER_STATUSES.filter((s) => s !== "CANCELLED" && (s !== "PAINTING" || o.finish !== "UNPAINTED" || o.status === "PAINTING"));
+  return { steps, index: steps.indexOf(o.status) };
+}
 
 export type ClientOrderSource = "ETSY_ORDER_ITEMS" | "ETSY_ORDERS" | "MANUAL";
 export const CLIENT_ORDER_SOURCE_LABELS: Record<ClientOrderSource, string> = {
@@ -289,7 +306,7 @@ export function monthlyOrderSummary(
 }
 
 export function statusCounts(orders: Pick<ClientOrder, "status">[]): Record<ClientOrderStatus, number> {
-  const out = { RECEIVED: 0, IN_PRODUCTION: 0, SHIPPED: 0, CANCELLED: 0 };
+  const out = Object.fromEntries(CLIENT_ORDER_STATUSES.map((s) => [s, 0])) as Record<ClientOrderStatus, number>;
   for (const o of orders) out[o.status]++;
   return out;
 }

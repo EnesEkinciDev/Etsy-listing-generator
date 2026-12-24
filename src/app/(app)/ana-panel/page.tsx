@@ -28,7 +28,7 @@ export default async function AgencyOverviewPage() {
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="agency-stats">
         <Stat label="Mağaza" value={shops.length} sub={`${tenants.length} müşteri mağazası`} />
         <Stat label="Üretim müşterisi" value={total(shops.map((s) => s.clientCount)) ?? "—"} sub="Tüm mağazalar" />
-        <Stat label="Açık müşteri siparişi" value={total(shops.map((s) => s.openOrderCount)) ?? "—"} sub="Alındı + üretimde" />
+        <Stat label="Açık müşteri siparişi" value={total(shops.map((s) => s.openOrderCount)) ?? "—"} sub="henüz kargolanmamış" />
         <Stat label="Bekleyen başvuru" value={pending?.length ?? "—"} />
       </section>
       <Card>
