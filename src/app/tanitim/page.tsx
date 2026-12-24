@@ -7,36 +7,37 @@ import { AuthHashForwarder } from "./auth-hash-forwarder";
 export const metadata = { title: { absolute: `${BRAND.name} · 3D figür satıcıları için üretim ve mağaza yönetimi` } };
 
 const STEPS = [
-  ["Siparişi gönderin", "Etsy sipariş dosyanızı yükleyin ya da siparişi tek tek girin. Tutarı fiyat listenize göre baştan görürsünüz."],
-  ["Basalım ve boyayalım", "Figürü seçtiğiniz boyda reçine veya PLA olarak basarız. İsterseniz boyalı teslim ederiz."],
-  ["Kargoya kadar izleyin", "Her siparişin alındı mı, üretimde mi, kargoda mı olduğunu panelinizde görürsünüz."],
+  ["Dosyayı bırakın", "Etsy'den indirdiğiniz sipariş dosyasını yükleyin. Her figürün tutarı fiyat listenizden çıkar, siparişi verirken önünüzde durur."],
+  ["Reçine kürlensin, boya kurusun", "Figür istediğiniz boyda basılır. Boyalı seçtiyseniz fırçadan geçmeden kutuya girmez."],
+  ["“Kargom nerede?” derdi bitsin", "Alındı, üretimde, kargolandı. Alıcınız sorduğunda cevabı panelinizden okursunuz."],
 ] as const;
 
-const PRODUCTS = [
-  ["Reçine figür", "İnce detay isteyen heykel ve karakterler"],
-  ["PLA figür", "Büyük boylar ve sade yüzeyler"],
-  ["Boyalı figür", "Baskıdan sonra boyanıp teslim edilen parçalar"],
+/** Görseller scripts/figures/render.cpp çizimidir; sayfada ürün fotoğrafı olmadığı yazılır. */
+const FINISHES = [
+  { name: "Reçine", image: "/brand/figure-warrior.webp", alt: "Miğferli savaşçı büstü, beyaz", text: "Miğferin kıvrımı, tüyün ucu, kumaşın katı. Yakından bakılacak figürler için." },
+  { name: "PLA", image: "/brand/figure-owl.webp", alt: "Katman çizgileri görünen gri baykuş", text: "Katman çizgisi bellidir, saklamayız. Büyük boyda hafif, sade formda güçlüdür." },
+  { name: "Boyalı", image: "/brand/figure-anubis.webp", alt: "Siyah ve altın boyalı Anubis büstü", text: "Baskıdan çıkar, boya masasına oturur. Alıcınız kutuyu açınca rafa koyar." },
 ] as const;
 
 /** Yalnızca bugün çalışan kanal "Kullanımda" yazar; hazırlananlar açıkça ayrılır. */
 const CHANNELS = [
-  { name: "Etsy", live: true, text: "Sipariş dosyası yükleme, görselden ilan metni, 13 etiket ve Etsy ücretleriyle kâr hesabı." },
-  { name: "Shopify", live: false, text: "Shopify mağazanızdaki siparişleri aynı panelden yönetmek için hazırlanıyor." },
+  { name: "Etsy", live: true, text: "Sipariş dosyanızı okur, figür görselinden başlık, 13 etiket ve açıklama çıkarır, Etsy kesintilerini kârdan düşer." },
+  { name: "Shopify", live: false, text: "Shopify siparişleri de aynı atölye sırasına girecek. Açılınca burada “Kullanımda” yazacak." },
 ] as const;
 
 const TOOLS = [
-  ["Görselden ilan", "Figürün görselini yükleyin; başlık, etiketler ve açıklama Etsy kurallarına göre hazırlanır."],
-  ["Boya göre maliyet", "Reçine, filament, boya ve sarf fiyatlarından her boyun maliyetini çıkarın."],
-  ["Net kâr", "Satış ücretleri, üretim ve kargo düşülünce elinizde ne kaldığını fiyat vermeden önce görün."],
-  ["Yayın öncesi kontrol", "Tasarımın kaynağı ve ürün fotoğrafları sorgulanır, eksikler listelenir."],
+  ["Reçinenin gramına kadar", "Reçine, filament, boya ve sarf fiyatını bir kez girin; 4 inç ile 10 inç arasındaki farkı rakamla görün."],
+  ["Etsy payını aldıktan sonra", "Ücretler, üretim ve kargo düşer, elinizde kalan yazar. Zarar eden boyu ilana koymadan yakalarsınız."],
+  ["Görselden ilana", "Figürün görselini yükleyin; İngilizce başlık, etiketler ve açıklama taslağı hazır olsun. Son söz sizin."],
+  ["“Bu tasarım kimin?”", "Kaynağı belirsiz model ve eksik fotoğraf, ilan yayına çıkmadan önünüze gelir."],
 ] as const;
 
 const FAQ = [
-  ["Kendi hesabım ve panelim mi olacak?", "Evet. Her satıcının paneli ayrıdır. Siparişlerinizi, fiyatlarınızı ve ilanlarınızı diğer satıcılar görmez."],
-  ["Etsy hesabımı bağlamam gerekiyor mu?", "Hayır. Sipariş dosyanızı yükleyerek ya da siparişi elle girerek başlayabilirsiniz."],
-  ["İlanlarım benden habersiz yayınlanır mı?", "Hayır. Hazırlanan ilanı siz inceler, siz onaylarsınız."],
-  ["Shopify mağazam var, katılabilir miyim?", "Shopify bağlantısı henüz açık değil. Şu an Etsy mağazaları için başvuru alıyoruz."],
-  ["Başvurudan sonra ne olur?", "Başvurunuzu inceleriz. Onaylanınca e-postanıza davet gelir, şifrenizi belirleyip panelinize girersiniz."],
+  ["Başka satıcılar siparişlerimi görür mü?", "Hayır. Her satıcının paneli ayrıdır; siparişleriniz, fiyatlarınız ve ilanlarınız diğer satıcılara kapalıdır."],
+  ["Etsy şifremi verecek miyim?", "Hayır. Sipariş dosyasını siz indirip yüklersiniz ya da siparişi elle girersiniz."],
+  ["İlanım ben görmeden yayına çıkar mı?", "Çıkmaz. Taslağı siz okur, siz onaylarsınız."],
+  ["Shopify'da satıyorum, beklemeli miyim?", "Şimdilik evet. Shopify bağlantısı henüz açık değil; şu an Etsy mağazalarının başvurusunu alıyoruz."],
+  ["Formu gönderdim, sıra kimde?", "Bizde. Başvurunuzu okuruz; onaylarsak e-postanıza davet gelir, şifrenizi belirleyip panelinize girersiniz."],
 ] as const;
 
 const wrap = "mx-auto max-w-[84rem] px-5 sm:px-10";
@@ -50,39 +51,38 @@ export default function LandingPage() {
       <main className="flex-1">
         <section className="relative overflow-hidden bg-charcoal text-ivory">
           <PublicHeader sections overlay />
-          <div className="relative mx-auto flex max-w-[96rem] flex-col lg:min-h-[min(56rem,100svh)] lg:justify-end">
-            <Image
-              src="/brand/statue.webp"
-              alt=""
-              width={1800}
-              height={1620}
-              priority
-              sizes="(min-width: 1024px) 62rem, 120vw"
-              className="pointer-events-none ml-[-22%] mt-20 w-[128%] max-w-none lg:absolute lg:bottom-0 lg:right-0 lg:m-0 lg:h-[92%] lg:w-auto"
-            />
-            <div className={`${wrap} relative w-full pb-16 pt-10 lg:pt-0 lg:pb-24`}>
-              <h1 className="text-[2.75rem] leading-[1.05] sm:text-7xl xl:text-[5.25rem]">
-                Satış sizden,
-                <br />
-                üretim bizden.
-              </h1>
-              <p className="mt-7 max-w-md text-lg leading-relaxed text-ivory/75">
-                3D figür satıcıları için üretim ve mağaza yönetimi. Siparişinizi gönderin, kargoya kadar her adımı kendi panelinizden izleyin.
+          <div className="relative mx-auto max-w-[110rem] lg:min-h-[max(52rem,min(62rem,100svh))]">
+            <div className={`${wrap} relative z-[1] pt-28 lg:pt-36`}>
+              <h1 className="max-w-[11ch] text-[3.25rem] leading-[1.02] sm:text-7xl xl:text-[5.5rem]">Tanrılar burada basılır.</h1>
+              <p className="mt-6 max-w-sm text-lg leading-relaxed text-ivory/75">
+                Athena&apos;nın baykuşu da olur, kendi karakteriniz de. Etsy&apos;de siz satarsınız; reçine, boya ve kargo sırası bizim masamızda.
               </p>
-              <div className="mt-9 flex flex-wrap gap-3">
+              <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/basvuru" className={`${publicButton} bg-ivory text-charcoal hover:bg-white`}>
-                  Mağazanız için başvurun
+                  Figürünüzü anlatın
                 </Link>
                 <a href="#nasil-calisir" className={`${publicButton} border border-ivory/40 hover:border-ivory`}>
-                  Nasıl çalışır
+                  Atölyeye bakın
                 </a>
               </div>
             </div>
+            <picture>
+              <source media="(min-width: 1024px)" srcSet="/brand/pantheon.webp" width={2400} height={1067} />
+              {/* Telefon ve bilgisayar için iki ayrı kadraj: next/image tek kaynak verir. */}
+              <img
+                src="/brand/pantheon-tall.webp"
+                alt="Kaideler üzerinde beş figür: baykuş, Mısır kedisi, miğferli savaşçı, Anubis ve kanatlı zafer heykeli"
+                width={1100}
+                height={1360}
+                fetchPriority="high"
+                className="pointer-events-none mx-auto mt-4 w-full max-w-xl lg:absolute lg:inset-x-0 lg:bottom-0 lg:mt-0 lg:h-auto lg:max-w-none"
+              />
+            </picture>
           </div>
         </section>
 
         <section id="nasil-calisir" className={`${wrap} scroll-mt-6 py-20 lg:py-32`}>
-          <h2 className={`${h2} max-w-2xl`}>Sipariş gelir, figür yola çıkar</h2>
+          <h2 className={`${h2} max-w-2xl`}>Siparişten kutuya üç durak</h2>
           <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-12">
             {STEPS.map(([t, d], i) => (
               <li key={t} className="border-t border-charcoal pt-6">
@@ -96,29 +96,25 @@ export default function LandingPage() {
           </ol>
         </section>
 
-        <section id="urunler" className="scroll-mt-6 bg-white">
-          <div className="mx-auto grid max-w-[96rem] lg:grid-cols-2">
-            <div className="relative min-h-[26rem] overflow-hidden bg-charcoal lg:min-h-[44rem]">
-              <Image src="/brand/statue-detail.webp" alt="" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
-            </div>
-            <div className="flex flex-col justify-center px-5 py-16 sm:px-10 lg:px-20">
-              <h2 className={h2}>İşimiz figür</h2>
-              <p className="mt-5 max-w-md text-lg leading-relaxed text-muted">Yalnızca 3D baskı figür üretiriz. Boyu, malzemeyi ve bitişi siz seçersiniz.</p>
-              <ul className="mt-10">
-                {PRODUCTS.map(([t, d]) => (
-                  <li key={t} className="border-t border-line py-5 last:border-b">
-                    <h3 className="text-xl font-medium">{t}</h3>
-                    <p className="mt-1 text-muted">{d}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
+        <section id="urunler" className="scroll-mt-6 bg-charcoal text-ivory">
+          <div className={`${wrap} py-20 lg:py-32`}>
+            <h2 className={`${h2} max-w-2xl`}>Beyaz mı kalsın, boyansın mı?</h2>
+            <ul className="mt-14 grid gap-12 md:grid-cols-3 md:gap-8">
+              {FINISHES.map((f) => (
+                <li key={f.name}>
+                  <Image src={f.image} alt={f.alt} width={720} height={880} sizes="(min-width: 768px) 30vw, 100vw" className="w-full" />
+                  <h3 className="mt-6 border-t border-ivory/25 pt-6 font-serif text-3xl">{f.name}</h3>
+                  <p className="mt-3 max-w-sm leading-relaxed text-ivory/75">{f.text}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-12 text-sm text-mist">Bu sayfadaki figürler bilgisayar çizimidir, üretim fotoğrafı değildir.</p>
           </div>
         </section>
 
         <section id="satis-kanallari" className={`${wrap} scroll-mt-6 py-20 lg:py-32`}>
           <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:gap-20">
-            <h2 className={h2}>Satış kanalları tek panelde toplanıyor</h2>
+            <h2 className={h2}>Dükkân Etsy&apos;de, tezgâh burada</h2>
             <dl>
               {CHANNELS.map((c) => (
                 <div key={c.name} className="grid gap-x-8 gap-y-3 border-t border-line py-8 last:border-b sm:grid-cols-[11rem_1fr]" data-channel={c.name}>
@@ -136,26 +132,26 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="bg-charcoal text-ivory">
+        <section className="bg-white">
           <div className={`${wrap} py-20 lg:py-32`}>
-            <h2 className={`${h2} max-w-2xl`}>İki şekilde çalışabilirsiniz</h2>
+            <h2 className={`${h2} max-w-2xl`}>İşin ne kadarını devredersiniz?</h2>
             <div className="mt-14 grid md:grid-cols-2">
-              <div className="flex flex-col border-t border-ivory/25 py-10 md:pr-14">
-                <h3 className="font-serif text-3xl">Üretimi bize bırakın</h3>
-                <p className="mt-4 max-w-md grow leading-relaxed text-ivory/75">
-                  Mağazanızı siz yönetirsiniz, figürleri biz üretiriz. Sipariş, fiyat listesi ve kazanç takibi müşteri portalınızda durur.
+              <div className="flex flex-col border-t border-charcoal/25 py-10 md:pr-14">
+                <h3 className="font-serif text-3xl">Yalnızca basımı</h3>
+                <p className="mt-4 max-w-md grow leading-relaxed text-muted">
+                  İlan, fiyat ve alıcı sizde kalır. Siz siparişi gönderirsiniz, figür bizden çıkar; ödeyeceğiniz tutar ve üretim durumu portalınızda yazar.
                 </p>
-                <Link href="/basvuru?tur=uretim" className={`${publicButton} mt-9 self-start bg-ivory text-charcoal hover:bg-white`}>
-                  Üretim için başvurun
+                <Link href="/basvuru?tur=uretim" className={`${publicButton} mt-9 self-start bg-charcoal text-ivory hover:bg-charcoal-2`}>
+                  Basımı devredin
                 </Link>
               </div>
-              <div className="flex flex-col border-t border-ivory/25 py-10 md:border-l md:pl-14">
-                <h3 className="font-serif text-3xl">Mağazanızı buradan yönetin</h3>
-                <p className="mt-4 max-w-md grow leading-relaxed text-ivory/75">
-                  Kendi mağazanız için ayrı bir çalışma alanı açılır. Ürün, ilan, fiyat ve satış takibi sizde; takıldığınızda ekibimiz yardımcı olur.
+              <div className="flex flex-col border-t border-charcoal/25 py-10 md:border-l md:pl-14">
+                <h3 className="font-serif text-3xl">Dükkânın arka odasını da</h3>
+                <p className="mt-4 max-w-md grow leading-relaxed text-muted">
+                  Ürün kartları, ilan taslakları, maliyet ve satış raporu için size ayrı bir panel açılır. Dümen sizde; takıldığınızda ekibimiz panele girip yardım eder.
                 </p>
-                <Link href="/basvuru?tur=magaza" className={`${publicButton} mt-9 self-start border border-ivory/40 hover:border-ivory`}>
-                  Mağaza paneli için başvurun
+                <Link href="/basvuru?tur=magaza" className={`${publicButton} mt-9 self-start border border-charcoal/40 hover:border-charcoal`}>
+                  Mağaza paneli isteyin
                 </Link>
               </div>
             </div>
@@ -163,7 +159,7 @@ export default function LandingPage() {
         </section>
 
         <section className={`${wrap} py-20 lg:py-32`}>
-          <h2 className={`${h2} max-w-2xl`}>Mağaza panelinde sizi bekleyenler</h2>
+          <h2 className={`${h2} max-w-2xl`}>10 inçlik bir figür size kaça mal oluyor?</h2>
           <dl className="mt-14 grid gap-x-16 gap-y-10 sm:grid-cols-2">
             {TOOLS.map(([t, d]) => (
               <div key={t}>
@@ -176,7 +172,7 @@ export default function LandingPage() {
 
         <section id="sorular" className="scroll-mt-6 bg-white">
           <div className={`${wrap} grid gap-10 py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-20 lg:py-32`}>
-            <h2 className={h2}>Sık sorulanlar</h2>
+            <h2 className={h2}>Başvurmadan önce akla takılanlar</h2>
             <div className="border-b border-line">
               {FAQ.map(([q, a]) => (
                 <details key={q} className="group border-t border-line">
@@ -194,15 +190,23 @@ export default function LandingPage() {
         </section>
 
         <section className="relative overflow-hidden bg-charcoal text-ivory">
-          <Image src="/brand/statue-wing.webp" alt="" fill sizes="100vw" className="object-cover object-right opacity-25 md:opacity-100" />
-          <div className={`${wrap} relative py-24 lg:py-40`}>
-            <h2 className={`${h2} max-w-xl`}>İlk siparişinizi birlikte çıkaralım</h2>
+          <Image
+            src="/brand/empty-plinth.webp"
+            alt="Savaşçı büstü ile kedi arasında boş bir kaide"
+            width={1800}
+            height={900}
+            sizes="(min-width: 1024px) 70rem, 100vw"
+            className="mx-auto w-full max-w-[96rem] lg:absolute lg:bottom-0 lg:right-0 lg:h-full lg:w-auto"
+          />
+          <div className={`${wrap} relative pb-24 pt-6 lg:py-48`}>
+            <h2 className={`${h2} max-w-xl`}>Ortadaki kaide boş.</h2>
+            <p className="mt-5 max-w-xs text-lg leading-relaxed text-ivory/75">Sıradaki figür sizin mağazanızdan gelsin.</p>
             <div className="mt-10 flex flex-wrap gap-3">
               <Link href="/basvuru" className={`${publicButton} bg-ivory text-charcoal hover:bg-white`}>
-                Başvuru formunu açın
+                Kaideyi doldurun
               </Link>
               <Link href="/login" className={`${publicButton} border border-ivory/40 hover:border-ivory`}>
-                Hesabım var, giriş yap
+                Panelime gir
               </Link>
             </div>
           </div>

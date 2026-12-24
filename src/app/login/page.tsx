@@ -18,15 +18,15 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.15fr_1fr]">
       <div className="relative hidden overflow-hidden bg-charcoal lg:block">
-        <Image src="/brand/statue.webp" alt="" fill priority sizes="60vw" className="object-cover object-[78%_50%]" />
+        <Image src="/brand/pantheon-tall.webp" alt="" fill priority sizes="55vw" className="object-contain object-bottom" />
       </div>
       <div className="flex items-center justify-center bg-white px-5 py-10">
         <div className="w-full max-w-sm">
           <Link href="/" prefetch={false} className="mb-14 block w-fit">
             <Wordmark />
           </Link>
-          <h1 className="text-4xl">Giriş yapın</h1>
-          <p className="mb-8 mt-3 text-[15px] leading-relaxed text-muted">Ekip, mağaza sahibi ve müşteri aynı yerden girer. Hesabınıza tanımlı panel açılır.</p>
+          <h1 className="text-4xl">Atölye açık.</h1>
+          <p className="mb-8 mt-3 text-[15px] leading-relaxed text-muted">E-postanızla girin; hangi panel sizinse o açılır.</p>
           {mode === "supabase" && <EmailLinkHandler />}
           {linkError && (
             <div className="mb-4">
