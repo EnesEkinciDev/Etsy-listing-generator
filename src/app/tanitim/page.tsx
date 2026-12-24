@@ -16,7 +16,7 @@ const STEPS = [
 const FINISHES = [
   { name: "Reçine", image: "/brand/figure-warrior.webp", alt: "Miğferli savaşçı büstü, beyaz", text: "Miğferin kıvrımı, tüyün ucu, kumaşın katı. Yakından bakılacak figürler için." },
   { name: "PLA", image: "/brand/figure-owl.webp", alt: "Katman çizgileri görünen gri baykuş", text: "Katman çizgisi bellidir, saklamayız. Büyük boyda hafif, sade formda güçlüdür." },
-  { name: "Boyalı", image: "/brand/figure-anubis.webp", alt: "Siyah ve altın boyalı Anubis büstü", text: "Baskıdan çıkar, boya masasına oturur. Alıcınız kutuyu açınca rafa koyar." },
+  { name: "Boyalı", image: "/brand/figure-anubis.webp", alt: "Siyah ve altın boyalı, çakal başlı büst", text: "Baskıdan çıkar, boya masasına oturur. Alıcınız kutuyu açınca rafa koyar." },
 ] as const;
 
 /** Yalnızca bugün çalışan kanal "Kullanımda" yazar; hazırlananlar açıkça ayrılır. */
@@ -53,9 +53,9 @@ export default function LandingPage() {
           <PublicHeader sections overlay />
           <div className="relative mx-auto max-w-[110rem] lg:min-h-[max(52rem,min(62rem,100svh))]">
             <div className={`${wrap} relative z-[1] pt-28 lg:pt-36`}>
-              <h1 className="max-w-[11ch] text-[3.25rem] leading-[1.02] sm:text-7xl xl:text-[5.5rem]">Tanrılar burada basılır.</h1>
+              <h1 className="max-w-[12ch] text-[3.25rem] leading-[1.02] sm:text-7xl xl:text-[5.5rem]">Mermer sandığınız reçine.</h1>
               <p className="mt-6 max-w-sm text-lg leading-relaxed text-ivory/75">
-                Athena&apos;nın baykuşu da olur, kendi karakteriniz de. Etsy&apos;de siz satarsınız; reçine, boya ve kargo sırası bizim masamızda.
+                Baykuş da basarız, savaşçı da, kendi karakterinizi de. Etsy&apos;de siz satarsınız; reçine, boya ve kargo sırası bizim masamızda.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/basvuru" className={`${publicButton} bg-ivory text-charcoal hover:bg-white`}>
@@ -71,7 +71,7 @@ export default function LandingPage() {
               {/* Telefon ve bilgisayar için iki ayrı kadraj: next/image tek kaynak verir. */}
               <img
                 src="/brand/pantheon-tall.webp"
-                alt="Kaideler üzerinde beş figür: baykuş, Mısır kedisi, miğferli savaşçı, Anubis ve kanatlı zafer heykeli"
+                alt="Kaideler üzerinde beş figür: baykuş, Mısır kedisi, miğferli savaşçı, çakal başlı büst ve kanatlı heykel"
                 width={1100}
                 height={1360}
                 fetchPriority="high"

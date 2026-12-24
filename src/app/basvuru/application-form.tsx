@@ -97,7 +97,7 @@ export function ApplicationForm({ initialKind = "PRODUCTION_CLIENT" }: { initial
       </Field>
       <div className="md:col-span-2">
         <Field label="Ne satıyorsunuz? (isteğe bağlı)" htmlFor="a-products">
-          <Textarea id="a-products" name="products" rows={2} maxLength={1000} placeholder="ör. 8–12 inch boyalı mitoloji figürleri" />
+          <Textarea id="a-products" name="products" rows={2} maxLength={1000} placeholder="ör. 8–12 inch boyalı karakter figürleri" />
           <Err state={state} name="products" />
         </Field>
       </div>
