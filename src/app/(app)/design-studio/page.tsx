@@ -40,7 +40,7 @@ export default async function DesignStudioPage() {
           <EmptyState title="Ürün yok" action={<LinkButton href="/products/new">Ürün oluştur</LinkButton>} />
         ) : (
           <table className="w-full text-sm">
-            <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+            <thead className="bg-ivory-2 text-left text-[13px] text-muted">
               <tr>
                 <th className="px-4 py-2">Ürün</th>
                 <th className="px-4 py-2">Tip</th>

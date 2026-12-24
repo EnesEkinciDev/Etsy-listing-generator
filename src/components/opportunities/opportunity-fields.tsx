@@ -14,7 +14,7 @@ export interface EvidenceOptions {
 function CheckList({ name, title, items, selected }: { name: string; title: string; items: { id: string; label: string }[]; selected: Set<string> }) {
   return (
     <fieldset className="rounded-md border border-line p-3">
-      <legend className="px-1 text-xs font-medium uppercase tracking-wide text-muted">
+      <legend className="px-1 text-[13px] font-medium text-charcoal">
         {title} ({items.length})
       </legend>
       {items.length === 0 ? (

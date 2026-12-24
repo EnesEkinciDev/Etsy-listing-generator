@@ -14,15 +14,15 @@ export function OrdersChart({ data, target }: { data: OrdersPoint[]; target: num
     <div className="h-64 w-full">
       <ResponsiveContainer>
         <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
-          <CartesianGrid stroke="#ece5d6" vertical={false} />
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#6f6a61" }} interval="preserveStartEnd" tickLine={false} axisLine={false} />
-          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#6f6a61" }} tickLine={false} axisLine={false} />
-          <Tooltip contentStyle={{ fontSize: 12, borderColor: "#e4dccb" }} />
+          <CartesianGrid stroke="#e6e7e5" vertical={false} />
+          <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#5f6267" }} interval="preserveStartEnd" tickLine={false} axisLine={false} />
+          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#5f6267" }} tickLine={false} axisLine={false} />
+          <Tooltip contentStyle={{ fontSize: 12, borderColor: "#dddedc" }} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="full" name="Tam boy" stackId="o" fill="#2f5d62" isAnimationActive={false} />
-          <Bar dataKey="sample" name="Numune" stackId="o" fill="#b08d57" radius={[2, 2, 0, 0]} isAnimationActive={false} />
-          <Line dataKey="ma7" name="7 gün ort. (tam boy)" stroke="#6e2f3a" strokeWidth={2} dot={false} isAnimationActive={false} />
-          <Line dataKey="target" name="Günlük hedef" stroke="#2b2a28" strokeDasharray="4 4" strokeWidth={1} dot={false} isAnimationActive={false} />
+          <Bar dataKey="full" name="Tam boy" stackId="o" fill="#22364a" isAnimationActive={false} />
+          <Bar dataKey="sample" name="Numune" stackId="o" fill="#9aa9b8" radius={[2, 2, 0, 0]} isAnimationActive={false} />
+          <Line dataKey="ma7" name="7 gün ort. (tam boy)" stroke="#8f2430" strokeWidth={2} dot={false} isAnimationActive={false} />
+          <Line dataKey="target" name="Günlük hedef" stroke="#111214" strokeDasharray="4 4" strokeWidth={1} dot={false} isAnimationActive={false} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

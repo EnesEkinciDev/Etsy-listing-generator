@@ -54,7 +54,7 @@ export default async function ListingsPage() {
           />
         ) : (
           <table className="w-full text-sm">
-            <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+            <thead className="bg-ivory-2 text-left text-[13px] text-muted">
               <tr>
                 <th className="px-4 py-2">Ürün</th>
                 <th className="px-4 py-2">Tip</th>
@@ -78,7 +78,7 @@ export default async function ListingsPage() {
                     </td>
                     <td className="px-4 py-2 text-xs">{PRODUCT_TYPE_LABELS[p.productType]}</td>
                     <td className="px-4 py-2 text-xs">{v ? <Badge tone={v.status === "APPROVED" ? "green" : v.status === "VALIDATED" ? "amber" : "neutral"}>v{v.version} · {LISTING_VERSION_STATUS_LABELS[v.status]}</Badge> : <Badge>İlan yok</Badge>}</td>
-                    <td className="px-4 py-2 text-xs">{errors === null ? "—" : errors === 0 ? <span className="text-[#2e6b3a]">Hata yok</span> : <span className="text-burgundy">{errors} hata</span>}</td>
+                    <td className="px-4 py-2 text-xs">{errors === null ? "—" : errors === 0 ? <span className="text-ok">Hata yok</span> : <span className="text-burgundy">{errors} hata</span>}</td>
                     <td className="px-4 py-2">
                       <StatusBadge status={p.status} />
                     </td>

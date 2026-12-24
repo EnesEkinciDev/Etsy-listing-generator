@@ -1,4 +1,5 @@
-import { inviteMemberAction, inviteStudioUserAction, removeMemberAction, updateMemberAction, updateStudioUserAction } from "@/app/actions/team";
+import Link from "next/link";
+import { inviteMemberAction, removeMemberAction, updateMemberAction } from "@/app/actions/team";
 import { ModuleCheckboxes, PermissionCheckboxes } from "@/components/clients/module-checkboxes";
 import { ActionForm } from "@/components/settings-forms";
 import { Badge, Button, Card, CardHeader, Field, Input, Notice, PageHeader, Select } from "@/components/ui";
@@ -40,21 +41,6 @@ async function listMembers(workspaceId: string): Promise<MemberRow[] | { error: 
   }));
 }
 
-interface StudioAccount {
-  userId: string;
-  email: string | null;
-  isAdmin: boolean;
-  createdAt: string;
-}
-
-/** Mağazasız davet edilen hesaplar (platform yöneticisi görür). Migration yoksa boş. */
-async function listStudioAccounts(): Promise<StudioAccount[]> {
-  const sb = await createSupabaseServerClient();
-  const { data, error } = await sb.from("platform_accounts").select("user_id, email, is_admin, created_at").order("created_at");
-  if (error) return [];
-  return (data ?? []).map((r) => ({ userId: r.user_id as string, email: r.email as string | null, isAdmin: r.is_admin as boolean, createdAt: r.created_at as string }));
-}
-
 export default async function AdminPage() {
   await requireAdmin();
   const me = await requireUser();
@@ -62,7 +48,6 @@ export default async function AdminPage() {
   const local = backendMode() === "local";
   const members = local ? [] : await listMembers(shop.id);
   const platformAdmin = !local && (await isPlatformAdmin());
-  const studioAccounts = platformAdmin ? await listStudioAccounts() : [];
 
   return (
     <div className="max-w-6xl space-y-6">
@@ -70,6 +55,15 @@ export default async function AdminPage() {
         title="Yönetim"
         description={`Ekip üyeleri ve modül yetkileri — ${shop.name}. Her mağazanın üyeleri ayrıdır; bir kişiyi birden fazla mağazaya aynı davetle ekleyebilirsiniz.`}
       />
+      {platformAdmin && (
+        <p className="text-sm text-muted">
+          Ana panel yetkisi vermek ya da kendi mağazasını kuracak birini davet etmek için{" "}
+          <Link className="text-teal underline" href="/ana-panel/kullanicilar">
+            Kullanıcılar &amp; yetkiler
+          </Link>{" "}
+          sayfasını kullanın.
+        </p>
+      )}
       {local && (
         <Notice tone="amber" title="Yerel mod">
           Yerel (JSON) modda tek yönetici vardır. Ekip daveti ve yetkiler Supabase (canlı) ortamında çalışır.
@@ -144,63 +138,11 @@ export default async function AdminPage() {
         )
       )}
 
-      {platformAdmin && (
-        <Card>
-          <CardHeader
-            title="Kendi mağazasını kuracak kişi davet et"
-            description="Kişi hiçbir mağazanıza eklenmez. Davetle şifresini belirler, girişte kendi mağazasını oluşturur ve kendi Etsy/API anahtarlarını girer. Sizin mağazalarınızı görmez."
-          />
-          <div className="p-5">
-            <ActionForm action={inviteStudioUserAction} submitLabel="Mağazasız davet gönder">
-              <Field label="E-posta" htmlFor="studio-email">
-                <Input id="studio-email" name="email" type="email" required maxLength={254} placeholder="isim@ornek.com" />
-              </Field>
-              <label className="flex items-center gap-2 self-end pb-2 text-sm">
-                <input type="checkbox" name="makeAdmin" /> Platform yöneticisi (başvuruları onaylar, davet eder, tüm müşteri mağazalarına tam erişir)
-              </label>
-            </ActionForm>
-          </div>
-          {studioAccounts.length > 0 && (
-            <table className="w-full border-t border-line text-sm" data-testid="studio-accounts">
-              <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
-                <tr>
-                  <th className="px-5 py-2">Hesap</th>
-                  <th className="px-5 py-2">Yetki</th>
-                  <th className="px-5 py-2">Eklendi</th>
-                  <th className="px-5 py-2" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {studioAccounts.map((a) => (
-                  <tr key={a.userId}>
-                    <td className="px-5 py-2">{a.email ?? a.userId}</td>
-                    <td className="px-5 py-2">{a.isAdmin ? <Badge tone="gold">Platform yöneticisi</Badge> : <Badge>Kendi mağazası</Badge>}</td>
-                    <td className="px-5 py-2 text-xs text-muted">{new Date(a.createdAt).toLocaleDateString("tr-TR")}</td>
-                    <td className="px-5 py-2 text-right">
-                      {a.userId !== me.id && (
-                        <form action={updateStudioUserAction.bind(null, a.userId)} className="flex justify-end gap-2">
-                          <button name="op" value={a.isAdmin ? "user" : "admin"} className="text-xs text-teal hover:underline">
-                            {a.isAdmin ? "Yöneticiliği kaldır" : "Yönetici yap"}
-                          </button>
-                          <button name="op" value="remove" className="text-xs text-burgundy hover:underline" title="Yeni mağaza açamaz; açtığı mağazalar kalır.">
-                            Mağaza açma iznini kaldır
-                          </button>
-                        </form>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Card>
-      )}
-
       {!local && (
         <Card>
           <CardHeader
             title="Mağazalarıma ekip üyesi ekle"
-            description="Kişi seçtiğiniz mağazalarınıza üye olur ve sizin verinizle çalışır. Davet e-postası gider; zaten hesabı varsa doğrudan eklenir. Kendi mağazasını kuracak biri için yukarıdaki mağazasız daveti kullanın."
+            description="Kişi seçtiğiniz mağazalarınıza üye olur ve sizin verinizle çalışır. Davet e-postası gider; zaten hesabı varsa doğrudan eklenir."
           />
           <div className="p-5">
             <ActionForm action={inviteMemberAction} submitLabel="Davet et">
@@ -217,7 +159,7 @@ export default async function AdminPage() {
                 </Select>
               </Field>
               <fieldset className="md:col-span-full">
-                <legend className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">Mağazalar</legend>
+                <legend className="mb-1 block text-[13px] font-medium text-charcoal">Mağazalar</legend>
                 <div className="flex flex-wrap gap-4">
                   {shops.map((s) => (
                     <label key={s.id} className="flex items-center gap-2 text-sm">

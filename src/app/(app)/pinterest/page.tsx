@@ -74,7 +74,7 @@ export default async function PinterestPage() {
             <EmptyState title="Duvar kâğıdı ürünü yok" />
           ) : (
             <table className="w-full text-sm">
-              <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+              <thead className="bg-ivory-2 text-left text-[13px] text-muted">
                 <tr>
                   <th className="px-4 py-2">Ürün</th>
                   <th className="px-4 py-2">Onaylı görsel</th>
@@ -134,7 +134,7 @@ export default async function PinterestPage() {
               <ul className="space-y-3">
                 {[...days.entries()].map(([d, list]) => (
                   <li key={d}>
-                    <p className="text-xs font-medium uppercase tracking-wide text-muted">{d}</p>
+                    <p className="text-[13px] font-medium text-charcoal">{d}</p>
                     <ul className="mt-1 space-y-1">
                       {list.map((p) => (
                         <li key={p.id} className="text-xs">
@@ -162,7 +162,7 @@ export default async function PinterestPage() {
           <EmptyState title="Yayınlanmış pin yok">Pini Pinterest&apos;te paylaştıktan sonra ürün sayfasında pin bağlantısıyla “Yayınlandı” olarak işaretleyin.</EmptyState>
         ) : (
           <table className="w-full text-sm" data-testid="pin-performance">
-            <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+            <thead className="bg-ivory-2 text-left text-[13px] text-muted">
               <tr>
                 <th className="px-4 py-2">Pin</th>
                 <th className="px-4 py-2">Gösterim</th>

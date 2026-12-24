@@ -66,6 +66,14 @@ describe("Ekip yetkileri", () => {
     expect(pickActiveWorkspace(m, "zzz", "b")?.workspaceId).toBe("b");
     expect(pickActiveWorkspace(m, undefined, undefined)?.workspaceId).toBe("a");
     expect(pickActiveWorkspace([], "a", undefined)).toBeNull();
+    // Seçim yoksa 3D figür mağazası, daha yeni olsa da duvar kâğıdından önce açılır; açık seçim ve sabitleme üstündür.
+    const mixed = [
+      { workspaceId: "w", createdAt: "2026-01-01", businessType: "WALLPAPER_POD" as const },
+      { workspaceId: "f", createdAt: "2026-02-01", businessType: "FIGURE_3D" as const },
+    ];
+    expect(pickActiveWorkspace(mixed, undefined, undefined)?.workspaceId).toBe("f");
+    expect(pickActiveWorkspace(mixed, "w", undefined)?.workspaceId).toBe("w");
+    expect(pickActiveWorkspace(mixed, undefined, "w")?.workspaceId).toBe("w");
   });
 });
 

@@ -109,7 +109,7 @@ export default async function PinterestProductPage({ params }: PageProps<"/pinte
             <CardHeader title="İçerik paketi oluştur" description="Kural tabanlı ABD İngilizcesi metin. Her içerik türü ayrı açı ve ayrı UTM taşır; aynı içerik tekrar oluşturulmaz." />
             <ActionForm action={generatePinsAction.bind(null, productId)} submitLabel="Pin taslaklarını oluştur" className="grid gap-4 p-5" resetOnSuccess={false}>
               <fieldset className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                <legend className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">İçerik türleri</legend>
+                <legend className="mb-1 text-[13px] font-medium text-charcoal">İçerik türleri</legend>
                 {PIN_CONTENT_TYPES.map((t) => (
                   <label key={t} className="flex items-center gap-1.5">
                     <input type="checkbox" name="types" value={t} defaultChecked={t === "PRODUCT_SHOWCASE" || t === "ROOM_INSPIRATION" || t === "COLOR_PALETTE"} />
@@ -245,13 +245,13 @@ export default async function PinterestProductPage({ params }: PageProps<"/pinte
 
                         <div className="space-y-4 text-sm lg:col-span-4">
                           <div className="rounded-md border border-line p-3" data-testid="pin-report">
-                            <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">
+                            <p className="mb-1 text-[13px] font-medium text-charcoal">
                               Doğrulama {report && (report.valid ? <Badge tone="green">Geçti</Badge> : <Badge tone="burgundy">Hata var</Badge>)}
                             </p>
                             {report && report.issues.length === 0 && <p className="text-xs">Sorun bulunmadı.</p>}
                             <ul className="space-y-0.5 text-xs">
                               {report?.issues.map((i, k) => (
-                                <li key={k} className={i.level === "error" ? "text-burgundy" : i.level === "warn" ? "text-[#7a5300]" : "text-muted"}>
+                                <li key={k} className={i.level === "error" ? "text-burgundy" : i.level === "warn" ? "text-warn" : "text-muted"}>
                                   {i.level === "error" ? "✕" : "!"} {i.message}
                                 </li>
                               ))}
@@ -273,7 +273,7 @@ export default async function PinterestProductPage({ params }: PageProps<"/pinte
 
                           {p.approvedAt && canTransition(p.status, "SCHEDULE") && (
                             <div className="rounded-md border border-line p-3">
-                              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Zamanla (ABD Doğu saati)</p>
+                              <p className="mb-1 text-[13px] font-medium text-charcoal">Zamanla (ABD Doğu saati)</p>
                               {slots.length > 0 && (
                                 <p className="mb-2 text-xs text-muted">
                                   Öneri (kural tabanlı varsayım, metrik biriktikçe gözden geçirin): {slots.map((s) => fmtWhen(s)).join(" · ")}
@@ -292,7 +292,7 @@ export default async function PinterestProductPage({ params }: PageProps<"/pinte
                                 {p.handoffAt && <span className="block text-muted">Make.com&apos;a gönderildi: {fmtWhen(p.handoffAt)}</span>}
                               </p>
                               {slotWarn.map((w) => (
-                                <p key={w.message} className="text-xs text-[#7a5300]">
+                                <p key={w.message} className="text-xs text-warn">
                                   ! {w.message}
                                 </p>
                               ))}
@@ -315,7 +315,7 @@ export default async function PinterestProductPage({ params }: PageProps<"/pinte
 
                           {canTransition(p.status, "MARK_PUBLISHED") && (
                             <div className="rounded-md border border-line p-3">
-                              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Yayını teyit et</p>
+                              <p className="mb-1 text-[13px] font-medium text-charcoal">Yayını teyit et</p>
                               <ActionForm action={markPublishedAction.bind(null, p.id)} submitLabel="Yayınlandı olarak işaretle" className="grid gap-2" resetOnSuccess={false} variant="secondary">
                                 <Input name="pinUrl" aria-label="Pin bağlantısı" placeholder="https://www.pinterest.com/pin/…" required />
                                 <Input type="datetime-local" name="publishedAt" aria-label="Yayın zamanı (ET, boşsa şimdi)" />

@@ -1,4 +1,6 @@
 import "server-only";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 import { requireUser } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
 import { getRepository } from "@/lib/data";
@@ -19,12 +21,10 @@ export async function listApplications(limit = 500): Promise<ClientApplication[]
   if (backendMode() === "local") return (await getRepository()).list("clientApplications", { limit });
   const ws = (await getActiveShop()).id;
   const sb = await createSupabaseServerClient();
-  const { data, error } = await sb
-    .from("client_applications")
-    .select("*")
-    .or(`workspace_id.eq.${ws},workspace_id.is.null`)
-    .order("created_at", { ascending: false })
-    .limit(limit);
+  let q = sb.from("client_applications").select("*").order("created_at", { ascending: false }).limit(limit);
+  // Ana panel yetkisi bütün mağazaların başvurularını görür; mağaza sahibi yalnızca etkin mağazanınkini.
+  if (!(await isPlatformAdmin())) q = q.or(`workspace_id.eq.${ws},workspace_id.is.null`);
+  const { data, error } = await q;
   if (error) throw new Error(`Veritabanı hatası: ${error.message}`);
   return (data ?? []).map(fromRow);
 }
@@ -60,12 +60,17 @@ export async function pendingApplicationCount(): Promise<number> {
   }
 }
 
-/** Kullanıcı platform yöneticisi mi (mağazasız davet ve Craftspire başvuruları). Yerel mod: evet. */
-export async function isPlatformAdmin(): Promise<boolean> {
+/** E-postaya ana panel yetkisi tanımlı mı (platform yöneticisi: mağazasız davet ve Craftspire başvuruları). Yerel mod: evet. */
+export const isPlatformAdmin = cache(async (): Promise<boolean> => {
   const user = await requireUser();
   if (backendMode() === "local") return true;
   const sb = await createSupabaseServerClient();
   const { data, error } = await sb.from("platform_accounts").select("is_admin").eq("user_id", user.id).maybeSingle();
   if (error) return false;
   return Boolean(data?.is_admin);
+});
+
+/** Ana panel sayfaları: yetkisi olmayan e-posta kendi paneline döner. */
+export async function requirePlatformAdmin(): Promise<void> {
+  if (!(await isPlatformAdmin())) redirect("/");
 }

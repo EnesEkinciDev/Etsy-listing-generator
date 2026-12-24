@@ -87,7 +87,7 @@ export default async function OpportunityPage({ params }: PageProps<"/opportunit
 
       <div className="mb-6 grid gap-4 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-2">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">Son skor</p>
+          <p className="text-[13px] font-medium text-charcoal">Son skor</p>
           {latest && result ? (
             <div className="mt-2 space-y-2 text-sm">
               <div className="flex flex-wrap items-center gap-3">
@@ -104,7 +104,7 @@ export default async function OpportunityPage({ params }: PageProps<"/opportunit
                 {result.eligibleForAutoQueue ? <Badge tone="gold">Üretim kuyruğuna uygun</Badge> : <Badge tone="burgundy">Otomatik kuyruğa alınmaz</Badge>}
               </div>
               {latest.missingFactors.length > 0 && (
-                <p className="text-[#7a5300]">
+                <p className="text-warn">
                   Eksik faktörler (sıfır sayılmadı, skor bilinenlerle yeniden normalize edildi):{" "}
                   {latest.missingFactors.map((f) => FACTOR_LABELS[f as OpportunityFactor] ?? f).join(", ")}
                 </p>
@@ -117,7 +117,7 @@ export default async function OpportunityPage({ params }: PageProps<"/opportunit
           )}
         </Card>
         <Card className="p-5">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">Ürüne dönüştür</p>
+          <p className="text-[13px] font-medium text-charcoal">Ürüne dönüştür</p>
           {product ? (
             <div className="mt-2 space-y-2 text-sm">
               <p>
@@ -209,7 +209,7 @@ export default async function OpportunityPage({ params }: PageProps<"/opportunit
             <EmptyState title="Kayıt yok" />
           ) : (
             <table className="w-full text-sm">
-              <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+              <thead className="bg-ivory-2 text-left text-[13px] text-muted">
                 <tr>
                   <th className="px-4 py-2">Tarih</th>
                   <th className="px-4 py-2">Skor</th>

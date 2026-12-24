@@ -24,7 +24,7 @@ export function FormStatus({ state, listFieldErrors = false }: { state: ActionSt
     );
   if (state.ok)
     return (
-      <p className="text-sm text-[#2e5b2b]" role="status">
+      <p className="text-sm text-ok" role="status">
         {state.ok}
       </p>
     );

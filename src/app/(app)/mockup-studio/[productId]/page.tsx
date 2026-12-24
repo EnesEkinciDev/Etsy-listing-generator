@@ -263,7 +263,7 @@ export default async function MockupProductPage({ params }: PageProps<"/mockup-s
                         </table>
                         {m.status !== "APPROVED" && (
                           <div className="rounded-md border border-line p-3">
-                            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+                            <p className="mb-2 text-[13px] font-medium text-charcoal">
                               Görsel kontrol {review && (review.passed ? <Badge tone="green">Onaylandı</Badge> : <Badge tone="burgundy">Reddedildi</Badge>)}
                             </p>
                             {review?.details.note ? <p className="mb-2 text-xs">Not: {String(review.details.note)}</p> : null}

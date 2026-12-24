@@ -6,7 +6,7 @@ import { loginAction, type LoginState } from "@/app/actions/auth";
 export function LoginForm({ mode }: { mode: "local" | "supabase" }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, {});
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} className="space-y-5">
       {mode === "supabase" && (
         <Field label="E-posta" htmlFor="email">
           <Input id="email" name="email" type="email" autoComplete="email" required />
@@ -25,7 +25,7 @@ export function LoginForm({ mode }: { mode: "local" | "supabase" }) {
           {state.error}
         </p>
       )}
-      <Button type="submit" disabled={pending} className="w-full">
+      <Button type="submit" disabled={pending} className="w-full py-3">
         {pending ? "Giriş yapılıyor…" : "Giriş yap"}
       </Button>
     </form>

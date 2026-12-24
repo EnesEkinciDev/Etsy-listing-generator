@@ -4,7 +4,7 @@ import { MODULES, PERMISSIONS, type ModuleKey, type PermissionKey } from "@/lib/
 export function ModuleCheckboxes({ selected, idPrefix }: { selected: ModuleKey[] | null; idPrefix: string }) {
   return (
     <fieldset className="md:col-span-full">
-      <legend className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">Erişebileceği modüller</legend>
+      <legend className="mb-1 block text-[13px] font-medium text-charcoal">Erişebileceği modüller</legend>
       <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
         {MODULES.map((m) => (
           <label key={m.key} htmlFor={`${idPrefix}-${m.key}`} className="flex items-center gap-2 text-sm">
@@ -22,7 +22,7 @@ export function ModuleCheckboxes({ selected, idPrefix }: { selected: ModuleKey[]
 export function PermissionCheckboxes({ selected, idPrefix }: { selected: PermissionKey[]; idPrefix: string }) {
   return (
     <fieldset className="md:col-span-full">
-      <legend className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted">Özel yetkiler</legend>
+      <legend className="mb-1 block text-[13px] font-medium text-charcoal">Özel yetkiler</legend>
       <div className="space-y-2">
         {PERMISSIONS.map((p) => (
           <label key={p.key} htmlFor={`${idPrefix}-${p.key}`} className="flex items-start gap-2 text-sm">

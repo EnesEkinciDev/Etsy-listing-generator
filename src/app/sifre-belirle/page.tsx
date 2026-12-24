@@ -10,7 +10,7 @@ export default async function SetPasswordPage() {
   const user = await requireUser();
   return (
     <main className="flex min-h-screen items-center justify-center bg-charcoal px-4">
-      <div className="w-full max-w-sm rounded-lg bg-ivory p-8 shadow-xl">
+      <div className="w-full max-w-sm rounded-lg bg-ivory p-8 sm:p-10">
         <div className="mb-6">
           <BrandMark />
         </div>

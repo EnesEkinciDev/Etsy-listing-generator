@@ -16,11 +16,11 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
       <header className="bg-charcoal text-ivory">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div>
-            <p className="font-serif text-2xl leading-tight">Müşteri portalı</p>
-            <p className="text-[11px] uppercase tracking-[0.2em] text-gold">{portal.kind === "ok" ? portal.client.name : BRAND.name}</p>
+            <p className="font-serif text-xl leading-tight">Müşteri portalı</p>
+            <p className="mt-0.5 text-xs text-mist">{portal.kind === "ok" ? portal.client.name : BRAND.name}</p>
           </div>
           {portal.kind === "ok" && <PortalNav />}
-          <div className="flex items-center gap-3 text-xs text-[#cfc8ba]">
+          <div className="flex items-center gap-3 text-xs text-mist">
             {portal.kind === "ok" && portal.clients.length > 1 && (
               <form action={portalSwitchClientAction} className="flex items-center gap-1">
                 <select name="clientId" defaultValue={portal.client.id} className="rounded bg-charcoal-2 px-1 py-1 text-ivory" aria-label="Müşteri">
@@ -30,12 +30,12 @@ export default async function PortalLayout({ children }: LayoutProps<"/portal">)
                     </option>
                   ))}
                 </select>
-                <button className="text-gold hover:underline">Geç</button>
+                <button className="text-ivory hover:underline">Geç</button>
               </form>
             )}
             {portal.kind !== "local" && <span className="truncate">{portal.user.label}</span>}
             <form action={logoutAction}>
-              <button className="text-gold hover:underline">Çıkış yap</button>
+              <button className="text-ivory hover:underline">Çıkış yap</button>
             </form>
           </div>
         </div>

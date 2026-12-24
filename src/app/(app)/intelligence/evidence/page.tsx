@@ -89,7 +89,7 @@ export default async function EvidencePage({ searchParams }: PageProps<"/intelli
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+              <thead className="bg-ivory-2 text-left text-[13px] text-muted">
                 <tr>
                   <th className="px-4 py-2">Tarih</th>
                   <th className="px-4 py-2">Keyword / kategori</th>

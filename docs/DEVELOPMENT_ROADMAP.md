@@ -245,3 +245,19 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 - Gerçek anahtarla canlı metin kalitesi henüz denenmedi.
 - Gemini ücretsiz katmanında Google girdileri ürün geliştirmede kullanabilir; bu yüzden sağlayıcılara yalnızca ürün bilgisi gönderilir.
 - Figür ilanları (MinorDeitiesUS) henüz bu katmanı kullanmıyor.
+
+
+## Ajans düzeni: tanıtım sayfası + tek girişte iki panel — 2026-12-23
+
+### Tamamlanan
+- **Tanıtım sayfası**: oturumsuz ziyaretçi `/` adresinde ajans sayfasını görür (`src/app/tanitim`, `proxy.ts` rewrite). Giriş ve başvuru sayfaları aynı görsel dile geçti. Arama motorlarına kapalı (`robots: noindex`, kök layout).
+- **3D figür öncelikli** (Enes, 2026-12-24): tanıtım, giriş ve başvuru yalnızca 3D figürü anlatır; seçim yoksa figür mağazası açılır ve listelerde önce gelir. Duvar kâğıdı hattı Enes’in kendi kullanımı için aynen çalışır. Heykel görseli: `scripts/statue/render.cpp`.
+- **Görünüm yenilendi** (Enes, 2026-12-24: “daha elit ve lüks”): siyah-beyaz galeri düzeni, Marcellus + Hanken Grotesk, keskin köşeler. Token'lar ve kurallar `docs/UI_STYLE.md`.
+- **Çok kanal, tek ürün: figür** (Enes, 2026-12-24; yapı örneği Printify, çok ürün türü fikri aynı gün geri alındı): tanıtım yalnızca figürü anlatır. Yalnızca çalışan satış kanalı “Kullanımda” yazar; Shopify açılınca `CHANNELS` (`src/app/tanitim/page.tsx`) güncellenir.
+- **Tek giriş**: girişten sonra açılan panel e-postaya tanımlı yetkiden çıkar (`src/lib/auth/home.ts`, `src/lib/domain/panels.ts`). Ana panel yetkisi (`platform_accounts.is_admin`) → `/ana-panel`; mağaza üyesi → kendi paneli; üretim müşterisi → `/portal`; mağazasız davetli → `/kurulum`.
+- **Ana panel** (`/ana-panel`): ajans özeti, tüm mağazalar, başvurular, kullanıcılar & yetkiler, ana ayarlar. Ayrı uygulama değildir: aynı menünün üstünde, yalnızca yetkili e-postaya görünür. `/platform` yeni adrese yönlenir.
+- Ana panel yetkisi, mağazadaki daha dar üyelikten önce gelir (proxy ve `getMemberAccessForShop`; RLS `is_platform_admin()` zaten böyleydi). Yalnızca üretim müşterisi olan hesaba verilemez. Migration gerekmez.
+
+### Test edilenler
+- `tests/unit/panels.test.ts`; uçtan uca testte tanıtım, giriş yönlendirmesi ve ana panel sayfaları.
+- Beş hesap türüyle giriş ve yetki ver/kaldır akışı, taklit Supabase sunucusuna karşı elle çalıştırıldı (canlı Supabase'e karşı değil).

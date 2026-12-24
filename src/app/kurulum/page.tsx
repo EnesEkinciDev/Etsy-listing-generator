@@ -22,11 +22,11 @@ export default async function SetupPage() {
   if ((await getPortalLinks()).length > 0) redirect("/portal");
   return (
     <main className="min-h-screen bg-charcoal px-4 py-10">
-      <div className="mx-auto w-full max-w-2xl rounded-lg bg-ivory p-8 shadow-xl">
+      <div className="mx-auto w-full max-w-2xl rounded-lg bg-ivory p-8 sm:p-10">
         <div className="mb-6">
           <BrandMark sub="Kurulum" />
         </div>
-        <h1 className="text-2xl font-semibold">Hoş geldiniz! Önce mağazanızı tanımlayın</h1>
+        <h1 className="text-3xl leading-tight">Hoş geldiniz! Önce mağazanızı tanımlayın</h1>
         <p className="mt-2 text-sm text-muted">
           Craftspire her Etsy mağazasını ayrı bir çalışma alanı olarak tutar. Burada açtığınız mağazanın sahibi sizsiniz; ürünleriniz, ilanlarınız ve
           anahtarlarınız yalnızca sizin (ve davet ettiğiniz ekibin) görebileceği yerde durur.

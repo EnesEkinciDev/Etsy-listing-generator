@@ -2,14 +2,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { locateSection, type BusinessType } from "./nav";
+import { agencyHref, locateSection, type BusinessType } from "./nav";
 
 /**
  * Bölüm sekmeleri: sol menüdeki bölümün alt sayfaları ve "bu sayfada ne yapılır" satırı.
  * Tek sayfalı bölümlerde (ör. Genel Bakış) gösterilmez.
  */
-export function SectionTabs({ businessType, hidden, badges = {} }: { businessType: BusinessType; hidden: string[]; badges?: Record<string, number> }) {
+export function SectionTabs({ businessType, hidden, badges = {}, agency = false }: { businessType: BusinessType; hidden: string[]; badges?: Record<string, number>; agency?: boolean }) {
   const pathname = usePathname();
+  if (agency && agencyHref(pathname)) return null;
   const loc = locateSection(businessType, pathname, hidden);
   if (!loc || loc.items.length < 2) return null;
   return (
@@ -25,7 +26,7 @@ export function SectionTabs({ businessType, hidden, badges = {} }: { businessTyp
               aria-selected={current}
               className={cn(
                 "-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition",
-                current ? "border-gold font-medium text-charcoal" : "border-transparent text-muted hover:text-charcoal",
+                current ? "border-charcoal font-medium text-charcoal" : "border-transparent text-muted hover:text-charcoal",
               )}
             >
               {item.tab ?? item.label}

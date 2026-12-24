@@ -1,5 +1,7 @@
 # Marka Rehberi — Vesper Fern Art Co.
 
+> Bu rehber duvar kâğıdı mağazasının ürün ve ilan dilidir. Craftspire arayüzünün renk ve yazı tipleri: `UI_STYLE.md`.
+
 ## Konumlandırma
 > Premium, sophisticated, timeless and artistic wallpaper for thoughtfully designed homes.
 

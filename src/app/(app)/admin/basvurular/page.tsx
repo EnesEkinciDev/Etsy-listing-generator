@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { approveApplicationAction, rejectApplicationAction } from "@/app/actions/applications";
+import { switchShopAction } from "@/app/actions/shops";
 import { ActionForm } from "@/components/settings-forms";
-import { Badge, Card, CardHeader, EmptyState, Field, Input, Notice, PageHeader, Textarea } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, Field, Input, Notice, PageHeader, Textarea } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth/access";
 import { inviteAvailable } from "@/lib/auth/invite";
 import { backendMode } from "@/lib/config/env";
-import { getActiveShop } from "@/lib/data/shops";
+import { getActiveShop, listShops } from "@/lib/data/shops";
 import { APPLICATION_KIND_LABELS, APPLICATION_STATUS_LABELS, clientDraftFromApplication, type ClientApplication } from "@/lib/domain/client-applications";
 import { isPlatformAdmin, listApplications } from "@/lib/services/applications";
 
@@ -40,7 +41,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
   const flash = (v: unknown) => (typeof v === "string" ? v.slice(0, 500) : null);
   const okMsg = flash(sp.ok);
   const errMsg = flash(sp.hata);
-  const [all, platformAdmin, shop] = await Promise.all([listApplications(1000), isPlatformAdmin(), getActiveShop()]);
+  const [all, platformAdmin, shop, shops] = await Promise.all([listApplications(1000), isPlatformAdmin(), getActiveShop(), listShops()]);
   const pending = all.filter((a) => a.status === "PENDING");
   const done = all.filter((a) => a.status !== "PENDING").slice(0, 50);
   const canInvite = backendMode() === "supabase" && inviteAvailable();
@@ -89,7 +90,9 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
             {pending.map((a) => {
               const draft = clientDraftFromApplication(a);
               const studio = a.kind === "STUDIO_USER";
-              const owner = studio ? platformAdmin : true;
+              // Ana panel bütün mağazaların başvurularını listeler; müşteri kaydı başvurunun geldiği mağazada açılır.
+              const otherShop = !studio && a.workspaceId && a.workspaceId !== shop.id ? shops.find((s) => s.id === a.workspaceId) : undefined;
+              const owner = studio ? platformAdmin : !otherShop;
               return (
                 <li key={a.id} className="space-y-4 p-5" data-application={a.email}>
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -100,10 +103,20 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
                     <p className="text-xs text-muted">{fmt(a.createdAt)}</p>
                   </div>
                   <Details a={a} />
-                  {!owner && <p className="text-xs text-muted">Mağaza sahibi başvurularını yalnızca platform yöneticisi onaylar.</p>}
+                  {!owner && !otherShop && <p className="text-xs text-muted">Mağaza sahibi başvurularını yalnızca ana panel yetkisi olan hesap onaylar.</p>}
+                  {otherShop && (
+                    <form action={switchShopAction} className="flex flex-wrap items-center gap-3 text-sm">
+                      <input type="hidden" name="shopId" value={otherShop.id} />
+                      <input type="hidden" name="next" value="/admin/basvurular" />
+                      <span>Bu başvuru “{otherShop.name}” mağazasına geldi; karar o mağaza açıkken verilir.</span>
+                      <Button variant="secondary" className="text-xs">
+                        {otherShop.name} mağazasına geç
+                      </Button>
+                    </form>
+                  )}
                   {owner && (
                     <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-                      <div className="rounded-md border border-[#c9dfc6] bg-[#f5faf4] p-4">
+                      <div className="rounded-md border border-ok-line bg-ok-bg p-4">
                         <p className="mb-3 text-sm font-semibold">Onayla</p>
                         {studio ? (
                           <ActionForm action={approveApplicationAction.bind(null, a.id)} submitLabel="Onayla ve davet gönder" className="grid gap-3">
@@ -113,7 +126,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
                             </p>
                             <label className="flex items-center gap-2 text-sm">
                               <input type="checkbox" name="makeAdmin" className="accent-teal" />
-                              Platform yöneticisi yap (başvuruları onaylar, başkalarını davet eder)
+                              Ana panel yetkisi ver (tüm mağazaları açar, ayarları ve kullanıcıları yönetir)
                             </label>
                             <Field label="İç not (isteğe bağlı)" htmlFor={`an-${a.id}`}>
                               <Input id={`an-${a.id}`} name="decisionNote" maxLength={1000} />
@@ -134,7 +147,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
                           </ActionForm>
                         )}
                       </div>
-                      <div className="rounded-md border border-[#e6c7cc] bg-[#fbf4f5] p-4">
+                      <div className="rounded-md border border-burgundy/25 bg-burgundy/5 p-4">
                         <p className="mb-3 text-sm font-semibold">Reddet</p>
                         <ActionForm action={rejectApplicationAction.bind(null, a.id)} submitLabel="Reddet" variant="secondary" className="grid gap-3">
                           <Field label="Neden (yalnızca ekip görür)" htmlFor={`rn-${a.id}`}>
@@ -158,7 +171,7 @@ export default async function ApplicationsPage({ searchParams }: PageProps<"/adm
           <EmptyState title="Henüz karar verilmiş başvuru yok" />
         ) : (
           <table className="w-full text-sm" data-testid="decided-applications">
-            <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+            <thead className="bg-ivory-2 text-left text-[13px] text-muted">
               <tr>
                 <th className="px-4 py-2">Başvuran</th>
                 <th className="px-4 py-2">Tür</th>

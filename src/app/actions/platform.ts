@@ -63,7 +63,7 @@ export async function setPlatformPromptFromShopAction(shopId: string): Promise<v
   await setPlatformDefault("LISTING_PROMPT", shop.businessType, { instructions: effective.instructions });
   await audit("platform.prompt.set", "platform_default", `LISTING_PROMPT:${shop.businessType}`, { fromShop: shop.name, length: effective.instructions.length });
   revalidatePath("/prompts");
-  revalidatePath("/platform");
+  revalidatePath("/ana-panel", "layout");
 }
 
 const scopeSchema = z.object({ key: z.enum(["LISTING_PROMPT", "FEE_SCHEDULE"]), scope: z.enum(["ALL", ...BUSINESS_TYPES]) });

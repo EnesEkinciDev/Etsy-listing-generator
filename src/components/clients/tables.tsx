@@ -69,7 +69,7 @@ export function OrdersTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm" data-testid="client-orders">
-        <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+        <thead className="bg-ivory-2 text-left text-[13px] text-muted">
           <tr>
             <th className="px-4 py-2">Tarih</th>
             {clients && <th className="px-4 py-2">Müşteri</th>}
@@ -159,7 +159,7 @@ export function MonthlySummaryCard({ orders }: { orders: ClientOrder[] }) {
         <p className="px-5 py-4 text-sm text-muted">Sipariş yüklenince burada aylık toplamlar görünür.</p>
       ) : (
         <table className="w-full text-sm">
-          <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+          <thead className="bg-ivory-2 text-left text-[13px] text-muted">
             <tr>
               <th className="px-4 py-2">Ay</th>
               <th className="px-4 py-2 text-right">Sipariş</th>
@@ -177,7 +177,7 @@ export function MonthlySummaryCard({ orders }: { orders: ClientOrder[] }) {
                 <td className="px-4 py-2 text-right text-muted">{formatMoney(m.total)}</td>
                 <td className="px-4 py-2 text-right font-medium">
                   {formatMoney(m.due)}
-                  {m.unpriced > 0 && <p className="text-[11px] font-normal text-[#7a5300]">{m.unpriced} satır fiyatsız</p>}
+                  {m.unpriced > 0 && <p className="text-[11px] font-normal text-warn">{m.unpriced} satır fiyatsız</p>}
                 </td>
               </tr>
             ))}
@@ -193,7 +193,7 @@ export function EarningsTable({ earnings, showTeamFields }: { earnings: ClientEa
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm" data-testid="client-earnings">
-        <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+        <thead className="bg-ivory-2 text-left text-[13px] text-muted">
           <tr>
             <th className="px-4 py-2">Ay</th>
             <th className="px-4 py-2 text-right">Brüt satış</th>
