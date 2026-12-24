@@ -85,7 +85,7 @@ export default async function MaterialsPage() {
     <div className="max-w-6xl space-y-6">
       <PageHeader
         title="Malzemeler"
-        description="Reçine, filament, boya, astar, sarf ve parçaların paket fiyatlarını girin; birim fiyat otomatik hesaplanır. Boyutlar & maliyet sayfasında her boy için ne kadar kullanıldığını girince malzeme maliyeti kendiliğinden hesaplanır."
+        description="Reçine, filament, boya, astar, sarf ve parçaların paket fiyatlarını girin; birim fiyat otomatik hesaplanır. Fiyat & maliyet sayfasında her boy için ne kadar kullanıldığını girince malzeme maliyeti kendiliğinden hesaplanır."
       />
       <Notice tone="teal" title="Boş fiyat = bilinmiyor">
         Paket içeriği veya fiyatı boşsa birim fiyat “—” görünür ve bu malzemeyi kullanan boyların maliyeti eksik sayılır; sistem 0 varsaymaz. Fiyat değişince yeni paket fiyatını

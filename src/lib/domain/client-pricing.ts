@@ -157,3 +157,8 @@ export function dueSummary(orders: { amountDue: number | null; status: string }[
   }
   return { total, pricedLines: priced, unpricedLines: unpriced };
 }
+
+/** Bir boy × bitişin varsayılan fiyat kuralı; birden fazlaysa etkin olan. */
+export function pickSizeRule(rules: ClientPriceRule[], sizeId: string, finish: FigureFinish): ClientPriceRule | null {
+  return rules.filter((r) => isSizeOnlyRule(r) && r.sizeId === sizeId && r.finish === finish).sort((a, b) => Number(b.active) - Number(a.active))[0] ?? null;
+}

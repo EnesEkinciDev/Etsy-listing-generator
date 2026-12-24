@@ -1,24 +1,37 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { permissionError, requireAnyModule } from "@/lib/auth/access";
-import { audit, getRepository } from "@/lib/data";
-import { getActiveShop } from "@/lib/data/shops";
-import { isSizeOnlyRule } from "@/lib/domain/client-pricing";
+import { getMemberAccessForShop } from "@/lib/auth/access";
+import { audit, getRepositoryForShop } from "@/lib/data";
+import type { Repository } from "@/lib/data/repository";
+import { listShops } from "@/lib/data/shops";
+import { canUseModule, hasPermission, type MemberAccess } from "@/lib/domain/access";
+import { pickSizeRule, type ClientPriceRule } from "@/lib/domain/client-pricing";
+import { isPriceKey, SIZE_PRICE_KEYS } from "@/lib/domain/figure-pricing";
 import { figureSizeLabel } from "@/lib/domain/figure-sizes";
 import { FIGURE_FINISHES, FINISH_LABELS, PRINT_MATERIALS, type FigureFinish } from "@/lib/domain/figures";
 import { checkbox, enumOrNull, formObject, optNumber, optText, zodFieldErrors } from "@/lib/forms";
 import type { ActionState } from "./products";
 
-/** Boyutlar ve maliyetleri ekip (Müşteriler veya Ürünler modülü) yönetir; yalnızca 3D figür mağazasında. */
-async function guard(): Promise<string | null> {
-  await requireAnyModule("clients", "products");
-  const shop = await getActiveShop();
-  return shop.businessType === "FIGURE_3D" ? null : "Boyut listesi yalnızca 3D figür mağazalarında kullanılır.";
+/**
+ * Boy, maliyet ve fiyatları mağaza ekibi (Müşteriler veya Ürünler modülü) kendi mağazasında,
+ * ana panel yetkilisi ise her figür mağazasında düzenler. Mağaza açıkça verilir; yetki o
+ * mağazaya göre denetlenir (ana panel yetkisi sahip sayılır, RLS de aynı kuralı uygular).
+ */
+async function openShop(shopId: string): Promise<{ repo: Repository; access: MemberAccess } | { error: string }> {
+  const access = await getMemberAccessForShop(shopId);
+  if (!access || !(canUseModule(access, "clients") || canUseModule(access, "products"))) return { error: "Bu mağazanın fiyatlarını düzenleme yetkiniz yok." };
+  if (access.role === "VIEWER") return { error: "İzleyici rolü değişiklik yapamaz." };
+  const shop = (await listShops()).find((s) => s.id === shopId);
+  const repo = await getRepositoryForShop(shopId);
+  if (!shop || !repo) return { error: "Mağaza bulunamadı." };
+  if (shop.businessType !== "FIGURE_3D") return { error: "Boyut listesi yalnızca 3D figür mağazalarında kullanılır." };
+  return { repo, access };
 }
 
 function refresh() {
   revalidatePath("/sizes");
+  revalidatePath("/ana-panel/fiyatlar");
   revalidatePath("/clients", "layout");
   revalidatePath("/client-orders");
   revalidatePath("/products", "layout");
@@ -32,15 +45,15 @@ const sizeSchema = z.object({
 });
 
 /** Yeni boy ekler ya da var olanı düzenler. Boyutlar silinmez (eski siparişler bağlı); pasife alınır. */
-export async function saveFigureSizeAction(sizeId: string | null, _: ActionState, fd: FormData): Promise<ActionState> {
-  const denied = await guard();
-  if (denied) return { error: denied };
+export async function saveFigureSizeAction(shopId: string, sizeId: string | null, _: ActionState, fd: FormData): Promise<ActionState> {
+  const ctx = await openShop(shopId);
+  if ("error" in ctx) return ctx;
+  const { repo } = ctx;
   const raw = formObject(fd);
   if (sizeId === null) raw.active = "on";
   const p = sizeSchema.safeParse(raw);
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
   const h = p.data.heightIn!;
-  const repo = await getRepository();
   const sizes = (await repo.listSizes()).filter((s) => s.kind === "FIGURE_HEIGHT");
   const existing = sizeId ? sizes.find((s) => s.id === sizeId) : undefined;
   if (sizeId && !existing) return { error: "Boy bulunamadı." };
@@ -58,76 +71,134 @@ export async function saveFigureSizeAction(sizeId: string | null, _: ActionState
       widthIn: h,
       heightIn: h,
       verification: "VERIFIED",
-      source: existing?.source ?? "Ekip girdi (Boyutlar & maliyet)",
+      source: existing?.source ?? "Ekip girdi (Fiyat & maliyet)",
       active: p.data.active,
     });
   } catch (e) {
     return { error: (e as Error).message };
   }
-  await audit(sizeId ? "figure.size.update" : "figure.size.create", "product_size", saved.id, { label, heightIn: h, active: saved.active });
+  await audit(sizeId ? "figure.size.update" : "figure.size.create", "product_size", saved.id, { label, heightIn: h, active: saved.active }, repo);
   refresh();
   return { ok: sizeId ? "Boy güncellendi." : `${label} eklendi. Şimdi maliyetlerini girin.` };
 }
 
-const money = (label: string) => optNumber({ min: 0, max: 100_000, label });
-const costSchema = z.object({
+// ───────────────────────────── Fiyat & maliyet tablosu ─────────────────────────────
+
+const amount = z.number("Tutar sayı olmalı.").min(0, "Tutar negatif olamaz.").max(100_000, "Tutar çok büyük.").nullable();
+const priceRowsSchema = z
+  .array(
+    z.object({
+      sizeId: z.string().min(1).max(100),
+      finish: z.enum(FIGURE_FINISHES),
+      // Yalnızca değişen alanlar gelir: başka birinin aynı anda kaydettiği alan ezilmez.
+      values: z.partialRecord(z.enum(SIZE_PRICE_KEYS), amount),
+    }),
+  )
+  .min(1, "Değişiklik yok.")
+  .max(500);
+export type SizePriceChange = z.input<typeof priceRowsSchema>[number];
+
+/** Tablodaki değişen hücreleri kaydeder. Satış ve müşteri fiyatı “Fiyat yönetimi” yetkisi ister. */
+export async function saveSizePricesAction(shopId: string, input: SizePriceChange[]): Promise<ActionState> {
+  const ctx = await openShop(shopId);
+  if ("error" in ctx) return ctx;
+  const { repo, access } = ctx;
+  const p = priceRowsSchema.safeParse(input);
+  if (!p.success) return { error: p.error.issues[0].message };
+  const rows = p.data;
+  if (rows.some((r) => SIZE_PRICE_KEYS.some((k) => isPriceKey(k) && k in r.values)) && !hasPermission(access, "price-management"))
+    return { error: "Satış ve müşteri fiyatını değiştirmek için “Fiyat yönetimi” yetkisi gerekir. Mağaza sahibi Yönetim sayfasından verebilir." };
+
+  const [sizes, costs, rules] = await Promise.all([
+    repo.listSizes(),
+    repo.list("figureSizeCosts", { limit: 10_000 }),
+    repo.list("clientPriceRules", { where: { clientId: null }, limit: 10_000 }),
+  ]);
+  const sizeById = new Map(sizes.filter((s) => s.kind === "FIGURE_HEIGHT").map((s) => [s.id, s]));
+  if (rows.some((r) => !sizeById.has(r.sizeId))) return { error: "Boy bulunamadı. Sayfayı yenileyin." };
+
+  let saved = 0;
+  for (const { sizeId, finish, values } of rows) {
+    const label = `${sizeById.get(sizeId)!.label} · ${FINISH_LABELS[finish]}`;
+    const { clientPrice, ...cost } = values;
+    if (finish === "UNPAINTED") delete cost.paintCost;
+    try {
+      if (Object.keys(cost).length > 0) {
+        const existing = costs.find((c) => c.sizeId === sizeId && c.finish === finish);
+        if (existing) await repo.update("figureSizeCosts", existing.id, cost);
+        else await repo.insert("figureSizeCosts", [{ ...EMPTY_COST, ...cost, sizeId, finish }]);
+      }
+      if (clientPrice !== undefined) await saveClientPrice(repo, rules, { sizeId, finish, label, clientPrice });
+    } catch (e) {
+      const msg = (e as Error).message;
+      if (saved > 0) refresh();
+      return {
+        error: /sale_price|shipping_charged/.test(msg)
+          ? "Kaydedilemedi: veritabanı güncellemesi (20261224000002) henüz uygulanmamış."
+          : `${label} kaydedilemedi: ${msg}${saved ? ` (${saved} satır kaydedildi)` : ""}`,
+      };
+    }
+    saved++;
+    await audit("figure.size.price", "product_size", sizeId, { finish, values }, repo);
+  }
+  refresh();
+  return { ok: `${saved} satır kaydedildi.` };
+}
+
+const EMPTY_COST = {
+  printMaterial: null,
+  materialCost: null,
+  printCost: null,
+  prepCost: null,
+  paintCost: null,
+  packagingCost: null,
+  shippingCost: null,
+  otherCost: null,
+  printHours: null,
+  note: null,
+} as const;
+
+/** Tüm müşteriler için varsayılan boy fiyatı (client_price_rules). Boş fiyat kuralı pasife alır. */
+async function saveClientPrice(
+  repo: Repository,
+  rules: ClientPriceRule[],
+  { sizeId, finish, label, clientPrice }: { sizeId: string; finish: FigureFinish; label: string; clientPrice: number | null },
+) {
+  const current = pickSizeRule(rules, sizeId, finish);
+  if (clientPrice === null) {
+    if (current?.active) await repo.update("clientPriceRules", current.id, { active: false });
+  } else if (current) await repo.update("clientPriceRules", current.id, { unitPrice: clientPrice, active: true, label });
+  else
+    await repo.insert("clientPriceRules", [
+      { clientId: null, label, sku: null, keyword: null, variationKeyword: null, sizeId, finish, unitPrice: clientPrice, currency: "USD", active: true, note: null },
+    ]);
+}
+
+// ───────────────────────────── Boy ayrıntısı ─────────────────────────────
+
+const detailSchema = z.object({
   printMaterial: enumOrNull(PRINT_MATERIALS, "Malzeme"),
-  materialCost: money("Malzeme"),
-  printCost: money("Baskı"),
-  prepCost: money("Hazırlık"),
-  paintCost: money("Boyama"),
-  packagingCost: money("Ambalaj"),
-  shippingCost: money("Kargo"),
-  otherCost: money("Diğer"),
   printHours: optNumber({ min: 0, max: 1000, label: "Baskı süresi" }),
   note: optText(500),
-  clientPrice: money("Müşteri fiyatı"),
 });
 
-/**
- * Bir boy × bitiş için maliyet kalemlerini kaydeder. Formda “Müşteri fiyatı” alanı varsa
- * (yalnızca Fiyat yönetimi yetkisi olanlara gösterilir) varsayılan boy fiyatı da güncellenir.
- */
-export async function saveSizeCostAction(sizeId: string, finish: FigureFinish, _: ActionState, fd: FormData): Promise<ActionState> {
-  const denied = await guard();
-  if (denied) return { error: denied };
+/** Boy × bitiş için bilgi alanları (malzeme türü, süre, not). Tutarlar fiyat tablosundan girilir. */
+export async function saveSizeDetailAction(shopId: string, sizeId: string, finish: FigureFinish, _: ActionState, fd: FormData): Promise<ActionState> {
+  const ctx = await openShop(shopId);
+  if ("error" in ctx) return ctx;
+  const { repo } = ctx;
   if (!FIGURE_FINISHES.includes(finish)) return { error: "Geçersiz bitiş." };
-  const p = costSchema.safeParse(formObject(fd));
+  const p = detailSchema.safeParse(formObject(fd));
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
-  const { clientPrice, ...cost } = p.data;
-  if (finish === "UNPAINTED") cost.paintCost = null;
-
-  const repo = await getRepository();
-  const size = (await repo.listSizes()).find((s) => s.id === sizeId && s.kind === "FIGURE_HEIGHT");
-  if (!size) return { error: "Boy bulunamadı." };
-
-  // Fiyat değişikliği: yetki kontrolü maliyet yazılmadan önce.
-  const priceSent = fd.has("clientPrice");
-  const rules = priceSent ? await repo.list("clientPriceRules", { where: { clientId: null, sizeId, finish }, limit: 100 }) : [];
-  const current = rules.find(isSizeOnlyRule) ?? null;
-  const priceChange = priceSent && (clientPrice !== null ? current?.unitPrice !== clientPrice || !current.active : current !== null && current.active);
-  if (priceChange) {
-    const noPerm = await permissionError("price-management");
-    if (noPerm) return { error: noPerm };
-  }
-
+  if (!(await repo.listSizes()).some((s) => s.id === sizeId && s.kind === "FIGURE_HEIGHT")) return { error: "Boy bulunamadı." };
   const [existing] = await repo.list("figureSizeCosts", { where: { sizeId, finish }, limit: 1 });
   try {
-    if (existing) await repo.update("figureSizeCosts", existing.id, cost);
-    else await repo.insert("figureSizeCosts", [{ ...cost, sizeId, finish }]);
-    if (priceChange) {
-      const label = `${size.label} · ${FINISH_LABELS[finish]}`;
-      if (clientPrice === null) await repo.update("clientPriceRules", current!.id, { active: false });
-      else if (current) await repo.update("clientPriceRules", current.id, { unitPrice: clientPrice, active: true, label });
-      else
-        await repo.insert("clientPriceRules", [
-          { clientId: null, label, sku: null, keyword: null, variationKeyword: null, sizeId, finish, unitPrice: clientPrice, currency: "USD", active: true, note: null },
-        ]);
-    }
+    if (existing) await repo.update("figureSizeCosts", existing.id, p.data);
+    else await repo.insert("figureSizeCosts", [{ ...EMPTY_COST, ...p.data, sizeId, finish }]);
   } catch (e) {
     return { error: (e as Error).message };
   }
-  await audit("figure.size.cost", "product_size", sizeId, { finish, fields: Object.keys(cost), clientPrice: priceChange ? clientPrice : undefined });
+  await audit("figure.size.detail", "product_size", sizeId, { finish, ...p.data }, repo);
   refresh();
-  return { ok: priceChange ? "Maliyet ve müşteri fiyatı kaydedildi." : "Maliyet kaydedildi." };
+  return { ok: "Ayrıntılar kaydedildi." };
 }

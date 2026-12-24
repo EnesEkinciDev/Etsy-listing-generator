@@ -28,6 +28,10 @@ export interface FigureSizeCost {
   shippingCost: number | null;
   /** Mıknatıs, taban, sarf vb. Boşsa yok kabul edilir. */
   otherCost: number | null;
+  /** Etsy normal satış fiyatı (indirim öncesi); üründe fiyat boşsa bu kullanılır. Eski kayıtlarda alan yoktur. */
+  salePrice?: number | null;
+  /** Alıcıdan alınan kargo (ücretsiz kargoda 0). */
+  shippingCharged?: number | null;
   /** Bilgi amaçlı: yaklaşık baskı süresi (saat). */
   printHours: number | null;
   note: string | null;
@@ -38,8 +42,8 @@ export interface FigureSizeCost {
 export const SIZE_COST_FIELDS = [
   { key: "materialCost", label: "Malzeme (reçine / PLA)", required: true },
   { key: "printCost", label: "Baskı (makine, elektrik)", required: true },
-  { key: "prepCost", label: "Hazırlık (destek, kürleme, zımpara)", required: true },
-  { key: "paintCost", label: "Boyama", required: true, paintedOnly: true },
+  { key: "prepCost", label: "Hazırlık işçiliği (destek, kürleme, zımpara)", required: true },
+  { key: "paintCost", label: "Boyama işçiliği", required: true, paintedOnly: true },
   { key: "packagingCost", label: "Ambalaj", required: true },
   { key: "shippingCost", label: "Kargo", required: true },
   { key: "otherCost", label: "Diğer (mıknatıs, taban, sarf)", required: false },

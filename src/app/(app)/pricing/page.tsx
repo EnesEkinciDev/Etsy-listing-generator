@@ -3,12 +3,13 @@ import { VerificationBadge } from "@/components/badges";
 import { PricingCalculator } from "@/components/pricing-calculator";
 import { PageHeader } from "@/components/ui";
 import { getRepository } from "@/lib/data";
+import { getActiveShop } from "@/lib/data/shops";
 
 export const metadata = { title: "Fiyat hesaplayıcı" };
 
 export default async function PricingPage() {
   const repo = await getRepository();
-  const [fees, brand] = await Promise.all([repo.getActiveFeeSchedule(), repo.getBrandSettings()]);
+  const [shop, fees, brand] = await Promise.all([getActiveShop(), repo.getActiveFeeSchedule(), repo.getBrandSettings()]);
   return (
     <div>
       <PageHeader
@@ -23,6 +24,15 @@ export default async function PricingPage() {
           </>
         }
       />
+      {shop.businessType === "FIGURE_3D" && (
+        <p className="mb-4 text-sm">
+          Bu sayfa yalnızca deneme hesabı yapar, kaydetmez. Boyasız ve boyalı figür fiyatlarını{" "}
+          <Link href="/sizes" className="text-teal underline">
+            Fiyat & maliyet
+          </Link>{" "}
+          tablosundan düzenleyin.
+        </p>
+      )}
       <PricingCalculator />
     </div>
   );
