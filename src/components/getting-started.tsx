@@ -25,7 +25,7 @@ export function GettingStarted({ steps, shopLabel }: { steps: StartStep[]; shopL
         </div>
       </summary>
       <div className="h-1 bg-ivory-2">
-        <div className="h-1 bg-gold" style={{ width: `${Math.round((done / steps.length) * 100)}%` }} />
+        <div className="h-1 bg-charcoal" style={{ width: `${Math.round((done / steps.length) * 100)}%` }} />
       </div>
       <ol className="grid gap-px bg-line md:grid-cols-2 xl:grid-cols-3">
         {steps.map((s, i) => {
@@ -35,7 +35,7 @@ export function GettingStarted({ steps, shopLabel }: { steps: StartStep[]; shopL
               <span
                 className={cn(
                   "mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-medium",
-                  s.done ? "bg-teal text-white" : isNext ? "bg-gold text-charcoal" : "border border-line text-muted",
+                  s.done ? "bg-teal text-white" : isNext ? "bg-charcoal text-ivory" : "border border-line text-muted",
                 )}
                 aria-label={s.done ? "Tamamlandı" : undefined}
               >

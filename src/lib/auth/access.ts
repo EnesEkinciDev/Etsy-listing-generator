@@ -36,6 +36,11 @@ export const getMemberAccessForShop = cache(async (shopId: string): Promise<Memb
     return { workspaceId: shopId, role: "OWNER", modules: null, permissions: [], viaPlatformAdmin: true };
   }
   const row = res.data as unknown as { role: Role; modules?: string[] | null; permissions?: string[] | null };
+  if (row.role !== "OWNER") {
+    // Ana panel yetkisi, mağazadaki daha dar üyelikten önce gelir (RLS'deki is_platform_admin() ile aynı kural).
+    const pa = await sb.from("platform_accounts").select("is_admin").eq("user_id", user.id).maybeSingle();
+    if (!pa.error && pa.data?.is_admin) return { workspaceId: shopId, role: "OWNER", modules: null, permissions: [] };
+  }
   return {
     workspaceId: shopId,
     role: row.role,

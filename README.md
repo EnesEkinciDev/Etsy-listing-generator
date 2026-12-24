@@ -62,6 +62,7 @@ BASE_URL=http://localhost:3100 LOCAL_ADMIN_PASSWORD=... DATA_DIR=/tmp/vf-e2e/dat
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Supabase + Vercel ile canlıya alma adımları |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Mimari, modül bağımlılık haritası, veritabanı, entegrasyon matrisi, depo yapısı |
 | [docs/BRAND_GUIDELINES.md](docs/BRAND_GUIDELINES.md) | Marka dili, palet, tipografi, mockup art direction |
+| [docs/UI_STYLE.md](docs/UI_STYLE.md) | Craftspire arayüzünün renk, yazı ve biçim kuralları |
 | [docs/PRODUCT_RULES.md](docs/PRODUCT_RULES.md) | Ürün tipleri, ölçüler, varyasyon, fiyat ve yayın kuralları |
 | [docs/DATA_SOURCE_POLICY.md](docs/DATA_SOURCE_POLICY.md) | Veri kaynakları, doğrulama ve dürüstlük politikası |
 | [docs/MOCKUP_ENGINE_SPEC.md](docs/MOCKUP_ENGINE_SPEC.md) | İki aşamalı mockup motoru teknik spesifikasyonu |

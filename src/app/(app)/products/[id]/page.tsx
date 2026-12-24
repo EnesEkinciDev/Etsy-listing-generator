@@ -104,7 +104,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
           <Link
             key={key}
             href={`/products/${id}?tab=${key}`}
-            className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === key ? "border-gold font-medium" : "border-transparent text-muted hover:text-charcoal")}
+            className={cn("-mb-px border-b-2 px-3 py-2 text-sm", tab === key ? "border-charcoal font-medium" : "border-transparent text-muted hover:text-charcoal")}
           >
             {label}
             {p > 1 && <span className="ml-1 text-[10px] text-muted">F{p}</span>}
@@ -281,7 +281,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
               <EmptyState title="Henüz artwork yok" />
             ) : (
               <table className="w-full text-sm">
-                <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+                <thead className="bg-ivory-2 text-left text-[13px] text-muted">
                   <tr>
                     <th className="px-4 py-2">Önizleme</th>
                     <th className="px-4 py-2">Dosya</th>
@@ -318,7 +318,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
                         <td className="px-4 py-2 text-xs">
                           {res ? (
                             <>
-                              <span className={res.meetsMinimum && res.aspectOk ? "text-[#2e5b2b]" : "text-burgundy"}>{res.effectiveDpi} DPI</span>
+                              <span className={res.meetsMinimum && res.aspectOk ? "text-ok" : "text-burgundy"}>{res.effectiveDpi} DPI</span>
                               <span className="block text-muted">
                                 {target!.w}×{target!.h} in ({target!.src}); 150 DPI için {res.requiredAtMinimum.widthPx}×{res.requiredAtMinimum.heightPx} px
                               </span>
@@ -369,7 +369,7 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
             <EmptyState title="Henüz varyasyon yok" />
           ) : (
             <table className="w-full text-sm">
-              <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+              <thead className="bg-ivory-2 text-left text-[13px] text-muted">
                 <tr>
                   <th className="px-4 py-2">Malzeme</th>
                   <th className="px-4 py-2">Ölçü</th>
@@ -487,7 +487,7 @@ function PricingTab({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+              <thead className="bg-ivory-2 text-left text-[13px] text-muted">
                 <tr>
                   <th className="px-4 py-2">Varyasyon</th>
                   <th className="px-4 py-2">Durum</th>

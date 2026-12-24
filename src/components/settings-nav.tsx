@@ -17,7 +17,7 @@ export async function SettingsNav({ active }: { active: string }) {
   return (
     <nav className="mb-6 flex flex-wrap gap-1 border-b border-line">
       {ITEMS.filter(([href]) => figures || href !== "/settings/figures").map(([href, label]) => (
-        <Link key={href} href={href} className={cn("-mb-px border-b-2 px-3 py-2 text-sm", active === href ? "border-gold font-medium" : "border-transparent text-muted")}>
+        <Link key={href} href={href} className={cn("-mb-px border-b-2 px-3 py-2 text-sm", active === href ? "border-charcoal font-medium" : "border-transparent text-muted")}>
           {label}
         </Link>
       ))}

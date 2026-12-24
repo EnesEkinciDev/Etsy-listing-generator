@@ -99,7 +99,7 @@ export default async function MaterialsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm" data-testid="figure-materials">
-              <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+              <thead className="bg-ivory-2 text-left text-[13px] text-muted">
                 <tr>
                   <th className="px-4 py-2">Malzeme</th>
                   <th className="px-4 py-2">Tür</th>

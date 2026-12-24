@@ -126,7 +126,7 @@ export default async function DesignProductPage({ params }: PageProps<"/design-s
               {issues.length > 0 && (
                 <ul className="space-y-1 text-xs">
                   {issues.map((i) => (
-                    <li key={i.message} className={i.severity === "error" ? "text-burgundy" : "text-[#7a5300]"}>
+                    <li key={i.message} className={i.severity === "error" ? "text-burgundy" : "text-warn"}>
                       {i.severity === "error" ? "✕" : "!"} {i.message}
                     </li>
                   ))}
@@ -139,14 +139,14 @@ export default async function DesignProductPage({ params }: PageProps<"/design-s
                 <div className="space-y-3" data-testid="design-prompt">
                   <div>
                     <div className="mb-1 flex items-center justify-between">
-                      <p className="text-xs font-medium uppercase tracking-wide text-muted">Prompt (EN)</p>
+                      <p className="text-[13px] font-medium text-charcoal">Prompt (EN)</p>
                       <CopyButton text={current.prompt} />
                     </div>
                     <pre className="max-h-80 overflow-auto whitespace-pre-wrap rounded-md border border-line bg-ivory p-3 font-mono text-xs">{current.prompt}</pre>
                   </div>
                   <div>
                     <div className="mb-1 flex items-center justify-between">
-                      <p className="text-xs font-medium uppercase tracking-wide text-muted">Negative prompt</p>
+                      <p className="text-[13px] font-medium text-charcoal">Negative prompt</p>
                       <CopyButton text={current.negativePrompt ?? ""} />
                     </div>
                     <pre className="whitespace-pre-wrap rounded-md border border-line bg-ivory p-3 font-mono text-xs">{current.negativePrompt}</pre>
@@ -282,7 +282,7 @@ export default async function DesignProductPage({ params }: PageProps<"/design-s
                     )}
                     {run.length > 0 && a.stage !== "PRINT_APPROVED" && (
                       <div className="rounded-md border border-line p-3">
-                        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+                        <p className="mb-2 text-[13px] font-medium text-charcoal">
                           Görsel kontrol {reviewed && (reviewed.passed ? <Badge tone="green">Onaylandı</Badge> : <Badge tone="burgundy">Reddedildi</Badge>)}
                         </p>
                         {reviewed?.details.note ? <p className="mb-2 text-xs">Not: {String(reviewed.details.note)}</p> : null}

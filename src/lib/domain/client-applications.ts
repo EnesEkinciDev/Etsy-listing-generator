@@ -6,7 +6,6 @@
  * müşteri kaydı açılır ve portal daveti gönderilir; reddederse hiçbir hesap açılmaz.
  */
 import { z } from "zod";
-import type { BusinessType } from "./shops";
 
 export const APPLICATION_STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
@@ -29,23 +28,18 @@ export const APPLICATION_KIND_LABELS: Record<ApplicationKind, string> = {
 };
 export const APPLICATION_KIND_OPTIONS: { value: ApplicationKind; label: string; description: string }[] = [
   {
+    value: "PRODUCTION_CLIENT",
+    label: "3D figürlerimi size ürettirmek",
+    description: "Etsy'de sattığınız figürleri biz basıp (isterseniz boyayıp) gönderelim; müşteri portalından sipariş verir, fiyat ve durumu takip edersiniz.",
+  },
+  {
     value: "STUDIO_USER",
     label: "Craftspire'ı kendi mağazam için kullanmak",
     description: "Kendi Etsy mağazanızı tanımlar, kendi Etsy API anahtarınızı bağlar; ürün, ilan, fiyat ve satış takibini bu panelden yaparsınız.",
   },
-  {
-    value: "PRODUCTION_CLIENT",
-    label: "Siparişlerimi size ürettirmek",
-    description: "Etsy siparişlerinizi biz basıp gönderelim; müşteri portalından sipariş verir, fiyat ve durumu takip edersiniz.",
-  },
 ];
 
 /** Üretim müşterisi başvurusunda seçilen hizmet → hedef mağazanın iş modeli. */
-export const APPLICATION_SERVICES: { value: BusinessType; label: string; description: string }[] = [
-  { value: "FIGURE_3D", label: "3D figür baskı", description: "Etsy'de sattığınız figürleri biz basıp (isterseniz boyayıp) gönderelim." },
-  { value: "WALLPAPER_POD", label: "Duvar kâğıdı baskı", description: "Duvar kâğıdı siparişlerinizin baskı ve gönderimi." },
-];
-
 export const MONTHLY_ORDER_OPTIONS = ["1–10", "11–50", "51–200", "200+", "Henüz satış yok"] as const;
 
 export interface ClientApplication {

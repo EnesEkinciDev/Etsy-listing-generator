@@ -36,7 +36,7 @@ export async function PlannedModule({
         </ul>
         {checks.length > 0 && (
           <div className="border-t border-line px-5 py-4 text-sm">
-            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Gerekli entegrasyonlar</p>
+            <p className="mb-2 text-[13px] font-medium text-charcoal">Gerekli entegrasyonlar</p>
             <ul className="space-y-1.5">
               {checks.map((c) => (
                 <li key={c.key} className="flex flex-wrap items-center gap-2">

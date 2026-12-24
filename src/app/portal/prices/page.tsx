@@ -18,7 +18,7 @@ export default async function PortalPrices() {
         <Card>
           <CardHeader title="Boy fiyatları" description="Adet başı üretim bedeli. Aşağıdaki ürüne özel fiyatlar varsa onlar geçerlidir." />
           <table className="w-full text-sm" data-testid="portal-size-prices">
-            <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+            <thead className="bg-ivory-2 text-left text-[13px] text-muted">
               <tr>
                 <th className="px-4 py-2">Boy</th>
                 {FIGURE_FINISHES.map((f) => (
@@ -56,7 +56,7 @@ export default async function PortalPrices() {
           )
         ) : (
           <table className="w-full text-sm" data-testid="portal-prices">
-            <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+            <thead className="bg-ivory-2 text-left text-[13px] text-muted">
               <tr>
                 <th className="px-4 py-2">Ürün</th>
                 <th className="px-4 py-2">Eşleşme</th>

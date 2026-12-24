@@ -13,13 +13,14 @@ export function BrandMark({
       <p
         className={
           size === "lg"
-            ? "font-serif text-3xl"
-            : "font-serif text-2xl leading-tight"
+            ? "font-serif text-2xl uppercase tracking-[0.18em]"
+            : "font-serif text-lg uppercase leading-tight tracking-[0.18em]"
         }
+        lang="en"
       >
         {BRAND.name}
       </p>
-      <p className="text-[11px] uppercase tracking-[0.2em] text-gold">
+      <p className="mt-1 text-xs opacity-60">
         <span lang="en">{BRAND.tagline}</span>
         {sub && <> · {sub}</>}
       </p>

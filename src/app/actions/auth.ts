@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { checkLocalPassword, clearLocalSessionCookie, localAuthConfigured, setLocalSessionCookie } from "@/lib/auth/session";
+import { homePath } from "@/lib/auth/home";
 import { REMEMBER_COOKIE } from "@/lib/auth/remember";
 import { backendMode } from "@/lib/config/env";
 import { checkbox } from "@/lib/forms";
@@ -28,7 +29,7 @@ export async function loginAction(_: LoginState, formData: FormData): Promise<Lo
     const { error } = await supabase.auth.signInWithPassword({ email: email.data, password: parsed.data.password });
     if (error) return { error: "Giriş başarısız. E-posta veya şifre hatalı." };
     await setRememberChoice(parsed.data.remember);
-    redirect("/");
+    redirect(await homePath(supabase));
   }
 
   if (!localAuthConfigured()) return { error: "Yerel giriş yapılandırılmadı. .env.local içinde AUTH_SECRET ve LOCAL_ADMIN_PASSWORD tanımlayın." };
@@ -42,7 +43,7 @@ export async function loginAction(_: LoginState, formData: FormData): Promise<Lo
   }
   attempts.delete(key);
   await setLocalSessionCookie(parsed.data.remember);
-  redirect("/");
+  redirect(await homePath());
 }
 
 /** Seçim çerezi: hatırlanmayan oturumda tarayıcı oturumu çerezi ("0"); hatırlananda silinir. */

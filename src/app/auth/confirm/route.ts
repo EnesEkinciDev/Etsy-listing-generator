@@ -1,5 +1,6 @@
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { homePath } from "@/lib/auth/home";
 import { backendMode } from "@/lib/config/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -22,6 +23,6 @@ export async function GET(request: NextRequest) {
   const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error) return NextResponse.redirect(fail);
 
-  const next = type === "invite" || type === "recovery" ? "/sifre-belirle" : "/";
+  const next = type === "invite" || type === "recovery" ? "/sifre-belirle" : await homePath(supabase);
   return NextResponse.redirect(new URL(next, request.url));
 }

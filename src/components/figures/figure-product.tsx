@@ -79,7 +79,7 @@ export function FigureIdentityTab({ productId, data, shopName }: { productId: st
             <Input id="partCount" name="partCount" type="number" min="1" max="200" defaultValue={val(s?.partCount)} />
           </Field>
           <fieldset className="md:col-span-2">
-            <legend className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Sunulan bitişler</legend>
+            <legend className="mb-1 text-[13px] font-medium text-charcoal">Sunulan bitişler</legend>
             <div className="flex flex-wrap gap-4 text-sm">
               {FIGURE_FINISHES.map((f) => (
                 <label key={f} className="flex items-center gap-2">
@@ -300,7 +300,7 @@ export function FigurePricingTab({ data }: { data: Data }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-ivory-2 text-left text-xs uppercase text-muted">
+              <thead className="bg-ivory-2 text-left text-[13px] text-muted">
                 <tr>
                   <th className="px-4 py-2">Varyasyon</th>
                   <th className="px-4 py-2">Durum</th>
@@ -471,7 +471,7 @@ export function FigureReadinessCard({ data }: { data: Data }) {
       <ul className="space-y-1">
         {data.readiness.checks.map((c) => (
           <li key={c.key} className="flex items-start gap-2">
-            <span className={c.passed ? "text-[#2e5b2b]" : "text-burgundy"}>{c.passed ? "✓" : "✗"}</span>
+            <span className={c.passed ? "text-ok" : "text-burgundy"}>{c.passed ? "✓" : "✗"}</span>
             <span>{c.label}</span>
           </li>
         ))}

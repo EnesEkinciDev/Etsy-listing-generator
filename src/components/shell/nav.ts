@@ -46,8 +46,7 @@ const I = {
   materials: { href: "/materials", label: "Malzemeler", hint: "Reçine, filament, boya ve sarfların paket fiyatları; birim fiyat ve boy maliyeti buradan hesaplanır." },
   settings: { href: "/settings", label: "Ayarlar", tab: "Mağaza & anahtarlar", hint: "Marka, mağazalar, üretim ücretleri ve entegrasyon anahtarları." },
   prompts: { href: "/prompts", label: "AI promptları", hint: "“AI ile oluştur”un ilan yazarken izlediği talimatlar: duvar kâğıdı ve 3D yan yana." },
-  platform: { href: "/platform", label: "Tüm mağazalar", hint: "Platformdaki bütün müşteri mağazaları; sorun olduğunda müşterinin panelini buradan açın." },
-  admin: { href: "/admin", label: "Yönetim", hint: "Ekip üyeleri, hangi modülü kimin kullanacağı ve özel yetkiler (fiyat, prompt)." },
+  admin: { href: "/admin", label: "Yönetim", tab: "Mağaza ekibi", hint: "Ekip üyeleri, hangi modülü kimin kullanacağı ve özel yetkiler (fiyat, prompt)." },
 } satisfies Record<string, NavItem>;
 
 const S = {
@@ -70,8 +69,8 @@ const S = {
   settings: {
     key: "settings",
     label: "Ayarlar",
-    hint: "Mağaza, katalog, AI talimatları, ekip, başvurular ve tüm mağazalar.",
-    items: [I.settings, I.production, I.prompts, I.admin, I.applications, I.platform],
+    hint: "Mağaza, katalog, AI talimatları, ekip ve başvurular.",
+    items: [I.settings, I.production, I.prompts, I.admin, I.applications],
   },
 } satisfies Record<string, NavSection>;
 
@@ -80,6 +79,21 @@ export const NAV_SECTIONS: Record<BusinessType, NavSection[]> = {
   WALLPAPER_POD: [S.dashboard, S.research, S.products, S.marketing, S.clients, S.reports, S.settings],
   FIGURE_3D: [S.dashboard, S.products, S.marketing, S.clients, S.reports, S.research, S.settings],
 };
+
+/**
+ * Ana panel (ajans) menüsü: yalnızca ana panel yetkisi olan e-postaya, mağaza menüsünün
+ * üstünde gösterilir. Aynı kabuk ve aynı giriş; yetkisi olmayan bu bölümü hiç görmez.
+ */
+export const AGENCY_NAV: NavItem[] = [
+  { href: "/ana-panel", label: "Ajans özeti", hint: "Tüm mağazalar, bekleyen başvurular ve açık müşteri siparişleri." },
+  { href: "/ana-panel/magazalar", label: "Tüm mağazalar", hint: "Her müşteri mağazası; paneli tek tıkla açılır." },
+  { href: "/admin/basvurular", label: "Başvurular", hint: "Yeni müşteri başvurularını onaylayın." },
+  { href: "/ana-panel/kullanicilar", label: "Kullanıcılar & yetkiler", hint: "Hangi e-posta hangi paneli görür." },
+  { href: "/ana-panel/ayarlar", label: "Ana ayarlar", hint: "Bütün mağazalara yansıyan varsayılanlar." },
+];
+
+/** Yol bir ana panel sayfasıysa menüdeki adresi, değilse null. */
+export const agencyHref = (pathname: string) => activeNavHref(AGENCY_NAV.map((i) => i.href), pathname);
 
 /** Tüm menü öğeleri (yetki filtresi için, sırasız). */
 export const NAV: NavItem[] = Object.values(I);

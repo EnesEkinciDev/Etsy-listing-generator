@@ -113,7 +113,7 @@ export function PricingCalculator() {
               </div>
             )}
             {r.warnings.length > 0 && (
-              <ul className="list-disc space-y-0.5 pl-5 text-xs text-[#7a5300]">
+              <ul className="list-disc space-y-0.5 pl-5 text-xs text-warn">
                 {r.warnings.map((w) => (
                   <li key={w}>{w}</li>
                 ))}

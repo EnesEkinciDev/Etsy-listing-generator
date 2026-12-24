@@ -7,6 +7,8 @@
  * VIEWER rolü veritabanında (RLS) yazamaz; modül yetkisi bunun üzerine eklenir.
  */
 
+import { figureFirst, type BusinessType } from "./shops";
+
 export const MODULES = [
   { key: "dashboard", label: "Genel Bakış", href: "/" },
   { key: "intelligence", label: "Pazar araştırması", href: "/intelligence" },
@@ -90,8 +92,8 @@ export const PORTAL_PREFIX = "/portal";
 const PERMISSION_PATHS: [string, PermissionKey][] = [["/prompts", "prompt-management"]];
 
 /** Modüle bağlı olmayan, oturumlu her ekip üyesinin açabileceği yollar. */
-// /platform sayfası platform yöneticisi kontrolünü kendisi yapar (mağaza üyeliğinden bağımsız).
-const OPEN_PATHS = ["/erisim-yok", "/sifre-belirle", "/api/csv-templates", "/kurulum", "/platform"];
+// /ana-panel sayfaları ana panel yetkisi kontrolünü kendileri yapar (mağaza üyeliğinden bağımsız).
+const OPEN_PATHS = ["/erisim-yok", "/sifre-belirle", "/api/csv-templates", "/kurulum", "/ana-panel", "/platform"];
 
 /** API rotaları → modül. Listede olmayan API rotaları herkese açık değildir: en yakın modül seçilir. */
 const API_MODULES: [string, ModuleKey][] = [
@@ -159,15 +161,16 @@ export function isPathAllowed(member: (Pick<MemberAccess, "role" | "modules"> & 
 
 /**
  * Etkin mağaza seçimi (shops.ts → getActiveShop ile aynı kural): çerezdeki mağaza
- * üyelikler arasındaysa o; değilse sabitlenen (SUPABASE_WORKSPACE_ID); yoksa en eski.
+ * üyelikler arasındaysa o; değilse sabitlenen (SUPABASE_WORKSPACE_ID); yoksa en eski
+ * 3D figür mağazası, o da yoksa en eski mağaza.
  */
-export function pickActiveWorkspace<T extends { workspaceId: string; createdAt: string }>(
+export function pickActiveWorkspace<T extends { workspaceId: string; createdAt: string; businessType?: BusinessType }>(
   memberships: T[],
   cookieId: string | undefined,
   pinnedId: string | undefined,
 ): T | null {
   if (memberships.length === 0) return null;
-  const sorted = [...memberships].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const sorted = figureFirst([...memberships].sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
   return sorted.find((m) => m.workspaceId === cookieId) ?? sorted.find((m) => m.workspaceId === pinnedId) ?? sorted[0];
 }
 

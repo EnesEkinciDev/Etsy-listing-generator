@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth/access";
 import { inviteOrFindUser } from "@/lib/auth/invite";
 import { grantStudioAccess } from "@/lib/auth/portal-access";
 import { isPlatformAdmin } from "@/lib/services/applications";
+import { listPlatformAccounts } from "@/lib/services/platform";
 import { requireUser } from "@/lib/auth/session";
 import { backendMode } from "@/lib/config/env";
 import { audit } from "@/lib/data";
@@ -105,49 +106,80 @@ export async function removeMemberAction(userId: string): Promise<void> {
   revalidatePath("/admin");
 }
 
-const studioInviteSchema = z.object({
+const NOT_MAIN = "Bu işlem yalnızca ana panel yetkisi olan hesaplara açıktır.";
+
+const platformInviteSchema = z.object({
   email: z.email("Geçerli bir e-posta girin.").max(254).transform((v) => v.trim().toLowerCase()),
-  makeAdmin: z.preprocess((v) => v === "on", z.boolean()),
+  panel: z.enum(["USER", "MAIN"], { error: "Panel seçin." }),
 });
 
 /**
- * Platform yöneticisi: kişiyi HİÇBİR mağazaya eklemeden davet eder. Kişi girişte
- * kendi mağazasını kurar ve kendi Etsy/API anahtarlarını girer (/kurulum).
+ * Ana panel: e-postayı HİÇBİR mağazaya eklemeden davet eder ve göreceği paneli tanımlar.
+ * USER → girişte kendi mağazasını kurar (/kurulum); MAIN → ana panel açılır.
  */
-export async function inviteStudioUserAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requireAdmin();
+export async function invitePlatformUserAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  if (!(await isPlatformAdmin())) return { error: NOT_MAIN };
   if (backendMode() !== "supabase") return { error: "Kullanıcı daveti yalnızca Supabase modunda çalışır (yerel mod tek yöneticilidir)." };
-  if (!(await isPlatformAdmin())) return { error: "Mağazasız davet yalnızca platform yöneticisine açıktır." };
-  const p = studioInviteSchema.safeParse(formObject(fd));
+  const p = platformInviteSchema.safeParse(formObject(fd));
   if (!p.success) return { error: "Formu kontrol edin.", fieldErrors: zodFieldErrors(p.error) };
   const me = await requireUser();
+  const main = p.data.panel === "MAIN";
   let r;
   try {
-    r = await grantStudioAccess(p.data.email, { isAdmin: p.data.makeAdmin, invitedBy: me.id });
+    r = await grantStudioAccess(p.data.email, { isAdmin: main, invitedBy: me.id });
   } catch (e) {
     return { error: (e as Error).message };
   }
-  await audit("platform.invite", "user", r.userId, { email: p.data.email, admin: p.data.makeAdmin, emailSent: r.invited });
-  revalidatePath("/admin");
+  await audit("platform.invite", "user", r.userId, { email: p.data.email, admin: main, emailSent: r.invited });
+  revalidatePath("/ana-panel/kullanicilar");
+  const next = main ? "girişte ana paneli görecek" : "girişte kendi mağazasını kuracak ve kullanıcı paneliyle devam edecek";
   return {
     ok: r.invited
-      ? `${p.data.email} adresine davet gönderildi. Şifresini belirleyip girince kendi mağazasını kuracak.`
-      : `${p.data.email} zaten kayıtlı; artık kendi mağazasını kurabilir.`,
+      ? `${p.data.email} adresine davet gönderildi. Şifresini belirleyip ${next}.`
+      : `${p.data.email} zaten kayıtlı; mevcut şifresiyle giriş yapabilir. Yetkisi kaydedildi.`,
   };
 }
 
-/** Platform yöneticisi: mağazasız hesabın yöneticiliğini değiştirir ya da iznini kaldırır (açılmış mağazalara dokunmaz). */
-export async function updateStudioUserAction(userId: string, fd: FormData): Promise<void> {
-  await requireAdmin();
-  if (backendMode() !== "supabase" || !z.uuid().safeParse(userId).success) return;
-  if (!(await isPlatformAdmin())) throw new Error("Yalnızca platform yöneticisi.");
+const mainAccessSchema = z.object({
+  op: z.enum(["grant", "revoke"]),
+  confirm: z.preprocess((v) => v === "on", z.boolean()),
+});
+
+/** Ana panel: var olan bir hesaba ana panel yetkisi verir ya da kaldırır. Mağaza üyeliklerine dokunmaz. */
+export async function setMainAccessAction(userId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  if (!(await isPlatformAdmin())) return { error: NOT_MAIN };
+  if (backendMode() !== "supabase") return { error: "Yetkiler yalnızca Supabase modunda değiştirilir." };
+  if (!z.uuid().safeParse(userId).success) return { error: "Geçersiz kullanıcı." };
+  const p = mainAccessSchema.safeParse(formObject(fd));
+  if (!p.success) return { error: "Geçersiz işlem." };
+  if ((await requireUser()).id === userId) return { error: "Kendi ana panel yetkinizi değiştiremezsiniz." };
+  const account = (await listPlatformAccounts())?.find((a) => a.userId === userId);
+  if (!account) return { error: "Hesap bulunamadı." };
+  const grant = p.data.op === "grant";
+  if (grant && !p.data.confirm) return { error: "Onay kutusunu işaretleyin." };
+  if (grant && !account.canReceiveMain) return { error: "Bu hesap üretim müşterisine ait. Ana panel için ayrı bir e-posta davet edin." };
+
   const sb = await createSupabaseServerClient();
-  const op = String(fd.get("op"));
-  const res =
-    op === "remove"
-      ? await sb.from("platform_accounts").delete().eq("user_id", userId)
-      : await sb.from("platform_accounts").update({ is_admin: op === "admin" }).eq("user_id", userId);
-  if (res.error) throw new Error(res.error.message);
-  await audit("platform.update", "user", userId, { op });
-  revalidatePath("/admin");
+  const updated = await sb.from("platform_accounts").update({ is_admin: grant }).eq("user_id", userId).select("user_id");
+  let error = updated.error;
+  if (!error && !updated.data?.length) {
+    if (!grant) return { error: "Hesabın ana panel yetkisi bulunamadı." };
+    // Yalnızca mağaza üyesi olan hesabın platform kaydı yoktur.
+    ({ error } = await sb.from("platform_accounts").insert({ user_id: userId, email: account.email, is_admin: true }));
+  }
+  if (error) return { error: `Kaydedilemedi: ${error.message}` };
+  await audit("platform.update", "user", userId, { op: grant ? "admin" : "user", email: account.email });
+  revalidatePath("/ana-panel", "layout");
+  return { ok: grant ? `${account.email} artık ana paneli görür.` : `${account.email} artık yalnızca kullanıcı panelini görür.` };
+}
+
+/** Ana panel: hesabın yeni mağaza kurma iznini kaldırır (açtığı mağazalar kalır). */
+export async function removeShopSetupAction(userId: string): Promise<void> {
+  if (!(await isPlatformAdmin())) throw new Error(NOT_MAIN);
+  if (backendMode() !== "supabase" || !z.uuid().safeParse(userId).success) return;
+  const sb = await createSupabaseServerClient();
+  const { error } = await sb.from("platform_accounts").delete().eq("user_id", userId).eq("is_admin", false);
+  if (error) throw new Error(error.message);
+  await audit("platform.update", "user", userId, { op: "remove" });
+  revalidatePath("/ana-panel/kullanicilar");
 }
