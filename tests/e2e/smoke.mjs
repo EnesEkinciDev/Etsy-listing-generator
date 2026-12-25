@@ -655,7 +655,23 @@ try {
   await priceRow("UNPAINTED").locator("input[name=salePrice]").fill("89");
   await submit("Fiyatları kaydet");
   await okText("1 satır kaydedildi.");
+  // Kâr marjı: öneriler anında değişir, Etsy fiyatına alınır ve marj mağazada kalıcıdır
+  const suggested9 = priceRow("PAINTED").locator("[data-suggested]");
+  const before9 = await suggested9.textContent();
+  await page.fill("#target-margin", "10");
+  check("Minimum marjın altındaki kâr marjı kaydedilemez", await page.getByRole("button", { name: "Fiyatları kaydet" }).isDisabled());
+  await page.fill("#target-margin", "50");
+  const after9 = (await suggested9.textContent()) ?? "";
+  check("Kâr marjı değişince önerilen fiyat değişir", after9 !== before9 && after9.includes("$"), `${before9} → ${after9}`);
+  await suggested9.getByRole("button").click();
   await shot("68-ana-panel-fiyatlar");
+  await submit("Fiyatları kaydet");
+  await okText("Kâr marjı %50 olarak kaydedildi. 1 satır kaydedildi.");
+  await page.reload();
+  check(
+    "Kâr marjı ve öneriden alınan fiyat kalıcıdır",
+    (await page.inputValue("#target-margin")) === "50" && `$${Number(await priceRow("PAINTED").locator("input[name=salePrice]").inputValue()).toFixed(2)}` === after9.trim(),
+  );
   await page.goto(`${BASE}/sizes`);
   check("Ana panelde girilen fiyat mağazada görünür", (await priceRow("UNPAINTED").locator("input[name=salePrice]").inputValue()) === "89");
 
@@ -665,7 +681,7 @@ try {
   await okText("varyasyon eklendi.");
   await page.goto(`${figUrl}?tab=pricing`);
   const own9 = page.getByLabel("9 inch / 22.9 cm · Painted: normal fiyat");
-  check("Ürün fiyatı boşken tablodan gelir", (await own9.inputValue()) === "" && (await own9.getAttribute("placeholder")) === "159.9");
+  check("Ürün fiyatı boşken tablodan gelir", (await own9.inputValue()) === "" && (await own9.getAttribute("placeholder")) === after9.replace("$", "").trim());
   await own9.fill("199");
   await submit("Bu figürün fiyatlarını kaydet");
   await okText("1 varyasyonun fiyatı kaydedildi.");
