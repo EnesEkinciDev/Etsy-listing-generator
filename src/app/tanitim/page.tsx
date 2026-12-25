@@ -9,7 +9,7 @@ export const metadata = { title: { absolute: `${BRAND.name} · 3D figür satıc�
 const STEPS = [
   ["Dosyayı bırakın", "Etsy'den indirdiğiniz sipariş dosyasını yükleyin. Her figürün tutarı fiyat listenizden çıkar, siparişi verirken önünüzde durur."],
   ["Reçine kürlensin, boya kurusun", "Figür istediğiniz boyda basılır. Boyalı seçtiyseniz fırçadan geçmeden kutuya girmez."],
-  ["“Kargom nerede?” derdi bitsin", "Alındı, üretimde, kargolandı. Alıcınız sorduğunda cevabı panelinizden okursunuz."],
+  ["“Kargom nerede?” derdi bitsin", "Üretimde, boyanıyor, paketlendi, kargolandı. Alıcınız sorduğunda cevabı panelinizden okursunuz."],
 ] as const;
 
 /** Görseller scripts/figures/render.cpp çizimidir; sayfada ürün fotoğrafı olmadığı yazılır. */

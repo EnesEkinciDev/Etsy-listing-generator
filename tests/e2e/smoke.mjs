@@ -697,12 +697,15 @@ try {
   await page.waitForURL(/finish=PAINTED/);
   const filteredRows = await page.locator("[data-testid=client-orders] tbody tr").count();
   check("Sipariş filtresi (açık + boyalı)", filteredRows === 1);
-  await page.locator("[data-testid=client-orders] summary").first().click();
-  await page.locator("[data-testid=client-orders] select[name=status]").first().selectOption("IN_PRODUCTION");
-  await page.locator("[data-testid=client-orders]").getByRole("button", { name: "Kaydet", exact: true }).first().click();
+  await page.locator("[data-testid=client-orders] select[name=status]").first().selectOption("PAINTING");
   await okText("Kaydedildi.");
-  await page.goto(`${BASE}/client-orders?status=IN_PRODUCTION`);
-  check("Durum güncellemesi listeye yansır", (await page.locator("[data-testid=client-orders] tbody tr").count()) === 1);
+  await page.locator("[data-testid=client-orders] summary").first().click();
+  await page.locator("[data-testid=client-orders] input[name=trackingCode]").first().fill("TRK-1");
+  await page.locator("[data-testid=client-orders]").getByRole("button", { name: "Kaydet", exact: true }).first().click();
+  await page.locator("[data-testid=client-orders]").getByText("Takip: TRK-1").waitFor();
+  await page.goto(`${BASE}/client-orders?status=PAINTING`);
+  const painting = (await page.getByTestId("client-orders").textContent()) ?? "";
+  check("Durum seçilince kaydolur, takip kodu durumu değiştirmez", (await page.locator("[data-testid=client-orders] tbody tr").count()) === 1 && painting.includes("TRK-1") && painting.includes("sırada: Paketlendi"), painting.slice(0, 300));
   await shot("36-client-orders");
 
   await page.goto(`${BASE}/settings/integrations`);

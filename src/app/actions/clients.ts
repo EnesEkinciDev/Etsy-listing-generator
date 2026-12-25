@@ -4,7 +4,7 @@ import { z } from "zod";
 import { permissionError, requireAdmin, requireModule } from "@/lib/auth/access";
 import { backendMode } from "@/lib/config/env";
 import { audit, getRepository } from "@/lib/data";
-import { CLIENT_ORDER_STATUSES, formatMoney, toPeriodMonth } from "@/lib/domain/client-orders";
+import { CLIENT_ORDER_STATUSES, formatMoney, isOpenOrder, toPeriodMonth } from "@/lib/domain/client-orders";
 import { existingAccountNote } from "@/lib/domain/account-access";
 import { priceOrder } from "@/lib/domain/client-pricing";
 import { attachSizeAndFinish } from "@/lib/domain/figure-sizes";
@@ -145,8 +145,30 @@ export async function importClientOrdersAction(clientId: string, _: ActionState,
   };
 }
 
+const orderStatusSchema = z.object({ orderId: z.uuid({ error: "Geçersiz sipariş." }), status: z.enum(CLIENT_ORDER_STATUSES, { error: "Durum seçin." }) });
+
+/** Ekip: yalnızca siparişin durumunu değiştirir (listedeki açılır menü). */
+export async function setClientOrderStatusAction(orderId: string, status: string): Promise<ActionState> {
+  await requireModule("clients");
+  const p = orderStatusSchema.safeParse({ orderId, status });
+  if (!p.success) return { error: p.error.issues[0].message };
+  const repo = await getRepository();
+  const current = await repo.get("clientOrders", p.data.orderId);
+  if (!current) return { error: "Sipariş bulunamadı." };
+  if (current.status === p.data.status) return { ok: "Kaydedildi." };
+  try {
+    await repo.update("clientOrders", current.id, { status: p.data.status });
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  await audit("client.order_status", "client_order", current.id, { from: current.status, to: p.data.status, clientId: current.clientId });
+  revalidatePath(`/clients/${current.clientId}`);
+  revalidatePath("/clients");
+  revalidatePath("/client-orders");
+  return { ok: "Kaydedildi." };
+}
+
 const orderUpdateSchema = z.object({
-  status: z.enum(CLIENT_ORDER_STATUSES, { error: "Durum seçin." }),
   trackingCode: optText(120),
   teamNote: optText(1000),
   /** Boş = fiyat listesinden otomatik; dolu = elle tutar. */
@@ -182,7 +204,7 @@ export async function updateClientOrderAction(orderId: string, _: ActionState, f
   } catch (e) {
     return { error: (e as Error).message };
   }
-  await audit("client.order_update", "client_order", orderId, { status: p.data.status, clientId: order.clientId, manualAmount });
+  await audit("client.order_update", "client_order", orderId, { clientId: order.clientId, manualAmount });
   revalidatePath(`/clients/${order.clientId}`);
   revalidatePath("/client-orders");
   return { ok: "Kaydedildi." };
@@ -316,7 +338,7 @@ export async function deletePriceRuleAction(ruleId: string): Promise<void> {
 
 /**
  * Ekip: fiyat listesini müşterinin mevcut siparişlerine yeniden uygular.
- * Elle tutar girilmiş ve iptal/kargolanmış satırlara dokunmaz.
+ * Elle tutar girilmiş, iptal edilmiş veya gönderilmiş satırlara dokunmaz.
  */
 export async function repriceClientOrdersAction(clientId: string, prev: ActionState, fd: FormData): Promise<ActionState> {
   void prev;
@@ -326,7 +348,7 @@ export async function repriceClientOrdersAction(clientId: string, prev: ActionSt
   const [rules, orders] = await Promise.all([repo.list("clientPriceRules", { limit: 10_000 }), repo.list("clientOrders", { where: { clientId }, limit: 100_000 })]);
   let changed = 0;
   for (const o of orders) {
-    if (o.priceManual || o.status === "CANCELLED" || o.status === "SHIPPED") continue;
+    if (o.priceManual || !isOpenOrder(o.status)) continue;
     const next = priceOrder(rules, clientId, o, o.sourceType === "MANUAL" ? o.priceRuleId : null);
     if (next.amountDue === o.amountDue && next.priceRuleId === o.priceRuleId && next.unitPrice === o.unitPrice) continue;
     await repo.update("clientOrders", o.id, next);

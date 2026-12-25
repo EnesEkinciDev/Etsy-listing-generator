@@ -475,7 +475,7 @@ describe("Supabase migration'ları", () => {
     const memberInsertResult = await memberInsert;
     // elle tutar giremez; elle olmayan satırda durum güncelleyebilir
     const memberManual = await db.query(`update client_orders set price_manual = true, amount_due = 5 where id = $1`, [o]).then(() => "ok", () => "denied");
-    await db.query(`update client_orders set status = 'IN_PRODUCTION' where id = $1`, [o]);
+    for (const s of ["PAINTING", "PACKED", "SHIPPED", "DELIVERED", "IN_PRODUCTION"]) await db.query(`update client_orders set status = $2 where id = $1`, [o, s]);
     // promptu okuyabilir ama yazamaz
     const memberPrompt = await db.query(`insert into ai_prompts (workspace_id, prompt_key, instructions) values ($1,'LISTING','Member tries to change the prompt text.')`, [WS]).then(() => "ok", () => "denied");
 

@@ -62,8 +62,8 @@ export default async function ClientsPage() {
                 <th className="px-4 py-2">Müşteri</th>
                 <th className="px-4 py-2">Etsy mağazası</th>
                 <th className="px-4 py-2 text-right">Bekleyen</th>
-                <th className="px-4 py-2 text-right">Üretimde</th>
-                <th className="px-4 py-2 text-right">Kargolandı</th>
+                <th className="px-4 py-2 text-right">Hazırlanıyor</th>
+                <th className="px-4 py-2 text-right">Gönderilen</th>
                 <th className="px-4 py-2 text-right">Ödenecek (toplam)</th>
                 <th className="px-4 py-2" />
               </tr>
@@ -83,8 +83,8 @@ export default async function ClientsPage() {
                     </td>
                     <td className="px-4 py-2">{c.etsyShopName ?? "—"}</td>
                     <td className="px-4 py-2 text-right">{s.RECEIVED}</td>
-                    <td className="px-4 py-2 text-right">{s.IN_PRODUCTION}</td>
-                    <td className="px-4 py-2 text-right">{s.SHIPPED}</td>
+                    <td className="px-4 py-2 text-right">{s.IN_PRODUCTION + s.PAINTING + s.PACKED}</td>
+                    <td className="px-4 py-2 text-right">{s.SHIPPED + s.DELIVERED}</td>
                     <td className="px-4 py-2 text-right">
                       {formatMoney(due.total)}
                       {due.unpricedLines > 0 && <p className="text-[11px] text-warn">{due.unpricedLines} satır fiyatsız</p>}

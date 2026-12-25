@@ -33,7 +33,7 @@ export default async function ClientOrdersPage({ searchParams }: PageProps<"/cli
     <div className="max-w-7xl space-y-6">
       <PageHeader
         title="Müşteri siparişleri"
-        description="Tüm müşterilerin portaldan girdiği ve yüklenen siparişler tek listede. Durumu, takip kodunu ve notu buradan güncelleyin; müşteri portalında anında görür."
+        description="Tüm müşterilerin portaldan girdiği ve yüklenen siparişler tek listede. Durumu satırdaki listeden seçin, kendiliğinden kaydedilir; müşteri portalında görür."
       />
       <OrderStats orders={shown} />
       <Card>
@@ -52,7 +52,7 @@ export default async function ClientOrdersPage({ searchParams }: PageProps<"/cli
             <Select id="f-status" name="status" defaultValue={filter.status}>
               {ORDER_STATUS_FILTERS.map((s) => (
                 <option key={s} value={s}>
-                  {s === "ALL" ? "Tümü" : s === "OPEN" ? "Açık (alındı + üretimde)" : CLIENT_ORDER_STATUS_LABELS[s]}
+                  {s === "ALL" ? "Tümü" : s === "OPEN" ? "Açık (henüz kargolanmamış)" : CLIENT_ORDER_STATUS_LABELS[s]}
                 </option>
               ))}
             </Select>
@@ -93,7 +93,7 @@ export default async function ClientOrdersPage({ searchParams }: PageProps<"/cli
       <Card>
         <CardHeader
           title="Siparişler"
-          description={`${shown.length} / ${orders.length} satır · en yeni üstte · durumlar: ${CLIENT_ORDER_STATUSES.map((s) => CLIENT_ORDER_STATUS_LABELS[s]).join(" → ")}`}
+          description={`${shown.length} / ${orders.length} satır · en yeni üstte · durumlar: ${CLIENT_ORDER_STATUSES.filter((s) => s !== "CANCELLED").map((s) => CLIENT_ORDER_STATUS_LABELS[s]).join(" → ")}`}
         />
         <OrdersTable
           orders={shown}

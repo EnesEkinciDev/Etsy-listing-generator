@@ -44,7 +44,7 @@ export default async function PortalShopPage() {
             Siparişlerinizi <b>Siparişler</b> sayfasından Etsy dosyasıyla toplu ya da tek tek boy seçerek gönderirsiniz. Dosyayı nereden indireceğiniz{" "}
             <b>Dosyayı nereden alırım?</b> sayfasında adım adım anlatılıyor.
           </li>
-          <li>Sipariş durumu: Alındı → Üretimde → Kargolandı. Kargo takip kodu kargolanınca siparişin yanında görünür.</li>
+          <li>Sipariş durumu: Alındı → Üretimde → Boyanıyor (boyalı figürde) → Paketlendi → Kargolandı → Teslim edildi. Kargo takip kodu kargolanınca siparişin yanında görünür.</li>
           <li>Hesap adınız (“{c.name}”) ekibimiz tarafından verilir; değiştirmek isterseniz bize yazın.</li>
         </ul>
       </Card>

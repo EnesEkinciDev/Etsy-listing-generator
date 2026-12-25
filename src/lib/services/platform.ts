@@ -8,6 +8,7 @@ import type { Role } from "@/lib/domain/access";
 import { figureFirst, type Shop } from "@/lib/domain/shops";
 import { isPlatformAdmin } from "@/lib/services/applications";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isOpenOrder, OPEN_ORDER_STATUSES } from "@/lib/domain/client-orders";
 
 export interface PlatformShop extends Shop {
   /** Sahiplerin görünen adı / e-postası. */
@@ -15,11 +16,9 @@ export interface PlatformShop extends Shop {
   memberCount: number;
   productCount: number | null;
   clientCount: number | null;
-  /** Alınan + üretimdeki müşteri siparişleri. */
+  /** Henüz kargolanmamış müşteri siparişleri. */
   openOrderCount: number | null;
 }
-
-const OPEN_ORDER_STATUSES = ["RECEIVED", "IN_PRODUCTION"] as const;
 
 /**
  * "Tüm mağazalar" ekranı: platform yöneticisi her kiracı mağazayı görür (RLS: is_platform_admin()).
@@ -40,7 +39,7 @@ export async function listPlatformShops(): Promise<PlatformShop[] | null> {
           memberCount: 1,
           productCount: products?.length ?? null,
           clientCount: clients?.length ?? null,
-          openOrderCount: orders?.filter((o) => (OPEN_ORDER_STATUSES as readonly string[]).includes(o.status)).length ?? null,
+          openOrderCount: orders?.filter((o) => isOpenOrder(o.status)).length ?? null,
         };
       }),
     );
