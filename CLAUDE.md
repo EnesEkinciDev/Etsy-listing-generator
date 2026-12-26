@@ -5,6 +5,8 @@ yönetim platformu. İlk kiracısı **Vesper Fern Art Co.** (Etsy: VesperFernArt
 
 Çoklu mağaza: her Etsy mağazası ayrı bir workspace'tir (`src/lib/data/shops.ts`, iş modeli `WALLPAPER_POD | FIGURE_3D`).
 İkinci mağaza **MinorDeitiesUS** fiziksel 3D baskı figür satar; figür mantığı `src/lib/domain/figures.ts`.
+Platform figür önceliklidir; ürün çeşitliliği figür çeşididir (`FIGURE_KINDS`: büst, diorama…), genel ürün tipi yoktur. Ürünler satış kanallarına
+`src/lib/domain/channels.ts` ortak biçimiyle gider (Etsy, Shopify, diğer).
 Depoya her zaman `getRepository()` ile erişin: etkin mağazaya bağlıdır. Ürün tipi mağazanın iş modeline uymalıdır.
 
 @AGENTS.md

@@ -247,6 +247,29 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 - Figür ilanları (MinorDeitiesUS) henüz bu katmanı kullanmıyor.
 
 
+## Çoklu satış kanalı + figür çeşitleri — 2026-12-24
+
+### Tamamlanan
+- **Figür çeşitleri**: tam figür, büst, diorama, minyatür, chibi (Figür bilgisi sekmesi). Hepsi aynı boy, maliyet ve ilan akışını kullanır; başlık, etiket, AI girdisi ve Shopify ürün türü çeşide göre yazılır. Figür dışı ürün (tişört, kupa…) kapsam dışıdır.
+- **Satış kanalları** (`/channels`): Etsy (her mağazada hazır), Shopify ve diğer kanallar; kanal başına fiyat farkı ve ücret. Ücret veya maliyet eksikse kâr hesaplanmaz.
+- **Kanallar sekmesi** (bütün ürünlerde): eksikler, kanal fiyatı ve kârı, durum (Hazırlanıyor → Taslak gönderildi → Yayında → Durduruldu). “Yayında” yalnızca bağlantı + kullanıcı teyidiyle.
+- **Shopify**: onay kutusuyla taslak gönderme ve güncelleme (Admin GraphQL 2026-10 `productSet`, client credentials), bağlantı testi, anahtarsız kullanım için ürün CSV'si.
+
+### Test edilenler
+- `tests/unit/channels.test.ts`, `tests/unit/shopify.test.ts` (sahte yanıtlarla), migration testinde kanal ve figür çeşidi kısıtları ve RLS, uçtan uca kanal ve figür çeşidi adımları.
+
+### Bilinen sınırlamalar
+- **Gerçek bir Shopify mağazasına gönderim henüz denenmedi.**
+- Görseller gönderilmez (Shopify herkese açık bağlantı ister, dosyalarımız özeldir); taslağa Shopify'da eklenir.
+- Etsy'deki sürekli indirim diğer kanallara taşınmaz; kanal fiyat farkı kullanılır.
+- Siparişler kanala göre ayrılmaz; Shopify siparişleri içe aktarılmaz.
+- Etsy'ye API ile gönderim yoktur; Etsy durumu elle teyit edilir.
+
+### Gereken kullanıcı girdileri
+1. `20261224000001_sales_channels_and_figure_kinds.sql` migration'ının canlı Supabase'de çalıştırılması (merge'den önce).
+2. Shopify mağazası; aynı Shopify hesabının Dev Dashboard'unda `write_products` izinli, mağazaya kurulu uygulamanın client ID ve secret'ı.
+
+
 ## Ajans düzeni: tanıtım sayfası + tek girişte iki panel — 2026-12-23
 
 ### Tamamlanan

@@ -19,6 +19,9 @@ import {
   DISCOUNT_GUIDANCE_URL,
   FINISH_LABELS,
   FIGURE_FINISHES,
+  FIGURE_KIND_LABELS,
+  FIGURE_KINDS,
+  figureKindOf,
   PRINT_MATERIAL_LABELS,
   expectedMaterial,
   saleWarnings,
@@ -45,6 +48,15 @@ export function FigureIdentityTab({ productId, data, shopName }: { productId: st
       />
       <div className="p-5">
         <ActionForm action={saveFigureSpecAction.bind(null, productId)} resetOnSuccess={false}>
+          <Field label="Figür çeşidi" htmlFor="kind" hint="Başlık, etiket ve Shopify ürün türü buna göre yazılır.">
+            <Select id="kind" name="kind" defaultValue={figureKindOf(s)}>
+              {FIGURE_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {FIGURE_KIND_LABELS[k]}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field label="Karakter adı (EN)" htmlFor="characterName">
             <Input id="characterName" name="characterName" defaultValue={s?.characterName ?? ""} placeholder="Apollo" />
           </Field>

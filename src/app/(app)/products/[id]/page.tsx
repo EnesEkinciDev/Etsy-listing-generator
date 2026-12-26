@@ -16,6 +16,7 @@ import { getActiveShop } from "@/lib/data/shops";
 import { isFigureType, productTypesFor } from "@/lib/domain/shops";
 import { figureReadiness } from "@/lib/services/figures";
 import { getTextProviderStatuses } from "@/lib/ai/text";
+import { ProductChannelsTab } from "@/components/channels/product-channels";
 
 /** 3D figür ürünleri: desen/mockup/baskı QC yerine figür bilgisi, boy × bitiş maliyeti ve ilan taslağı. */
 const FIGURE_TABS = [
@@ -24,6 +25,7 @@ const FIGURE_TABS = [
   ["variants", "Varyasyonlar", 1],
   ["pricing", "Fiyat", 1],
   ["listing", "İlan", 1],
+  ["channels", "Kanallar", 1],
   ["research", "Araştırma", 1],
   ["analytics", "Analitik", 7],
   ["activity", "Aktivite", 1],
@@ -38,6 +40,7 @@ const TABS = [
   ["listing", "İlan", 1],
   ["variants", "Varyasyonlar", 1],
   ["pricing", "Fiyat", 1],
+  ["channels", "Kanallar", 1],
   ["pinterest", "Pinterest", 6],
   ["analytics", "Analitik", 7],
   ["qc", "Kalite kontrol", 1],
@@ -353,6 +356,8 @@ export default async function ProductDetailPage({ params, searchParams }: PagePr
       {fig && tab === "variants" && <FigureVariantsTab productId={id} data={fig} />}
       {fig && tab === "pricing" && <FigurePricingTab productId={id} data={fig} />}
       {fig && tab === "listing" && <FigureListingTab productId={id} data={fig} shopName={shop.name} providers={(await getTextProviderStatuses()).filter((p) => p.configured)} />}
+
+      {tab === "channels" && <ProductChannelsTab product={product} />}
 
       {!figure && tab === "variants" && (
         <Card>

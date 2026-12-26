@@ -201,8 +201,12 @@ export async function changeStatusAction(id: string, _: ActionState, formData: F
 
   if (requiresUserApproval(status)) {
     if (!confirm) return { error: "Bu geçiş için onay kutusunu işaretleyin." };
-    if (status === "PUBLISHED" && !etsyListingId)
-      return { error: "Etsy API bağlı değil; sistem yayın yapamaz. Etsy'de manuel yayımladığınız ilanın ID'sini girin." };
+    if (status === "PUBLISHED" && !etsyListingId) {
+      // Yalnızca Shopify gibi başka bir kanalda satılan ürün: o kanalda teyitli yayın kaydı yeterlidir.
+      const live = await repo.list("channelListings", { where: { productId: id, state: "LIVE" }, limit: 1 }).catch(() => []);
+      if (live.length === 0)
+        return { error: "Etsy API bağlı değil; sistem yayın yapamaz. Etsy'de manuel yayımladığınız ilanın ID'sini girin ya da Kanallar sekmesinde ürünün yayında olduğu kanalı kaydedin." };
+    }
   }
 
   await repo.updateProduct(id, { status, ...(etsyListingId ? { etsyListingId } : {}) });

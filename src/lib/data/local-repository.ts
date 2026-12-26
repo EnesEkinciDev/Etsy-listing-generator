@@ -69,6 +69,12 @@ function freshDb(businessType: BusinessType, shopName?: string): LocalDb {
     orders: [],
     dailyMetrics: [],
     activity: [],
+    // Supabase'deki workspaces_default_channel tetikleyicisinin karşılığı: her mağaza Etsy ile başlar.
+    entities: {
+      salesChannels: [
+        { id: randomUUID(), kind: "ETSY", name: "Etsy", url: null, priceAdjustmentPct: 0, commissionPct: null, paymentPct: null, paymentFixed: null, active: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() },
+      ],
+    },
   };
 }
 

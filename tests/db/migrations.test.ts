@@ -781,4 +781,53 @@ describe("Supabase migration'ları", () => {
     expect(tenantInsert).toBe("denied");
     expect(anonReads).toBe(0);
   });
+
+  it("Satış kanalları: her mağaza Etsy kanalıyla başlar; tek Shopify, teyitsiz yayın ve başka mağaza kaydı reddedilir", async () => {
+    const own = await db.query<{ kind: string }>(`select kind from sales_channels where workspace_id = $1`, [WS]);
+    expect(own.rows.map((r) => r.kind)).toEqual(["ETSY"]);
+    const ch = async (ws: string, kind: string, name: string) =>
+      (await db.query<{ id: string }>(`insert into sales_channels (workspace_id, kind, name) values ($1,$2,$3) returning id`, [ws, kind, name])).rows[0].id;
+    const shopify = await ch(WS, "SHOPIFY", "Shopify");
+    await expect(ch(WS, "SHOPIFY", "İkinci Shopify")).rejects.toThrow();
+    await ch(WS, "OTHER", "eBay");
+    await ch(WS, "OTHER", "Amazon");
+
+    const pid = await product();
+    const link = (state: string, extra: Record<string, string | null> = {}, channel = shopify) =>
+      db.query(`insert into channel_listings (workspace_id, product_id, channel_id, state, external_id, external_url, confirmed_by) values ($1,$2,$3,$4,$5,$6,$7)`, [
+        WS, pid, channel, state, extra.id ?? null, extra.url ?? null, extra.by ?? null,
+      ]);
+    await expect(link("LIVE", { url: "https://x.example/p" })).rejects.toThrow(/channel_listing_live_confirmed/);
+    await expect(link("SENT_DRAFT")).rejects.toThrow(/channel_listing_sent_has_id/);
+    await link("LIVE", { url: "https://x.example/p", by: "Enes" });
+    await expect(link("PREPARING")).rejects.toThrow();
+
+    const OTHER_WS = "c4c4c4c4-c4c4-c4c4-c4c4-c4c4c4c4c4c4";
+    await db.query(`insert into workspaces (id, name) values ($1, 'Diğer mağaza')`, [OTHER_WS]);
+    const foreign = await ch(OTHER_WS, "SHOPIFY", "Shopify");
+    await expect(link("PREPARING", {}, foreign)).rejects.toThrow();
+  });
+
+  it("Figür çeşidi: varsayılan FIGURE, listede olmayan değer reddedilir; kanallar mağaza dışından görünmez", async () => {
+    const pid = await product("FIGURE", null);
+    await db.query(`insert into figure_specs (workspace_id, product_id) values ($1,$2)`, [WS, pid]);
+    expect((await db.query<{ kind: string }>(`select kind from figure_specs where product_id = $1`, [pid])).rows[0].kind).toBe("FIGURE");
+    await db.query(`update figure_specs set kind = 'BUST' where product_id = $1`, [pid]);
+    await expect(db.query(`update figure_specs set kind = 'MUG' where product_id = $1`, [pid])).rejects.toThrow();
+
+    await db.exec(`create role ch_probe; grant usage on schema public to ch_probe; grant select, insert, update, delete on all tables in schema public to ch_probe;`);
+    const probe = async (uid: string) => {
+      await db.exec(`set role ch_probe`);
+      await db.query(`select set_config('test.uid', $1, false)`, [uid]);
+      const out: number[] = [];
+      for (const t of ["sales_channels", "channel_listings"]) out.push((await db.query<{ n: number }>(`select count(*)::int n from ${t} where workspace_id = '${WS}'`)).rows[0].n);
+      const write = await db.query(`insert into sales_channels (workspace_id, kind, name) values ('${WS}','OTHER','Sızma')`).then(() => "ok", () => "denied");
+      await db.exec(`reset role`);
+      return { out, write };
+    };
+    expect(await probe("99999999-9999-9999-9999-999999999999")).toEqual({ out: [0, 0], write: "denied" });
+    const owner = await probe(USER);
+    expect(owner.out.every((n) => n > 0)).toBe(true);
+    expect(owner.write).toBe("ok");
+  });
 });

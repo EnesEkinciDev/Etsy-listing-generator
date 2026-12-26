@@ -101,6 +101,8 @@ const API_MODULES: [string, ModuleKey, ModuleKey?][] = [
   ["/client-orders", "clients"],
   ["/sizes", "clients", "products"],
   ["/materials", "clients", "products"],
+  ["/channels", "listings"],
+  ["/api/channels", "listings"],
   ["/api/listings", "listings"],
   ["/api/export", "listings"],
   ["/api/mockups", "mockup-studio"],

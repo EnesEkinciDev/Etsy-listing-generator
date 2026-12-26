@@ -3,6 +3,9 @@ import { DEFAULT_FEE_SCHEDULE } from "@/lib/domain/defaults";
 import {
   DEFAULT_FIGURE_SETTINGS,
   buildFigureListingDraft,
+  FIGURE_KIND_EN,
+  FIGURE_KINDS,
+  type FigureKind,
   checkFigureReadiness,
   computeFigureUnitCost,
   expectedMaterial,
@@ -158,6 +161,19 @@ describe("Figür ilan taslağı", () => {
     { label: "18 inch / 45.7 cm", heightIn: 18 },
   ];
   const product = { name: "Apollo", primaryKeyword: "greek god statue", designStyle: "Greek Mythology God", processingTimeDays: 5 };
+
+  it("figür çeşidi başlık, etiket ve girişte kullanılır; çeşidi olmayan eski kayıt tam figürdür", () => {
+    const draft = (kind?: FigureKind) => buildFigureListingDraft({ product, spec: spec({ kind }), sizes, finishes: ["UNPAINTED", "PAINTED"], settings: RATES });
+    expect(draft().title).toBe(draft("FIGURE").title);
+    for (const kind of FIGURE_KINDS) {
+      const d = draft(kind);
+      const noun = FIGURE_KIND_EN[kind];
+      expect(d.title.startsWith(`Apollo ${noun}, `)).toBe(true);
+      expect(d.tags).toContain(`apollo ${noun.toLowerCase()}`);
+      expect(d.description.split("\n")[0]).toContain(`3D printed ${noun.toLowerCase()}`);
+      expect(validateTitle(d.title).valid && validateTags(d.tags).valid).toBe(true);
+    }
+  });
 
   it("Etsy kurallarına uyan başlık, etiket ve açıklama üretir", () => {
     const d = buildFigureListingDraft({ product, spec: spec({ designerName: "CarlosE" }), sizes, finishes: ["UNPAINTED", "PAINTED"], settings: RATES });

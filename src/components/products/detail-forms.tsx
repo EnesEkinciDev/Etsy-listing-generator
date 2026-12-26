@@ -24,14 +24,14 @@ export function StatusForm({ action, current, etsyListingId }: { action: Act; cu
         </Select>
       </Field>
       {status === "PUBLISHED" && (
-        <Field label="Etsy listing ID" htmlFor="etsyListingId" hint="Etsy API bağlı değil: sistem yayın yapmaz, yalnızca manuel yayımladığınız ilanı kaydeder.">
+        <Field label="Etsy listing ID" htmlFor="etsyListingId" hint="Etsy API bağlı değil: sistem yayın yapmaz, yalnızca manuel yayımladığınız ilanı kaydeder. Ürün yalnızca başka bir kanalda yayındaysa boş bırakın.">
           <Input id="etsyListingId" name="etsyListingId" inputMode="numeric" defaultValue={etsyListingId ?? ""} />
         </Field>
       )}
       {needsApproval && (
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" name="confirm" className="mt-1" />
-          <span>{status === "PUBLISHED" ? "Bu ilanın Etsy'de yayında olduğunu onaylıyorum." : "Ölçeklemeyi (olası harcama artışı) onaylıyorum."}</span>
+          <span>{status === "PUBLISHED" ? "Bu ürünün satış kanalında yayında olduğunu onaylıyorum." : "Ölçeklemeyi (olası harcama artışı) onaylıyorum."}</span>
         </label>
       )}
       <Button type="submit" disabled={pending || status === current} variant="secondary">

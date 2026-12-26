@@ -600,6 +600,54 @@ try {
   await okText("Durum güncellendi.");
   check("Lisans bilgisi olmadan, maliyet + ilan hazırsa READY_TO_PUBLISH geçer", true);
 
+  // ───────────── Satış kanalları + figür çeşitleri ─────────────
+  await page.goto(`${BASE}/channels`);
+  check("Mağaza Etsy kanalıyla başlar", (await page.locator("[data-channel-card='Etsy']").count()) === 1);
+  await page.selectOption("#kind", "SHOPIFY");
+  for (const [id, v] of [["name-new", "Shopify"], ["adj-new", "-45"], ["com-new", "0"], ["pay-new", "2.9"], ["fix-new", "0.30"]]) await page.fill(`#${id}`, v);
+  await submit("Kanalı ekle");
+  await okText("Kanal eklendi.");
+  await page.reload();
+  check("Shopify kanalı eklenir; anahtar yoksa açıkça söylenir ve ikinci Shopify önerilmez", ((await page.locator("[data-channel-card='Shopify']").textContent()) ?? "").includes("Anahtar girilmedi") && (await page.locator("#kind option[value=SHOPIFY]").count()) === 0);
+  await shot("51-channels");
+  await page.goto(`${figUrl}?tab=channels`);
+  const shopifyCard = page.locator("[data-channel='Shopify']");
+  const etsyChannel = page.locator("[data-channel='Etsy']");
+  check("Figürün kanal fiyatı ve kârı kanal bazında hesaplanır ($160 − %45 = $88)", ((await shopifyCard.textContent()) ?? "").includes("$88.00") && ((await etsyChannel.textContent()) ?? "").includes("$160.00"));
+  check("Anahtar yokken Shopify gönder butonu yerine açıklama var", (await shopifyCard.getByText("Shopify bağlı değil").count()) === 1 && (await shopifyCard.getByRole("button", { name: /taslak gönder/ }).count()) === 0);
+  await shot("52-figure-channels");
+
+  const csvHref = await page.getByText("CSV'sini indir").getAttribute("href");
+  const csvRes = await page.request.get(`${BASE}${csvHref}`);
+  const csvText = await csvRes.text();
+  check("Shopify CSV'si: figür türü, taslak, kanal fiyatı", csvRes.status() === 200 && csvText.includes("Option1 name") && csvText.includes("apollo-figure-md-0001") && csvText.includes("3D Printed Figure") && csvText.includes("draft") && csvText.includes("88.00"));
+  await etsyChannel.locator("select[name=state]").selectOption("LIVE");
+  await etsyChannel.getByRole("button", { name: "Durumu kaydet" }).click();
+  await okText("bağlantısını girin");
+  check("Bağlantı girilmeden 'Yayında' kaydedilmez", true);
+  await etsyChannel.locator("select[name=state]").selectOption("LIVE");
+  await etsyChannel.locator("input[name=externalUrl]").fill("https://www.etsy.com/listing/1234567890/apollo-figure");
+  await etsyChannel.getByRole("button", { name: "Durumu kaydet" }).click();
+  await etsyChannel.locator("span", { hasText: "Yayında (teyitli)" }).first().waitFor({ timeout: 15_000 });
+  await page.goto(`${BASE}/channels`);
+  check("Kanal tablosu ürünün nerede yayında olduğunu gösterir", ((await page.getByTestId("channel-matrix").locator("tr", { hasText: "Apollo" }).textContent()) ?? "").includes("Yayında"));
+
+  // Figür çeşidi: ayrı akış yok, ilan ve kanal metni çeşide göre değişir
+  await page.goto(`${figUrl}?tab=figure`);
+  check("Figür çeşitleri yalnızca figür türleridir", (await page.locator("#kind option").count()) === 5 && (await page.inputValue("#kind")) === "FIGURE");
+  await page.selectOption("#kind", "BUST");
+  await shot("53-figure-kind");
+  await submit("Kaydet");
+  await okText("Kaydedildi.");
+  await page.goto(`${figUrl}?tab=listing`);
+  check("Çeşit ilan başlığına yansır (Büst → Bust)", ((await page.getByTestId("listing-title").textContent()) ?? "").startsWith("Apollo Bust, Greek Mythology God, 3D Printed Collectible"));
+  const bustCsv = await (await page.request.get(`${BASE}${csvHref}`)).text();
+  check("Çeşit Shopify ürün türüne yansır", bustCsv.includes("3D Printed Bust"));
+  await page.goto(`${figUrl}?tab=figure`);
+  await page.selectOption("#kind", "FIGURE");
+  await submit("Kaydet");
+  await okText("Kaydedildi.");
+
   // ───────────── 3D boy listesi, boy maliyeti, müşteri siparişleri ─────────────
   await page.goto(`${BASE}/sizes`);
   check("Boy listesi varsayılan boylarla gelir", (await page.locator("[data-size='12 inch / 30.5 cm']").count()) === 1);

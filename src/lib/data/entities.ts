@@ -27,6 +27,7 @@ import type { ClientPriceRule } from "@/lib/domain/client-pricing";
 import type { ClientApplication } from "@/lib/domain/client-applications";
 import type { FigureSizeCost } from "@/lib/domain/figure-sizes";
 import type { FigureMaterial, MaterialUsage } from "@/lib/domain/figure-materials";
+import type { ChannelListing, SalesChannel } from "@/lib/domain/channels";
 import type { AiPrompt } from "@/lib/domain/ai-prompts";
 import type { FigureListingAi } from "@/lib/domain/figure-listing-ai";
 
@@ -64,6 +65,8 @@ export interface EntityMap {
   clientApplications: ClientApplication;
   figureMaterials: FigureMaterial;
   figureMaterialUsage: MaterialUsage;
+  salesChannels: SalesChannel;
+  channelListings: ChannelListing;
 }
 export type EntityName = keyof EntityMap;
 
@@ -439,6 +442,26 @@ export const ENTITIES: Record<EntityName, EntityDef> = {
     numeric: ["quantity"],
     arrays: [],
     unique: [["sizeId", "finish", "materialId"]],
+    children: [],
+  },
+  salesChannels: {
+    table: "sales_channels",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: ["priceAdjustmentPct", "commissionPct", "paymentPct", "paymentFixed"],
+    arrays: [],
+    unique: [["name"]],
+    children: [{ entity: "channelListings", fk: "channelId", mode: "cascade" }],
+  },
+  channelListings: {
+    table: "channel_listings",
+    sortField: "createdAt",
+    hasCreatedAt: true,
+    hasUpdatedAt: true,
+    numeric: [],
+    arrays: [],
+    unique: [["productId", "channelId"]],
     children: [],
   },
 };

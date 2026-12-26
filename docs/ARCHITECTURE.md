@@ -74,6 +74,7 @@ RLS modeli: `is_workspace_member(ws)` okur, `can_write_workspace(ws)` (OWNER/EDI
 | Kaynak / servis | Erişim yöntemi | Faz | Bugünkü durum | Erişim yoksa |
 | --- | --- | --- | --- | --- |
 | Etsy Open API v3 | OAuth 2.0 (PKCE), `listings_r/w`, `shops_r`, `transactions_r` | 2, 5 | Anahtar yok; Ayarlar → Entegrasyonlar'dan girilebilir | CSV import + manuel export paketi |
+| Shopify Admin GraphQL | Client credentials, `write_products` | — | İstemci hazır; gerçek mağazayla denenmedi | Ürün CSV'si |
 | Etsy Shop Stats / Ads | Seller panelinden CSV (API kapsamı sınırlı) | 7 | Analitik ekranında sipariş & günlük metrik CSV'si çalışıyor | — |
 | Etsy public search | Yalnızca ToS'a uygun yöntemler; scraping yok | 2 | — | Manuel kayıt / üçüncü taraf CSV |
 | eRank / Alura / EverBee / Marmalead | Kullanıcı CSV/XLSX export'u | 2 | — | Sağlayıcı metriği ayrı saklanır, tahmin olarak işaretlenir |
