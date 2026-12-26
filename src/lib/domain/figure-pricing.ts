@@ -48,6 +48,19 @@ export function parseAmount(text: string): number | null {
   return /^\d+([.,]\d{1,2})?$/.test(t) ? Number(t.replace(",", ".")) : NaN;
 }
 
+/** "%35", "35", "32,5" → sayı. Boş, geçersiz ya da 0–100 dışında → null. */
+export function parseMargin(text: string): number | null {
+  const n = parseAmount(text.replace("%", ""));
+  return n === null || Number.isNaN(n) || n >= 100 ? null : n;
+}
+
+/** Kaydedilecek kâr marjının sorunu; sorun yoksa null. Ekran ve sunucu aynı kuralı kullanır. */
+export function marginProblem(marginPct: number | null, minMarginPct: number): string | null {
+  if (marginPct === null) return "Kâr marjını 0 ile 100 arasında girin. Örnek: 35";
+  if (marginPct < minMarginPct) return `Kâr marjı, Ayarlar'daki minimum marjın (%${minMarginPct}) altında olamaz.`;
+  return null;
+}
+
 export interface SizePricing {
   /** Üretim + ambalaj + ödediğimiz kargo. */
   totalCost: number | null;

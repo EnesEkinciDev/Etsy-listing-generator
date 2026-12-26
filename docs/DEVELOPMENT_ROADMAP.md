@@ -303,3 +303,17 @@ Geliştirme planının tamamlanması yazılımın tamamlanması değildir. Bir f
 ### Bilinen sınırlamalar
 - Müşteri portalı yerel modda açılmadığı için portal ekranı tarayıcıda denenmedi; ekiple aynı tablo bileşenini kullanır.
 - Durum değişince müşteriye e-posta gitmez.
+
+
+## Fiyat tablosunda kâr marjı — 2026-12-25
+
+### Tamamlanan
+- Fiyat & maliyet ve Ana panel → Figür fiyatları tablolarında **Kâr marjı (%)** alanı. Marj, alıcının ödediği toplamın maliyet, Etsy ücretleri ve iade payından sonra kalan oranıdır; mağazanın hedef marjı (`targetMarginPct`) olarak kaydedilir ve figür ürünlerinin fiyat sekmesinde de geçerlidir.
+- Önerilen fiyat yazarken güncellenir; tek satır tıklanarak ya da “Önerilenleri Etsy fiyatı yap” ile topluca Etsy fiyatına alınır. Kaydedilene kadar hiçbir şey değişmez.
+- “Fiyat yönetimi” yetkisi ister; Ayarlar'daki minimum marjın altına inemez. Migration gerekmez.
+
+### Test edilenler
+- `tests/unit/figure-pricing.test.ts` ve uçtan uca testte marj değişimi, öneriyi alma ve kalıcılık.
+
+### Bilinen sınırlamalar
+- Marj mağaza genelindedir; boya özel marj saklanmaz. Marj değiştirilip tek satırın önerisi alınarak boya göre farklı fiyat verilebilir.

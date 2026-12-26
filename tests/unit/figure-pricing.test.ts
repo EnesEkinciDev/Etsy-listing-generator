@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FEE_SCHEDULE } from "@/lib/domain/defaults";
 import { isPathAllowed } from "@/lib/domain/access";
-import { parseAmount, priceSizeRow, resolveVariant, type SizePriceValues } from "@/lib/domain/figure-pricing";
+import { marginProblem, parseAmount, parseMargin, priceSizeRow, resolveVariant, type SizePriceValues } from "@/lib/domain/figure-pricing";
 import type { FigureSizeCost } from "@/lib/domain/figure-sizes";
 import { DEFAULT_FIGURE_SETTINGS, type FigureVariant } from "@/lib/domain/figures";
 
@@ -47,6 +47,35 @@ describe("boy × bitiş fiyat satırı", () => {
     expect(p.totalCost).toBeNull();
     expect(p.profit).toBeNull();
     expect(p.missing).toHaveLength(2);
+  });
+});
+
+describe("kâr marjı", () => {
+  it("metinden okunur; boş, geçersiz ve 100 üstü reddedilir", () => {
+    expect(parseMargin("%35")).toBe(35);
+    expect(parseMargin("32,5")).toBe(32.5);
+    for (const bad of ["", "abc", "-5", "100"]) expect(parseMargin(bad), bad).toBeNull();
+  });
+
+  it("minimum marjın altına inemez", () => {
+    expect(marginProblem(25, 25)).toBeNull();
+    expect(marginProblem(20, 25)).toContain("%25");
+    expect(marginProblem(null, 25)).not.toBeNull();
+  });
+
+  it("önerilen fiyat seçilen marjı mağaza indiriminden sonra da sağlar ve marjla artar", () => {
+    const at = (targetMarginPct: number, sale: number | null, salePrice: number | null = null) =>
+      priceSizeRow(values({ salePrice }), "PAINTED", NO_USAGE, DEFAULT_FEE_SCHEDULE, { minMarginPct: 25, targetMarginPct }, sale);
+    for (const sale of [null, 45])
+      for (const m of [30, 40, 50]) {
+        const suggested = at(m, sale).recommendedPrice!;
+        const applied = at(m, sale, suggested).marginPct!;
+        expect(applied).toBeGreaterThanOrEqual(m);
+        expect(applied).toBeLessThan(m + 1);
+      }
+    expect(at(50, null).recommendedPrice!).toBeGreaterThan(at(30, null).recommendedPrice!);
+    // Etsy ücretleri yüzünden ulaşılamayan marjda fiyat uydurulmaz.
+    expect(at(95, null).recommendedPrice).toBeNull();
   });
 });
 

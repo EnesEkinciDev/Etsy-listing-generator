@@ -56,7 +56,7 @@ export async function SizePrices({ shopId, repo, access }: { shopId: string; rep
   return (
     <>
       {!canPrice && canEdit && (
-        <Notice title="Satış fiyatları salt okunur">Maliyetleri düzenleyebilirsiniz. Satış ve müşteri fiyatı için mağaza sahibinden “Fiyat yönetimi” yetkisi isteyin.</Notice>
+        <Notice title="Satış fiyatları salt okunur">Maliyetleri düzenleyebilirsiniz. Satış fiyatı, müşteri fiyatı ve kâr marjı için mağaza sahibinden “Fiyat yönetimi” yetkisi isteyin.</Notice>
       )}
       <Card>
         <CardHeader
